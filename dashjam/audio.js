@@ -8,10 +8,13 @@
         dorian: [[0, 3, 0, 6], [0, 2, 3, 6], [0, 6, 3, 3]],
         major: [[0, 4, 5, 3], [0, 5, 3, 4], [3, 4, 0, 5]]
     };
-    const BASS = ['x..x..x.x..x..o.', 'x.o.x.o.x.o.x.oo', 'x...x.x...x.x.o.', 'x.xo..x.x.xo..o.'];
-    const KICK = ['x...x...x...x...', 'x..x..x...x.....', 'x.....x.x.....x.'];
-    const ARPS = [[0, 2, 4, 7], [7, 4, 2, 4], [0, 4, 7, 4, 2, 4], [0, 7, 2, 7, 4, 7]];
-    const RHYTHMS = ['x..x..x...x.x...', 'x.x...x.x...x...', 'x...x..x..x.....', 'x..x....x..x.x..'];
+    // One character per 16th note. Bass: x root, o octave up, f fifth.
+    const BASS = ['x..x..x.x.xo..o.', 'x.o.x.o.x.o.x.oo', 'xxo.xxo.xxo.xfo.', 'x.xo..x.x.xo.fo.', 'x..o..x.o.x.o.fo'];
+    const KICK = ['x...x...x...x...', 'x..x..x...x..x..', 'x.....x.x.x.....', 'x...x...x...x.x.'];
+    const STABS = ['..x...x...x...x.', 'x..x..x.....x...', '....x..x....x..x', 'x.....x...x.....'];
+    const ARPS = [[0, 2, 4, 7], [7, 4, 2, 4], [0, 4, 7, 4, 2, 4], [0, 7, 2, 7, 4, 7], [0, 2, 4, 7, 9, 7, 4, 2]];
+    const RHYTHMS = ['x..x..x...x.x...', 'x.x...x.x...x.x.', 'x...x..x..x...x.', 'x..x....x..x.x..', 'x.xx..x.x.xx..x.'];
+    const TOP_LAYER = 7;
 
     class Sound {
         constructor() {
@@ -44,14 +47,18 @@
             this.music = ctx.createGain();
             this.music.gain.value = .7;
             this.music.connect(this.filter).connect(this.mix);
+            // The melodic parts duck on every kick, which makes the track bounce
+            this.pump = ctx.createGain();
+            this.pump.connect(this.music);
             this.sfx = ctx.createGain();
+            this.sfx.gain.value = 1.5;
             this.sfx.connect(this.mix);
 
             this.echo = ctx.createDelay(1);
             const feedback = ctx.createGain();
             feedback.gain.value = .32;
             this.echo.connect(feedback).connect(this.echo);
-            this.echo.connect(this.filter);
+            this.echo.connect(this.pump);
             this.echo.delayTime.value = this.stepTime * 3;
 
             const noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
@@ -85,17 +92,20 @@
             this.scale = SCALES[mode];
             this.root = root;
             this.stepTime = 15 / bpm;
-            this.chords = pick(CHORDS[mode]);
-            this.bass = pick(BASS);
-            this.kick = pick(KICK);
-            this.arp = pick(ARPS);
-            const rhythm = pick(RHYTHMS);
-            let note = 4;
-            this.lead = [...rhythm + rhythm].map((c, i) => {
-                if (c !== 'x') return null;
-                note = Math.max(0, Math.min(9, note + pick([-2, -1, -1, 1, 1, 2])));
-                return i % 8 === 0 ? note - note % 2 : note; // chord notes on the strong beats
-            });
+            // Two sections, eight bars each, so the song keeps moving
+            const melody = () => {
+                const rhythm = pick(RHYTHMS), ending = pick(RHYTHMS);
+                let note = pick([2, 4, 7]);
+                return [...rhythm + ending].map((c, i) => {
+                    if (c !== 'x') return null;
+                    note = Math.max(0, Math.min(10, note + pick([-2, -1, -1, 1, 1, 2, 3])));
+                    return i % 8 === 0 ? note - note % 2 : note; // chord notes on the strong beats
+                });
+            };
+            this.sections = [0, 1].map(() => ({
+                chords: pick(CHORDS[mode]), bass: pick(BASS), kick: pick(KICK), stabs: pick(STABS),
+                arp: pick(ARPS), lead: melody(), counter: melody()
+            }));
             if (this.ctx) this.echo.delayTime.setTargetAtTime(this.stepTime * 3, this.ctx.currentTime, .05);
         }
 
@@ -112,9 +122,24 @@
             osc.frequency.setValueAtTime(freq, at);
             if (slide) osc.frequency.exponentialRampToValueAtTime(slide, at + dur);
             gain.gain.setValueAtTime(vol, at);
+            if (bus !== this.sfx && !slide) gain.gain.linearRampToValueAtTime(vol * .6, at + dur * .7); // hold the note, then let go
             gain.gain.exponentialRampToValueAtTime(.0008, at + dur);
             osc.connect(gain).connect(bus);
             if (echo) gain.connect(this.echo);
+            osc.start(at);
+            osc.stop(at + dur + .02);
+        }
+
+        // Old sound chips had few voices, so chords were faked by flicking between notes very fast
+        chipChord(degrees, octave, at, dur, vol, bus) {
+            const { ctx } = this, osc = ctx.createOscillator(), gain = ctx.createGain();
+            osc.setPeriodicWave(this.waves.pulse25);
+            const freqs = degrees.map(n => this.freq(n, octave));
+            for (let k = 0; k * .018 < dur; k++) osc.frequency.setValueAtTime(freqs[k % freqs.length], at + k * .018);
+            gain.gain.setValueAtTime(vol, at);
+            gain.gain.linearRampToValueAtTime(vol * .6, at + dur * .7);
+            gain.gain.exponentialRampToValueAtTime(.0008, at + dur);
+            osc.connect(gain).connect(bus);
             osc.start(at);
             osc.stop(at + dur + .02);
         }
@@ -131,33 +156,60 @@
             src.start(at, Math.random() * .5, dur + .02);
         }
 
-        // Plays one 16th note. layers: 1 bass, 2 +drums, 3 +arp, 4 +lead, 5 +harmony
-        step(n, layers, at) {
+        // Plays one 16th note. Each layer adds an instrument:
+        // 1 bass, 2 drums, 3 chords, 4 arp, 5 lead, 6 counter-melody, 7 harmony
+        step(n, layers, at, turbo = false) {
             if (!this.ctx || this.muted) return;
-            const s = n % 16, bus = this.music, st = this.stepTime;
-            const chord = this.chords[((n / 16) | 0) % 4];
+            const s = n % 16, bar = (n / 16) | 0, st = this.stepTime, bus = this.music, pump = this.pump;
+            const part = this.sections[(bar >> 3) & 1];
+            const chord = part.chords[bar % 4];
+            const fill = bar % 8 === 7 && s >= 8;
 
-            const b = this.bass[s];
-            if (b !== '.') this.tone(this.freq(chord, b === 'o' ? 0 : -1), at, st * 1.8, .3, { type: 'triangle', bus });
-            if (b === 'x') this.tone(this.freq(chord, -1), at, st * 1.2, .07, { bus });
-            if (layers < 2 && s % 4 === 2) this.noise(at, .03, .05, 8000, 'highpass', bus);
+            const b = part.bass[s];
+            if (b !== '.') {
+                const degree = chord + (b === 'f' ? 4 : 0), octave = b === 'o' ? 0 : -1;
+                this.tone(this.freq(degree, octave), at, st * 1.7, .3, { type: 'triangle', bus });
+                this.tone(this.freq(degree, octave), at, st * 1.1, .075, { type: 'pulse25', bus });
+            }
+            if (layers < 2) {
+                if (s % 4 === 2) this.noise(at, .03, .05, 8000, 'highpass', bus);
+                if (s % 8 === 0) this.chipChord([chord, chord + 2, chord + 4], 1, at, st * 3, .07, pump);
+            }
 
             if (layers >= 2) {
-                if (this.kick[s] === 'x') this.tone(150, at, .16, .5, { type: 'sine', slide: 38, bus });
-                if (s % 8 === 4) {
-                    this.noise(at, .13, .2, 1800, 'highpass', bus);
-                    this.tone(210, at, .08, .14, { type: 'triangle', slide: 120, bus });
+                if (part.kick[s] === 'x') {
+                    this.tone(165, at, .16, .5, { type: 'sine', slide: 38, bus });
+                    pump.gain.setValueAtTime(.4, at);
+                    pump.gain.linearRampToValueAtTime(1, at + st * 1.6);
                 }
-                this.noise(at, s % 4 === 2 ? .07 : .025, s % 2 ? .03 : .06, 8000, 'highpass', bus);
+                if (s % 8 === 4 || (fill && s % 2 === 0) || (fill && s > 12)) {
+                    this.noise(at, .12, fill ? .14 : .2, 1800, 'highpass', bus);
+                    this.tone(fill ? 160 + s * 14 : 210, at, .08, .14, { type: 'triangle', slide: 110, bus });
+                }
+                const open = s % 4 === 2;
+                this.noise(at, open ? .08 : .025, s % 2 ? .028 : .055, 8000, 'highpass', bus);
+                if (turbo) this.noise(at + st / 2, .02, .05, 9500, 'highpass', bus);
+                if (bar % 8 === 0 && s === 0) this.noise(at, .7, .1, 5000, 'highpass', bus);
             }
-            if (layers >= 3) {
-                this.tone(this.freq(chord + this.arp[n % this.arp.length], 1), at, st * .9, .055, { type: 'pulse25', bus });
+            if (layers >= 3 && part.stabs[s] === 'x') {
+                this.chipChord([chord, chord + 2, chord + 4, chord + 6], 1, at, st * 1.9, .15, pump);
             }
-            const lead = this.lead[n % 32];
-            if (layers >= 4 && lead !== null) {
-                this.tone(this.freq(chord + lead, 2), at, st * 2.4, .075, { type: 'pulse12', bus, echo: true });
-                if (layers >= 5) this.tone(this.freq(chord + lead + 2, 2), at, st * 2, .045, { type: 'pulse25', bus });
+            if (layers >= 4) {
+                const note = chord + part.arp[n % part.arp.length] + (turbo ? 7 : 0);
+                this.tone(this.freq(note, 1), at, st * .9, .11, { type: n % 32 < 16 ? 'pulse25' : 'pulse12', bus: pump });
             }
+            const lead = part.lead[n % 32], counter = part.counter[(n + 8) % 32];
+            if (layers >= 5 && lead !== null) {
+                // A quick scoop up into each note gives it some sass
+                const f = this.freq(chord + lead, 2);
+                this.tone(f * .94, at, .03, .11, { type: 'pulse12', slide: f, bus: pump });
+                this.tone(f, at + .02, st * 2.4, .19, { type: 'pulse12', bus: pump, echo: true });
+                if (layers >= 7) this.tone(this.freq(chord + lead + 2, 2), at + .02, st * 2, .1, { type: 'pulse25', bus: pump });
+            }
+            if (layers >= 6 && counter !== null && lead === null) {
+                this.tone(this.freq(chord + counter, 1), at, st * 1.4, .1, { type: 'square', bus: pump, echo: true });
+            }
+            if (layers >= 7 && s % 4 === 2) this.tone(this.freq(chord + 7 + (s >> 2) * 2, 3), at, .06, .06, { type: 'triangle', bus: pump, echo: true });
         }
 
         play(name, at, a = 0) {
@@ -173,7 +225,14 @@
                     this.tone(this.freq(degree + 4, 2), at + st / 2, .2, .09, { type: 'pulse12', echo: true });
                     break;
                 }
-                case 'dig': this.noise(at, .04, .07, 1400, 'bandpass'); break;
+                case 'coin': this.tone(this.freq(7 + a % 5, 2), at, .05, .1); this.tone(this.freq(11 + a % 5, 2), at + .05, .16, .1); break;
+                case 'zap': this.tone(1500, at, .1, .06, { type: 'pulse12', slide: 300 }); break;
+                case 'record': run([0, 4, 2, 7, 4, 9, 7, 14], st / 2, .3, .13); break;
+                case 'shielded': this.tone(900, at, .35, .2, { type: 'pulse25', slide: 90 }); break;
+                case 'life': run([7, 9, 11, 14], st / 2, .2, .13); break;
+                // Each power-up has its own jingle
+                case 'power': run([[0, 4, 7, 11], [7, 2, 7, 4, 9], [0, 7, 0, 7, 14, 14], [14, 11, 9, 7, 4], [0, 0, 0, -7]][a], st / 2, .2, .14); break;
+                case 'dig': this.noise(at, .04, .06, 1400, 'bandpass'); this.tone(this.freq(a % 5, 1), at, .04, .03); break;
                 case 'land': this.tone(110, at, .12, .26 * a, { type: 'triangle', slide: 45 }); this.noise(at, .06, .1 * a, 500, 'lowpass'); break;
                 case 'clink': this.tone(this.freq(7, 2), at, .06, .04 * a, { type: 'triangle' }); break;
                 case 'push': this.noise(at, .12, .12, 350, 'lowpass'); break;
@@ -197,5 +256,5 @@
         }
     }
 
-    root.DashJam.Sound = Sound;
+    Object.assign(root.DashJam, { Sound, TOP_LAYER });
 })(window);

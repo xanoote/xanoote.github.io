@@ -1,14 +1,16 @@
 // Dash Jam - drawing, controls, screens and scoring.
 (function (root) {
     'use strict';
-    const { T, World, MAX_CHARGES, METER_FULL, LEVELS, getLevel, buildMap, Sound, hsl, hash, drawText, textWidth, makeSprites } = root.DashJam;
+    const { T, World, POWERS, POWER_TICKS, POWER_HUES, TOP_LAYER, MAX_CHARGES, METER_FULL, LEVELS, getLevel, buildMap, Sound, hsl, hash, drawText, textWidth, makeSprites } = root.DashJam;
 
     const TILE = 16;
     const HUD = 22;
     const LIVES = 5;
     const STORAGE_KEY = 'dashjam';
     const COMBO_TICKS = 16; // one bar of music to reach the next gem
-    const LAYERS = ['BASS', 'DRUMS', 'ARP', 'LEAD', 'HARMONY'];
+    const LAYERS = ['BASS', 'DRUMS', 'CHORDS', 'ARP', 'LEAD', 'COUNTER', 'HARMONY'];
+    const POWER_TIPS = ['SURVIVE ONE HIT', 'PULLS IN GEMS', 'ENDLESS DASHES', 'STOPS ENEMIES + TIME', 'ROCKS TO COINS'];
+    const EXTRA_LIFE = 2500;
     const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
     const canvas = document.getElementById('game');
@@ -17,11 +19,12 @@
     let W = 320, H = 200;
 
     // --- Saved progress ---
-    const save = { best: 0, unlocked: 0, muted: false };
+    const save = { best: 0, unlocked: 0, muted: false, records: [] };
     try {
         const saved = JSON.parse(localStorage.getItem(STORAGE_KEY)) || {};
         for (const k of ['best', 'unlocked']) if (Number.isInteger(saved[k]) && saved[k] >= 0) save[k] = saved[k];
         save.muted = saved.muted === true;
+        if (Array.isArray(saved.records)) save.records = saved.records.filter(Number.isInteger);
     } catch { /* start fresh */ }
     const store = () => { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(save)); } catch { /* play on without saving */ } };
     sound.setMuted(save.muted);
@@ -31,19 +34,20 @@
     let paused = false;
     let world, cfg, S;
     let level = 0, menuLevel = Math.min(save.unlocked, LEVELS.length), score = 0, lives = LIVES;
-    let combo = 0, lastGem = -99, layers = 5, beatStep = 0;
+    let combo = 0, lastGem = -99, layers = TOP_LAYER, beatStep = 0;
     let stateTime = 0, acc = 0, clock = 0, shake = 0, flash = 0, dissolve = 1;
     let camX = 0, camY = 0;
-    let particles = [], popups = [], trails = [], toast = null;
+    let door = 0; // 0 shut, 1 fully open
+    let particles = [], popups = [], trails = [], rings = [], toast = null;
 
     function load(index, demo) {
-        cfg = demo ? { ...getLevel(9), demo: true, seed: 700 + ((Math.random() * 999) | 0), h: 26, w: 46 } : getLevel(index);
+        cfg = demo ? { ...getLevel(LEVELS.length - 1), demo: true, seed: 700 + ((Math.random() * 999) | 0), h: 26, w: 46 } : getLevel(index);
         world = new World(buildMap(cfg));
         S = makeSprites(cfg.hues);
         sound.setSong(cfg);
-        particles = []; popups = []; trails = []; toast = null;
+        particles = []; popups = []; trails = []; rings = []; toast = null; door = 0;
         combo = 0; lastGem = -99; beatStep = 0; acc = 0; dissolve = 1; shake = 0; flash = 0;
-        layers = demo ? 5 : 1;
+        layers = demo ? TOP_LAYER : 1;
         const [x, y] = focus();
         camX = x; camY = y;
     }
@@ -56,7 +60,6 @@
 
     function goTitle() {
         load(0, true);
-        layers = 5;
         setState('title');
     }
 
@@ -94,6 +97,11 @@
     }
 
     function addScore(points, x, y, label) {
+        if (Math.floor((score + points) / EXTRA_LIFE) > Math.floor(score / EXTRA_LIFE)) {
+            lives++;
+            toast = { text: 'EXTRA LIFE!', life: 2 };
+            sound.play('life', now());
+        }
         score += points;
         if (score > save.best) save.best = score;
         if (x !== undefined) popups.push({ x: x * TILE + 8, y: y * TILE, text: label || `+${points}`, life: 1 });
@@ -141,7 +149,8 @@
     }
     function restart() {
         if (state !== 'play' || paused || !world.alive) return;
-        world.explode(world.p, 0);
+        world.events = [];
+        world.kill();
         handle(world.events, now());
         world.events = [];
     }
@@ -250,7 +259,7 @@
         } else if (state === 'title' || state === 'dead' || state === 'over') {
             handle(world.step({}), at);
         }
-        if (!(state === 'dead' && stateTime < .5)) sound.step(beatStep, state === 'win' ? 2 : layers, at);
+        if (!(state === 'dead' && stateTime < .5)) sound.step(beatStep, layers, at, world.turbo > 0);
         beatStep++;
         if (state === 'title' && beatStep > 700) goTitle();
     }
@@ -260,29 +269,60 @@
         const landed = { rock: 0, gem: 0 };
         for (const e of events) {
             const px = e.x * TILE + 8, py = e.y * TILE + 8;
-            const loud = name => { if (!quiet) sound.play(name, at); };
+            const loud = (name, arg) => { if (!quiet) sound.play(name, at, arg); };
             switch (e.kind) {
-                case 'gem': {
+                case 'gem': case 'coin': {
+                    const gem = e.kind === 'gem';
                     combo = world.tick - lastGem <= COMBO_TICKS ? combo + 1 : 0;
                     lastGem = world.tick;
-                    const mult = Math.min(8, 1 + ((combo / 3) | 0));
-                    addScore(10 * mult, e.x, e.y, mult > 1 ? `${10 * mult} X${mult}` : '+10');
-                    sound.play('gem', at, combo);
-                    burst(px, py, 12, [hsl(gemHue(e.x, e.y) * 45, 100, 75), '#ffffff'], 70);
-                    const next = world.open ? 5 : 1 + Math.min(3, Math.floor(world.got / world.quota * 4));
+                    const mult = Math.min(8, 1 + ((combo / 3) | 0)), points = (gem ? 10 : 5) * mult;
+                    addScore(points, e.x, e.y, mult > 1 ? `${points} X${mult}` : `+${points}`);
+                    sound.play(e.kind, at, combo);
+                    burst(px, py, 12, gem ? [hsl(gemHue(e.x, e.y) * 45, 100, 75), '#ffffff'] : ['#ffe066', '#ffb52e'], 70);
+                    if (!gem) break;
+                    const next = world.open ? TOP_LAYER : 1 + Math.min(TOP_LAYER - 2, Math.floor(world.got / world.total * (TOP_LAYER - 1)));
                     if (next > layers) {
                         layers = next;
+                        ring(px, py, layers * 50);
                         if (!world.open) toast = { text: `+${LAYERS[layers - 1]}`, life: 1.6 };
                     }
                     break;
                 }
-                case 'open':
-                    layers = 5;
-                    flash = calm ? 0 : .5;
-                    toast = { text: 'EXIT OPEN!', life: 2.6 };
-                    loud('open');
+                case 'power':
+                    toast = { text: POWERS[e.power], sub: POWER_TIPS[e.power], life: 2.2 };
+                    loud('power', e.power);
+                    ring(px, py, POWER_HUES[e.power]);
+                    burst(px, py, 26, [hsl(POWER_HUES[e.power], 100, 70), '#ffffff'], 120);
+                    if (e.power === 4) { loud('boom'); bump(8); }
                     break;
-                case 'dig': loud('dig'); burst(px, py, 5, S.dirtBits, 40); break;
+                case 'record':
+                    addScore(250, e.x, e.y);
+                    if (!save.records.includes(level)) save.records.push(level);
+                    store();
+                    toast = { text: 'GOLDEN RECORD!', life: 2.2 };
+                    loud('record');
+                    ring(px, py, 48);
+                    burst(px, py, 40, ['#ffcf33', '#fffbe0', '#ff4fa3'], 130);
+                    break;
+                case 'zap':
+                    loud('zap');
+                    if (world.p >= 0) trails.push({ x: e.x, y: e.y, tx: world.p % world.w, ty: (world.p / world.w) | 0, life: .7, thin: true });
+                    break;
+                case 'shielded':
+                    loud('shielded');
+                    toast = { text: 'SHIELD BROKEN', life: 1.4 };
+                    ring(px, py, 195);
+                    bump(6);
+                    break;
+                case 'open':
+                    layers = TOP_LAYER;
+                    flash = calm ? 0 : .4;
+                    toast = { text: 'SHAFT OPEN!', sub: 'GET TO THE DOOR', life: 2.8 };
+                    loud('open');
+                    ring(px, py, 48);
+                    if (world.p >= 0) ring((world.p % world.w) * TILE + 8, ((world.p / world.w) | 0) * TILE + 8, 320);
+                    break;
+                case 'dig': loud('dig', world.tick % 7); burst(px, py, 5, S.strata[stratum(e.x, e.y)].bits, 40); break;
                 case 'push': loud('push'); break;
                 case 'land': landed[e.gem ? 'gem' : 'rock']++; if (!e.gem) burst(px, py + 7, 3, S.rockBits, 25); break;
                 case 'smash': loud('smash'); addScore(5, e.x, e.y); burst(px, py, 22, S.rockBits, 110); bump(4); break;
@@ -295,12 +335,12 @@
                 case 'squash': if (!quiet) addScore(e.flutter ? 75 : 50, e.x, e.y); break;
                 case 'boom':
                     loud('boom');
-                    burst(px, py, 30, e.gems ? ['#ff6fd0', '#7af0ff', '#ffffff', '#ffd23f'] : ['#ffd23f', '#ff6b2e', '#ffffff'], 130);
+                    burst(px, py, 30, e.coins ? ['#ff6fd0', '#7af0ff', '#ffffff', '#ffd23f'] : ['#ffd23f', '#ff6b2e', '#ffffff'], 130);
                     bump(6);
                     break;
                 case 'mixon': case 'mix': loud('mix'); burst(px, py + 8, 6, ['#ff4fa3', '#23e5db', '#ffd23f'], 50); break;
                 case 'charge': if (!quiet) sound.play('charge', at + sound.stepTime); break;
-                case 'jamset': if (!quiet) toast = { text: e.gems ? 'JAM SET!' : 'JAM TURNED TO STONE', life: 2 }; break;
+                case 'jamset': if (!quiet) toast = { text: e.coins ? 'JAM SET!' : 'JAM TURNED TO STONE', life: 2 }; break;
                 case 'timeup': toast = { text: 'TIME\'S UP', life: 2 }; break;
                 case 'die':
                     if (quiet) break;
@@ -314,7 +354,6 @@
                     addScore(bonus);
                     toast = null;
                     loud('win');
-                    burst(px, py, 60, ['#ff4fa3', '#23e5db', '#ffd23f', '#ffffff', '#7a5cff'], 170);
                     save.unlocked = Math.max(save.unlocked, level + 1);
                     menuLevel = level + 1;
                     store();
@@ -329,6 +368,7 @@
     }
 
     function bump(amount) { if (!calm && state !== 'title') shake = Math.max(shake, amount); }
+    function ring(x, y, hue) { if (state !== 'title') rings.push({ x, y, hue, r: 0 }); }
     function burst(x, y, count, colors, speed) {
         for (let i = 0; i < count && particles.length < 500; i++) {
             const a = Math.random() * Math.PI * 2, v = speed * (.3 + Math.random() * .7);
@@ -341,6 +381,7 @@
 
     // --- Drawing ---
     const gemHue = (x, y) => (x + y * 3) & 7;
+    const stratum = (x, y) => Math.max(0, Math.min(3, Math.floor((y + Math.sin(x * .7) * .9 + hash(x, 9)) / world.h * 4)));
     const menuY = () => Math.round(H * .56);
 
     function resize() {
@@ -379,7 +420,7 @@
     };
 
     function drawBackdrop(beat) {
-        const hue = cfg.hues[3];
+        const hue = cfg.hues[3] + Math.sin(clock * .25) * 35 + camY / 12;
         g.fillStyle = hsl(hue, 55, 8);
         g.fillRect(0, 0, W, H);
         // A music visualiser that shows through every tunnel you dig
@@ -389,7 +430,7 @@
                 : .3 + .25 * Math.sin(clock * 2 + i * .7) + .15 * beat * hash(i, beatStep >> 2);
             const n = Math.round(v * (H - HUD) / 6);
             for (let k = 0; k < n; k++) {
-                g.fillStyle = hsl(hue + k * 5 + i * 2, 70, 14 + Math.min(12, k * .6));
+                g.fillStyle = hsl(hue + k * 7 + i * 4, 75, 15 + Math.min(15, k * .7));
                 g.fillRect(i * 12, H - k * 6 - 5, 10, 4);
             }
         }
@@ -405,12 +446,13 @@
         for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
             const i = y * w + x, tile = t[i], px = x * TILE, py = y * TILE;
             if (tile === T.DIRT) {
-                g.drawImage(S.dirt[(hash(x, y) * 4) | 0], px, py);
+                const layer = S.strata[stratum(x, y)];
+                g.drawImage(layer.dirt[(hash(x, y) * 4) | 0], px, py);
                 const gap = n => t[n] !== T.DIRT && t[n] !== T.WALL && t[n] !== T.STEEL;
-                g.fillStyle = S.dirtDark;
+                g.fillStyle = layer.dark;
                 if (gap(i + w)) g.fillRect(px, py + 14, 16, 2);
                 if (gap(i + 1)) g.fillRect(px + 15, py, 1, 16);
-                g.fillStyle = S.dirtLight;
+                g.fillStyle = layer.light;
                 if (gap(i - w)) g.fillRect(px, py, 16, 2);
                 if (gap(i - 1)) g.fillRect(px, py, 1, 16);
             } else if (tile === T.WALL) g.drawImage(S.wall, px, py);
@@ -422,11 +464,24 @@
             else if (tile === T.EXIT) { drawExit(px, py, beat); if (world.open) glows.push(['gold', px + 8, py + 8, 70 + beat * 24, 1]); }
         }
 
+        // Rings of colour sweep through the cave when something good happens
+        for (const o of rings) {
+            for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+                const off = Math.abs(Math.hypot(x * TILE + 8 - o.x, y * TILE + 8 - o.y) - o.r);
+                if (off > 30) continue;
+                g.fillStyle = hsl(o.hue + o.r * .6, 100, 65);
+                g.globalAlpha = (1 - off / 30) * .5 * Math.max(0, 1 - o.r / 420);
+                g.fillRect(x * TILE, y * TILE, 16, 16);
+            }
+            g.globalAlpha = 1;
+        }
+
         for (const tr of trails) {
             for (let k = 0; k <= 8; k++) {
                 g.globalAlpha = tr.life * k / 12;
                 g.fillStyle = hsl(k * 40 + clock * 300, 100, 65);
-                g.fillRect((tr.x + (tr.tx - tr.x) * k / 8) * TILE + 2, (tr.y + (tr.ty - tr.y) * k / 8) * TILE + 2, 12, 12);
+                const size = tr.thin ? 3 : 12, o = 8 - size / 2;
+                g.fillRect(Math.round((tr.x + (tr.tx - tr.x) * k / 8) * TILE + o), Math.round((tr.y + (tr.ty - tr.y) * k / 8) * TILE + o), size, size);
             }
             g.globalAlpha = 1;
         }
@@ -445,6 +500,20 @@
                     const hue = gemHue(x, y);
                     g.drawImage(S.gem[hue][(slow + x * 5 + y * 3) % 24 < 8 ? (slow + x * 5 + y * 3) % 24 : 7], px, py);
                     glows.push(['white', px + 8, py + 8, 26, .25 + beat * .3]);
+                    break;
+                }
+                case T.COIN:
+                    g.drawImage(S.coin[(slow + x) & 3], px, py);
+                    glows.push(['gold', px + 8, py + 8, 26, .3 + beat * .3]);
+                    break;
+                case T.RECORD:
+                    g.drawImage(S.record[slow & 7], px, py);
+                    glows.push(['gold', px + 8, py + 8, 48, .5 + beat * .4]);
+                    break;
+                case T.POWER: {
+                    const kind = world.d[i];
+                    g.drawImage(S.power[kind][beat > .6 ? 1 : 0], px, py - Math.round(beat * 2));
+                    glows.push([['cyan', 'pink', 'gold', 'cyan', 'pink'][kind], px + 8, py + 8, 52, .5 + beat * .5]);
                     break;
                 }
                 case T.BUZZ: {
@@ -479,6 +548,14 @@
             }
         }
 
+        if (world.freeze) {
+            g.fillStyle = `rgba(150,225,255,${world.freeze < 20 && slow & 1 ? .25 : .55})`;
+            for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+                const tile = t[y * w + x];
+                if (tile === T.BUZZ || tile === T.FLUTTER || tile === T.JAM) g.fillRect(x * TILE, y * TILE, 16, 16);
+            }
+        }
+
         g.globalCompositeOperation = 'lighter';
         for (const [name, x, y, size, a] of glows) add(S.glow[name], x, y, size, Math.min(1, a));
         g.globalAlpha = 1;
@@ -497,6 +574,16 @@
         const blink = !moving && clock % 3 < .12 ? 1 : 0;
         const bob = !moving && beat > .6 ? 1 : 0; // nods along to the beat
         const img = S.hero[legs * 2 + blink];
+        const orbit = (count, radius, speed, color) => {
+            for (let k = 0; k < count; k++) {
+                const a = clock * speed + k * Math.PI * 2 / count;
+                g.fillStyle = typeof color === 'function' ? color(k) : color;
+                g.fillRect(Math.round(px + 7 + Math.cos(a) * radius), Math.round(py + 7 + Math.sin(a) * radius), 2, 2);
+            }
+        };
+        if (world.shield) orbit(14, 11, 2, k => k % 3 ? '#23e5db' : '#ffffff');
+        if (world.turbo) orbit(8, 9, 9, k => hsl(k * 45 + clock * 300, 100, 65));
+        if (world.magnet) orbit(10, 14 + Math.sin(clock * 8) * 6, -3, '#ff5c7a');
         if (world.face < 0) {
             g.save();
             g.translate(px + 14, py + 1 + bob);
@@ -534,20 +621,60 @@
         }
     }
 
-    // The way out is a jukebox. It lights up once you have enough gems.
+    // The shaft door shows how many gems are left. Collect them all and it slides open.
     function drawExit(px, py, beat) {
-        const on = world.open;
-        const c = k => on ? hsl(clock * 160 + k * 40, 100, 62) : '#3b3150';
-        g.fillStyle = on ? '#fff3c4' : '#554a70';
-        g.fillRect(px + 2, py, 12, 16);
-        g.fillRect(px + 1, py + 2, 14, 14);
-        g.fillStyle = '#1b1033';
-        g.fillRect(px + 3, py + 2, 10, 13);
-        for (let k = 0; k < 4; k++) {
-            const bar = on ? 3 + Math.round((beat * .6 + hash(k, beatStep >> 1) * .6) * 7) : 2;
-            g.fillStyle = c(k);
-            g.fillRect(px + 4 + k * 2 + (k > 1 ? 1 : 0), py + 14 - bar, 1 + (k & 1), bar);
+        const left = world.total - world.got, gap = Math.round(door * 6);
+        g.fillStyle = world.open ? '#ffd23f' : '#8d82b5';
+        g.fillRect(px, py, 16, 16);
+        g.fillStyle = '#120a26';
+        g.fillRect(px + 2, py + 2, 12, 14);
+        if (gap) {
+            for (let k = 0; k < 7; k++) { // light streaming up the shaft
+                g.fillStyle = hsl(clock * 200 + k * 40, 100, 45 + beat * 20);
+                g.fillRect(px + 8 - gap, py + 2 + ((k * 2 + clock * 20) % 14 | 0), gap * 2, 1);
+            }
         }
+        for (const side of [0, 1]) {
+            const x = side ? px + 8 + gap : px + 2;
+            g.fillStyle = '#5d5287';
+            g.fillRect(x, py + 2, 6 - gap, 14);
+            g.fillStyle = '#7b6fae';
+            if (gap < 6) g.fillRect(side ? x : x + 5 - gap, py + 2, 1, 14);
+        }
+        if (!world.open) {
+            g.fillStyle = beat > .5 ? '#ff5c7a' : '#a32a48';
+            g.fillRect(px + 6, py, 4, 1);
+            if (world.p >= 0) drawText(g, left, px + 8, py + 6, '#ffffff', { align: 'center' });
+        }
+    }
+
+    // Between levels you drop down the shaft
+    function drawShaft(beat) {
+        const mid = W / 2, half = Math.min(W * .32, 90);
+        g.fillStyle = hsl(cfg.hues[0] + stateTime * 40, 60, 12);
+        g.fillRect(0, 0, W, H);
+        for (let k = 0; k < 26; k++) {
+            const y = ((k * 26 - stateTime * 340) % (26 * 26) + 26 * 26) % (26 * 26) - 26;
+            const hue = k * 28 + stateTime * 90;
+            g.fillStyle = hsl(hue, 85, 30 + beat * 8);
+            g.fillRect(0, y, mid - half, 22);
+            g.fillRect(mid + half, y, W, 22);
+            g.fillStyle = hsl(hue, 95, 65);
+            g.fillRect(mid - half - 4, y, 4, 22);
+            g.fillRect(mid + half, y, 4, 22);
+        }
+        for (let k = 0; k < 34; k++) {
+            const y = H - ((stateTime * (260 + hash(k, 2) * 300) + hash(k, 5) * 900) % (H + 40));
+            g.fillStyle = hsl(k * 40, 90, 75);
+            g.fillRect(Math.round(mid - half + hash(k, 1) * half * 2), Math.round(y), 1, 10);
+        }
+        const x = Math.round(mid - 18 + Math.sin(stateTime * 3) * 14);
+        const y = Math.round(Math.min(H * .74, stateTime * 260) + Math.sin(stateTime * 5) * 4);
+        g.globalCompositeOperation = 'lighter';
+        add(S.glow.cyan, x + 18, y + 22, 150, .7);
+        g.globalAlpha = 1;
+        g.globalCompositeOperation = 'source-over';
+        g.drawImage(S.hero[2 + (((stateTime * 8) | 0) & 1) * 2], x, y, 36, 45);
     }
 
     function drawHud(beat) {
@@ -558,7 +685,7 @@
 
         const done = world.open;
         const wide = W > 270;
-        drawText(g, `*${world.got}/${world.quota}`, 4, 4, done ? '#7dff8a' : '#ff8ed0');
+        drawText(g, `*${world.got}/${world.total}`, 4, 4, done ? '#7dff8a' : '#ff8ed0');
         const seconds = Math.max(0, Math.ceil(world.time * sound.stepTime));
         drawText(g, String(seconds), wide ? W * .36 : W * .37, 4, seconds < 15 && beat > .4 ? '#ff4d4d' : '#ffffff', { align: 'center' });
         drawText(g, `#${lives}`, wide ? W * .5 : W * .52, 4, '#ff5c7a', { align: 'center' });
@@ -574,29 +701,49 @@
             g.fillRect(31 + k * 14, 13, Math.floor(12 * fill), 5);
         }
         // One lamp for each instrument in the song so far
-        for (let k = 0; k < 5; k++) {
+        for (let k = 0; k < TOP_LAYER; k++) {
             const on = k < layers;
             const height = on ? 2 + Math.round((k % 2 ? beat : 1 - beat) * 3) : 2;
-            g.fillStyle = on ? hsl(330 + k * 55, 95, 65) : '#2b2145';
-            g.fillRect(W - 46 + k * 9, 18 - height, 7, height);
+            g.fillStyle = on ? hsl(330 + k * 50, 95, 65) : '#2b2145';
+            g.fillRect(W - 46 + k * 6, 18 - height, 5, height);
         }
         if (wide) drawText(g, cfg.name, W / 2 + 10, 13, '#8f83ad', { align: 'center' });
         else drawText(g, `L${level + 1}`, W / 2 + 8, 13, '#8f83ad', { align: 'center' });
     }
 
-    function drawExitArrow() {
-        if (!world.open || state !== 'play') return;
-        const e = t => world.t.indexOf(t);
-        const i = e(T.EXIT);
-        if (i < 0) return;
-        const x = (i % world.w) * TILE + 8 - camX, y = ((i / world.w) | 0) * TILE + 8 - camY + HUD;
-        if (x > 0 && x < W && y > HUD && y < H) return;
-        const ax = Math.max(12, Math.min(W - 12, x)), ay = Math.max(HUD + 12, Math.min(H - 12, y));
-        const angle = Math.atan2(y - ay, x - ax);
-        g.fillStyle = hsl(clock * 200, 100, 65);
-        for (let k = 0; k < 6; k++) {
-            const s = 6 - k;
-            g.fillRect(Math.round(ax + Math.cos(angle) * (k * 2 - 4) - s / 2), Math.round(ay + Math.sin(angle) * (k * 2 - 4) - s / 2), s, s);
+    // Active power-ups, with a bar for the time left
+    function drawPowers() {
+        let y = HUD + 5;
+        const active = [world.shield ? 1 : 0, world.magnet / POWER_TICKS, world.turbo / POWER_TICKS, world.freeze / POWER_TICKS];
+        active.forEach((left, kind) => {
+            if (!left) return;
+            g.fillStyle = 'rgba(11,7,22,.75)';
+            g.fillRect(3, y - 2, kind ? 40 : 14, 12);
+            g.drawImage(S.icons[kind], 6, y);
+            if (kind) {
+                g.fillStyle = hsl(POWER_HUES[kind], 95, 65);
+                g.fillRect(17, y + 2, Math.ceil(left * 23), 4);
+            }
+            y += 14;
+        });
+    }
+
+    // Points to the open door, or to the last few gems, when they are off screen
+    function drawArrows() {
+        if (state !== 'play') return;
+        const targets = [];
+        if (world.open) targets.push(world.t.indexOf(T.EXIT));
+        else if (world.total - world.got <= 4) world.t.forEach((tile, i) => { if (tile === T.GEM) targets.push(i); });
+        for (const i of targets) {
+            const x = (i % world.w) * TILE + 8 - camX, y = ((i / world.w) | 0) * TILE + 8 - camY + HUD;
+            if (i < 0 || (x > 0 && x < W && y > HUD && y < H)) continue;
+            const ax = Math.max(12, Math.min(W - 12, x)), ay = Math.max(HUD + 12, Math.min(H - 12, y));
+            const angle = Math.atan2(y - ay, x - ax);
+            g.fillStyle = world.open ? hsl(clock * 200, 100, 65) : '#ff8ed0';
+            for (let k = 0; k < 6; k++) {
+                const size = 6 - k;
+                g.fillRect(Math.round(ax + Math.cos(angle) * (k * 2 - 4) - size / 2), Math.round(ay + Math.sin(angle) * (k * 2 - 4) - size / 2), size, size);
+            }
         }
     }
 
@@ -664,8 +811,9 @@
             drawText(g, `${menuLevel + 1}. ${name}`, W / 2, y, '#ffd23f', { align: 'center' });
             if (menuLevel > 0) drawText(g, '<', W / 2 - 82, y, '#23e5db');
             if (menuLevel < save.unlocked) drawText(g, '>', W / 2 + 82, y, '#23e5db', { align: 'right' });
+            if (save.records.includes(menuLevel)) g.drawImage(S.record[(clock * 9 | 0) & 7], W / 2 + 60, y - 6);
             if (blink) drawText(g, touchUsed ? 'TAP TO PLAY' : 'PRESS ENTER TO PLAY', W / 2, y + 24, '#ffffff', { align: 'center' });
-            drawText(g, `BEST ${save.best}`, W / 2, y + 38, '#ff8ed0', { align: 'center' });
+            drawText(g, `BEST ${save.best}  RECORDS ${save.records.length}`, W / 2, y + 38, '#ff8ed0', { align: 'center' });
             const help = touchUsed ? ['DRAG TO MOVE', 'TAP THE BUTTON TO DASH'] : ['ARROWS OR WASD: MOVE', 'SPACE: DASH  P: PAUSE  M: SOUND'];
             help.forEach((line, i) => drawText(g, line, W / 2, H - 24 + i * 10, '#b8add6', { align: 'center' }));
         } else if (paused) {
@@ -678,12 +826,12 @@
         } else if (state === 'intro') {
             const tip = wrap(cfg.tip, Math.min(W - 40, 230)).map(l => [l, '#ffffff']);
             panel([[`${level + 1}. ${cfg.name}`, '#ffd23f'], ['', ''], ...tip, ['', ''],
-                [`COLLECT ${world.quota} GEMS`, '#ff8ed0'], [blink ? (touchUsed ? 'DRAG TO START' : 'MOVE TO START') : ' ', '#23e5db']], Math.round(H * .36));
+                [`COLLECT ALL ${world.total} GEMS`, '#ff8ed0'], [blink ? (touchUsed ? 'DRAG TO START' : 'MOVE TO START') : ' ', '#23e5db']], Math.round(H * .36));
         } else if (state === 'win') {
-            bigText('NICE JAM!', mid - 46, Math.min(4, Math.floor((W - 16) / textWidth('NICE JAM!'))), beat);
+            bigText('LEVEL CLEAR!', Math.round(H * .24), Math.min(4, Math.floor((W - 16) / textWidth('LEVEL CLEAR!'))), beat);
             panel([[`TIME BONUS ${world.bonus}`, '#ffffff'], [`SCORE ${score}`, '#ffd23f'],
                 [level === LEVELS.length - 1 ? 'YOU BEAT THEM ALL! REMIXES AWAIT' : ' ', '#23e5db'],
-                [stateTime > 1 && blink ? `${go} FOR NEXT` : ' ', '#b8add6']], mid);
+                [world.record ? 'GOLDEN RECORD FOUND!' : 'YOU MISSED THE GOLDEN RECORD', world.record ? '#ffcf33' : '#8f83ad']], Math.round(H * .24) + 34);
         } else if (state === 'dead' && stateTime > .8) {
             panel([[lives > 0 ? `OUCH! ${lives} ${lives === 1 ? 'LIFE' : 'LIVES'} LEFT` : 'THE MUSIC STOPPED', '#ff8ed0'], [blink ? go : ' ', '#ffffff']], mid - 14);
         } else if (state === 'over') {
@@ -696,6 +844,7 @@
         if (toast && !paused && (state === 'play' || state === 'dead')) {
             const scale = textWidth(toast.text, 2) < W - 10 ? 2 : 1;
             drawText(g, toast.text, W / 2, HUD + 14 - Math.max(0, toast.life - 1.4) * 20, hsl(clock * 200, 95, 72), { scale, align: 'center' });
+            if (toast.sub) drawText(g, toast.sub, W / 2, HUD + 30, '#ffffff', { align: 'center' });
         }
     }
 
@@ -708,15 +857,16 @@
         const top = state === 'title' ? 0 : HUD;
         g.save();
         g.translate(-Math.round(camX + sx), -Math.round(camY + sy) + top);
-        drawWorld(alpha, beat);
+        if (state !== 'win') drawWorld(alpha, beat);
         g.restore();
+        if (state === 'win') drawShaft(beat);
         if (flash > 0) { g.fillStyle = `rgba(255,255,255,${flash})`; g.fillRect(0, top, W, H - top); }
-        drawExitArrow();
+        drawArrows();
         if (dissolve > 0) {
             g.fillStyle = '#0b0716';
             for (let y = 0; y < H; y += 16) for (let x = 0; x < W; x += 16) if (hash(x, y) < dissolve) g.fillRect(x, y, 16, 16);
         }
-        if (state !== 'title') drawHud(beat);
+        if (state !== 'title') { drawHud(beat); if (state !== 'win') drawPowers(); }
         drawScreens(beat);
         drawTouch();
     }
@@ -741,7 +891,11 @@
             popups = popups.filter(p => p.life > 0);
             for (const p of trails) p.life -= dt * 4;
             trails = trails.filter(p => p.life > 0);
+            for (const o of rings) o.r += dt * 330;
+            rings = rings.filter(o => o.r < 420);
+            door += ((world.open ? 1 : 0) - door) * Math.min(1, dt * 5);
             if (state === 'dead' && stateTime > 6) afterDeath();
+            if (state === 'win' && stateTime > 4.5) startLevel(level + 1);
         }
         shake *= Math.exp(-dt * 9);
         flash = Math.max(0, flash - dt * 1.5);

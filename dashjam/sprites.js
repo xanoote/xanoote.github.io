@@ -67,19 +67,33 @@
     ]);
     const WING = ['.PPP...', 'PPPPP.K', 'PPCPPPK', 'PCWCPPK', 'PPCPPPK', '.PPPPPK', '..PPPPK', '.PPPPPK', 'PPCPPPK', 'PPPPP.K', '.PP....'];
 
+    const POWER_HUES = [195, 350, 48, 215, 290];
+    const ICONS = [
+        ['XXXXXXXX', 'XXXXXXXX', 'XXXXXXXX', 'XXXXXXXX', '.XXXXXX.', '.XXXXXX.', '..XXXX..', '...XX...'],
+        ['.XXXXXX.', 'XXXXXXXX', 'XX....XX', 'XX....XX', 'XX....XX', '........', 'XX....XX', 'XX....XX'],
+        ['...XXXX.', '..XXXX..', '.XXXX...', 'XXXXXXX.', '...XXX..', '..XXX...', '..XX....', '.X......'],
+        ['...XX...', '.X.XX.X.', '..XXXX..', 'XXXXXXXX', 'XXXXXXXX', '..XXXX..', '.X.XX.X.', '...XX...'],
+        ['..XXXXXX', '..XXXXXX', '..X....X', '..X....X', '..X....X', '.XX...XX', 'XXX..XXX', 'XX...XX.']
+    ];
+
     function makeSprites([dirtHue, rockHue, wallHue]) {
         const S = {};
 
-        // Dirt is crumbly cake with candy sprinkles
-        S.dirt = [0, 1, 2, 3].map(v => sprite(16, 16, (x, y) => {
+        // Dirt is crumbly cake with candy sprinkles. Its colour changes as you go deeper.
+        const baseHue = dirtHue;
+        S.strata = [0, 38, 80, 130].map(shift => {
+        const dirtHue = baseHue + shift, L = {};
+        L.dirt = [0, 1, 2, 3].map(v => sprite(16, 16, (x, y) => {
             const n = hash(x + v * 40, y), blotch = hash((x >> 2) + v * 9, (y >> 2) + 31);
             const cx = x >> 2, cy = y >> 2, sprinkle = hash(cx + v * 17 + 300, cy + 90);
             if (sprinkle < .13 && (y & 3) === 1 && (x & 3) < 2) return hsl(dirtHue + 60 + sprinkle * 2000, 85, 66);
             return hsl(dirtHue + blotch * 14, 58, 30 + blotch * 7 + (n < .12 ? -7 : n > .9 ? 6 : 0));
         }));
-        S.dirtLight = hsl(dirtHue + 12, 75, 60);
-        S.dirtDark = hsl(dirtHue - 10, 60, 17);
-        S.dirtBits = [hsl(dirtHue, 60, 40), hsl(dirtHue + 12, 75, 60), hsl(dirtHue - 10, 60, 24)];
+        L.light = hsl(dirtHue + 12, 75, 60);
+        L.dark = hsl(dirtHue - 10, 60, 17);
+        L.bits = [hsl(dirtHue, 60, 40), hsl(dirtHue + 12, 75, 60), hsl(dirtHue - 10, 60, 24)];
+        return L;
+        });
 
         // Eight turns of a rock, so it really rolls
         S.rock = Array.from({ length: 8 }, (_, frame) => {
@@ -106,6 +120,34 @@
             if (dist < 3) return hsl(h, 100, 82);
             return hsl(h, 95, y < 8 ? (x < 8 ? 74 : 63) : (x < 8 ? 56 : 45));
         })));
+
+        // Bonus coins spin; drawn at four widths
+        S.coin = [5.5, 4, 1.5, 4].map(half => sprite(16, 16, (x, y) => {
+            const dx = (x - 7.5) / half, dy = (y - 7.5) / 5.5, dist = Math.hypot(dx, dy);
+            if (dist > 1.08) return null;
+            if (dist > .82) return '#a85a10';
+            return half > 3 && Math.abs(x - 7.5) < 1 && Math.abs(y - 7.5) < 3 ? '#fff6c9' : x < 7 ? '#ffe066' : '#ffb52e';
+        }));
+
+        // The golden record: one hidden in every level
+        S.record = Array.from({ length: 8 }, (_, frame) => sprite(16, 16, (x, y) => {
+            const dx = x - 7.5, dy = y - 7.5, dist = Math.hypot(dx, dy);
+            if (dist > 7.8) return null;
+            if (dist > 6.9) return '#7a4300';
+            if (dist < 1) return '#1b1033';
+            if (dist < 3) return '#ff4fa3';
+            const shine = Math.cos(2 * (Math.atan2(dy, dx) - frame * Math.PI / 8));
+            return shine > .8 ? '#fffbe0' : (Math.round(dist) & 1) ? '#ffcf33' : '#e09a12';
+        }));
+
+        S.power = ICONS.map((rows, kind) => [0, 1].map(lit => sprite(16, 16, (x, y) => {
+            const dist = Math.hypot(x - 7.5, y - 7.5), hue = POWER_HUES[kind];
+            if (dist > 8) return null;
+            if (dist > 7) return lit ? '#ffffff' : hsl(hue, 100, 78);
+            if ((rows[y - 4] || '')[x - 4] === 'X') return '#ffffff';
+            return hsl(hue, 90, (y < 7 ? 50 : 40) + lit * 8);
+        })));
+        S.icons = ICONS.map((rows, kind) => fromRows(rows, { X: hsl(POWER_HUES[kind], 95, 68) }));
 
         const brick = light => (x, y) => {
             const row = y >> 2, bx = (x + (row & 1) * 4) & 7;
@@ -148,5 +190,5 @@
         return S;
     }
 
-    Object.assign(root.DashJam, { hsl, hash, drawText, textWidth, makeSprites });
+    Object.assign(root.DashJam, { hsl, hash, drawText, textWidth, makeSprites, POWER_HUES });
 })(window);
