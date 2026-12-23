@@ -142,6 +142,7 @@ header {
     cursor: pointer;
     transition: all 0.3s ease;
     user-select: none;
+    font-size: 1rem;
 }
 
 .currency-selector-trigger:hover {
@@ -189,6 +190,9 @@ header {
 }
 
 .currency-option {
+    background: none;
+    border: none;
+    text-align: left;
     padding: 10px 15px;
     border-radius: 10px;
     cursor: pointer;
@@ -332,6 +336,7 @@ h2 {
 }
 
 .bill-icon {
+    background: var(--secondary);
     box-shadow: 2px 2px 0 var(--bg-deep);
 }
 
@@ -347,14 +352,6 @@ h2 {
     display: flex;
     flex-direction: column;
     gap: 8px;
-}
-
-label {
-    font-size: 0.75rem;
-    text-transform: uppercase;
-    letter-spacing: 1px;
-    color: var(--text-dim);
-    font-weight: 700;
 }
 
 input {
@@ -373,6 +370,31 @@ input:focus {
     outline: none;
     border-color: var(--primary);
     box-shadow: 0 0 0 4px var(--primary-glow);
+}
+
+.person-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.person-name-input {
+    flex: 1;
+    padding: 6px 8px;
+    margin-left: -8px;
+    background: transparent;
+    border: 1px dashed transparent;
+    border-bottom-color: var(--text-dim);
+    border-radius: 8px;
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: var(--text-dim);
+}
+
+.person-name-input:hover {
+    border-color: var(--text-dim);
 }
 
 /* Stats Grid */
@@ -400,6 +422,13 @@ input:focus {
 
 .stat-box:hover {
     border-color: var(--primary);
+}
+
+.stat-label,
+.result-label {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    text-align: center;
 }
 
 .stat-label {
@@ -654,6 +683,23 @@ footer p {
     font-weight: 600;
     color: white;
     margin: 0;
+}
+
+button:focus-visible {
+    outline: 2px solid var(--text-main);
+    outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        animation: none !important;
+        transition: none !important;
+    }
+
+    /* The slideDown animation normally sets the final position */
+    .currency-options.open {
+        transform: translateX(-50%);
+    }
 }
 
 @media (max-width: 768px) {

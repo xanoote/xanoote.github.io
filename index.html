@@ -39,16 +39,16 @@
                 based on income so everyone pays their fair share without stress.
             </p>
             <div class="currency-selector-wrapper">
-                <div class="currency-selector-trigger" id="currency-trigger">
+                <button type="button" class="currency-selector-trigger" id="currency-trigger" aria-expanded="false" aria-controls="currency-options">
                     <span class="selector-label">Currency Mode:</span>
                     <span id="current-currency-display">USD ($)</span>
-                </div>
+                </button>
                 <div class="currency-options" id="currency-options">
-                    <div class="currency-option" data-value="USD">USD ($)</div>
-                    <div class="currency-option" data-value="EUR">EUR (€)</div>
-                    <div class="currency-option" data-value="SEK">SEK (kr)</div>
-                    <div class="currency-option" data-value="NOK">NOK (kr)</div>
-                    <div class="currency-option" data-value="DKK">DKK (kr)</div>
+                    <button type="button" class="currency-option" data-value="USD">USD ($)</button>
+                    <button type="button" class="currency-option" data-value="EUR">EUR (€)</button>
+                    <button type="button" class="currency-option" data-value="SEK">SEK (kr)</button>
+                    <button type="button" class="currency-option" data-value="NOK">NOK (kr)</button>
+                    <button type="button" class="currency-option" data-value="DKK">DKK (kr)</button>
                 </div>
             </div>
         </header>
@@ -117,8 +117,18 @@
                     </div>
 
                     <div class="faq-item">
+                        <h4>Can you show an example?</h4>
+                        <p>Say one person earns 3,000 and the other 2,000, and your shared costs are 1,500. The first person earns 60% of the total income and pays 900. The second earns 40% and pays 600.</p>
+                    </div>
+
+                    <div class="faq-item">
+                        <h4>Should we enter income before or after tax?</h4>
+                        <p>Either works, as long as everyone uses the same one. Income after tax is often the better choice, since it reflects the money each person actually has to spend. Also use the same period for everything, such as monthly income and monthly costs.</p>
+                    </div>
+
+                    <div class="faq-item">
                         <h4>Why not split everything equally?</h4>
-                        <p>Equal splits work when incomes are similar, but can cause unfairness when incomes differ significantly. If one person earns 60% of household income but pays 50% of expenses, they're effectively subsidizing others. FairShare prevents this by ensuring proportional contributions.</p>
+                        <p>Equal splits work when incomes are similar, but weigh harder on the lower earner when they differ. If one person earns 40% of the household income but pays 50% of the expenses, they give up a larger part of their income than the other person. With FairShare, everyone pays the same percentage of their income.</p>
                     </div>
 
                     <div class="faq-item">
@@ -133,7 +143,7 @@
 
                     <div class="faq-item">
                         <h4>Is this only for couples?</h4>
-                        <p>Not at all! FairShare works for any household size - couples, roommates, families, or any group sharing expenses. You can add as many people as needed.</p>
+                        <p>Not at all! FairShare works for any household size - couples, roommates, families, or any group sharing expenses. You can add as many people as needed, name them, and remove them again.</p>
                     </div>
 
                     <div class="faq-item">
@@ -143,7 +153,7 @@
 
                     <div class="faq-item">
                         <h4>Is my data private?</h4>
-                        <p>No data you fill in here is sent anywhere. All calculations are performed locally within your browser, ensuring your financial information remains completely private and secure.</p>
+                        <p>No data you fill in here is sent anywhere. All calculations are performed locally within your browser, so your financial information stays with you. Nothing is saved either: when you reload or close the page, your numbers are gone.</p>
                     </div>
                 </div>
 

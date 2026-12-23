@@ -23,18 +23,38 @@ document.addEventListener('DOMContentLoaded', () => {
         { id: 1, name: 'Person 02', income: 0 }
     ];
     let nextPersonId = 2;
+    const MIN_PERSONS = 2;
 
     // Initial State
-    let expenses = [
-        { name: 'Rent/Mortgage', amount: 0 },
-        { name: 'Groceries', amount: 0 },
-        { name: 'Utilities', amount: 0 },
-        { name: 'Internet', amount: 0 },
-        { name: 'Insurance', amount: 0 },
-    ];
+    const INITIAL_EXPENSE_LINES = 3;
+    let nextExpenseNumber = 1;
 
     function formatCurrency(value) {
         return new Intl.NumberFormat(getLanguageFromCurrency(currentCurrency), { style: 'currency', currency: currentCurrency }).format(value);
+    }
+
+    // Convert an input value to whole cents; empty, invalid and negative values count as 0
+    function toCents(value) {
+        return Math.max(0, Math.round((parseFloat(value) || 0) * 100));
+    }
+
+    // Split a total by income so the shares always add up to exactly the total.
+    // Cents left over from rounding down go to the largest remainders.
+    function splitCents(totalCents, incomes) {
+        const totalIncome = incomes.reduce((sum, cents) => sum + cents, 0);
+        if (totalIncome === 0) return incomes.map(() => 0);
+
+        const exact = incomes.map(cents => totalCents * cents / totalIncome);
+        const shares = exact.map(Math.floor);
+        const leftover = totalCents - shares.reduce((sum, cents) => sum + cents, 0);
+
+        exact
+            .map((value, i) => ({ i, remainder: value - shares[i] }))
+            .sort((a, b) => b.remainder - a.remainder)
+            .slice(0, leftover)
+            .forEach(({ i }) => shares[i]++);
+
+        return shares;
     }
 
     function calculate() {
@@ -43,7 +63,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const input = document.querySelector(`input[data-person-id="${person.id}"]`);
             return {
                 id: person.id,
-                cents: Math.round((parseFloat(input?.value) || 0) * 100)
+                cents: toCents(input?.value)
             };
         });
 
@@ -74,7 +94,7 @@ document.addEventListener('DOMContentLoaded', () => {
         let totalExpensesCents = 0;
         const expenseInputs = document.querySelectorAll('.expense-amount');
         expenseInputs.forEach(input => {
-            totalExpensesCents += Math.round((parseFloat(input.value) || 0) * 100);
+            totalExpensesCents += toCents(input.value);
         });
 
         const totalExpensesSpanElement = document.getElementById('total-expenses');
@@ -83,27 +103,23 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         // Calculate final shares for each person
-        personPercentages.forEach(pp => {
-            const percentRounded = parseFloat(pp.percent.toFixed(2));
-            const shareCents = totalIncomeCents > 0
-                ? Math.round(totalExpensesCents * (percentRounded / 100))
-                : 0;
-
-            const shareSpan = document.querySelector(`div[data-person-share-id="${pp.id}"]`);
-            if (shareSpan) {
-                shareSpan.textContent = formatCurrency(shareCents / 100);
+        const shares = splitCents(totalExpensesCents, personIncomes.map(p => p.cents));
+        personIncomes.forEach((p, i) => {
+            const shareDiv = document.querySelector(`div[data-person-share-id="${p.id}"]`);
+            if (shareDiv) {
+                shareDiv.textContent = formatCurrency(shares[i] / 100);
             }
         });
     }
 
-    function createExpenseRow(name = '', amount = 0) {
+    function createExpenseRow() {
         const row = document.createElement('div');
         row.className = 'expense-item';
 
         row.innerHTML = `
-            <input type="text" class="expense-name" placeholder="Expense name" value="${name}">
-            <input type="number" class="expense-amount" placeholder="Amount" value="${amount}" min="0">
-            <button class="remove-btn" title="Remove expense">×</button>
+            <input type="text" class="expense-name" placeholder="Expense name" aria-label="Expense name" value="Cost ${nextExpenseNumber++}">
+            <input type="number" class="expense-amount" placeholder="0.00" aria-label="Amount" min="0" step="any">
+            <button class="remove-btn" title="Remove expense" aria-label="Remove expense">×</button>
         `;
 
         const removeBtn = row.querySelector('.remove-btn');
@@ -113,16 +129,26 @@ document.addEventListener('DOMContentLoaded', () => {
         });
 
         const amountInput = row.querySelector('.expense-amount');
-        amountInput.addEventListener('input', calculate);
+        amountInput.addEventListener('input', () => {
+            // Filling in the last line adds a new empty one below it
+            if (row === expensesList.lastElementChild && parseFloat(amountInput.value) > 0) {
+                addExpenseRow();
+            }
+            calculate();
+        });
 
         return row;
     }
 
+    function addExpenseRow() {
+        expensesList.appendChild(createExpenseRow());
+    }
+
     function initExpenses() {
         expensesList.innerHTML = '';
-        expenses.forEach(exp => {
-            expensesList.appendChild(createExpenseRow(exp.name, exp.amount));
-        });
+        for (let i = 0; i < INITIAL_EXPENSE_LINES; i++) {
+            addExpenseRow();
+        }
     }
 
     function renderPersonInputs() {
@@ -132,14 +158,40 @@ document.addEventListener('DOMContentLoaded', () => {
             const inputField = document.createElement('div');
             inputField.className = 'input-field';
 
-            const label = document.createElement('label');
-            label.textContent = person.name;
+            const header = document.createElement('div');
+            header.className = 'person-header';
+
+            const nameInput = document.createElement('input');
+            nameInput.type = 'text';
+            nameInput.className = 'person-name-input';
+            nameInput.value = person.name;
+            nameInput.placeholder = defaultPersonName(person.id);
+            nameInput.maxLength = 30;
+            nameInput.title = 'Click to rename';
+            nameInput.setAttribute('aria-label', 'Name');
+            nameInput.addEventListener('input', () => {
+                person.name = nameInput.value.trim() || defaultPersonName(person.id);
+                updatePersonNames();
+            });
+            header.appendChild(nameInput);
+
+            if (persons.length > MIN_PERSONS) {
+                const removeBtn = document.createElement('button');
+                removeBtn.type = 'button';
+                removeBtn.className = 'remove-btn';
+                removeBtn.textContent = '×';
+                removeBtn.title = 'Remove person';
+                removeBtn.setAttribute('aria-label', 'Remove person');
+                removeBtn.addEventListener('click', () => removePerson(person.id));
+                header.appendChild(removeBtn);
+            }
 
             const input = document.createElement('input');
             input.type = 'number';
+            input.step = 'any';
             input.className = 'person-income-input';
             input.setAttribute('data-person-id', person.id);
-            input.value = person.income || 0;
+            input.value = person.income || '';
             input.placeholder = '0.00';
             input.min = '0';
             input.addEventListener('input', (e) => {
@@ -151,7 +203,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 calculate();
             });
 
-            inputField.appendChild(label);
+            inputField.appendChild(header);
             inputField.appendChild(input);
             personsContainer.appendChild(inputField);
         });
@@ -174,7 +226,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const ratioBox = document.createElement('div');
             ratioBox.className = 'stat-box p-ratio-box';
             ratioBox.innerHTML = `
-                <span class="stat-label">${person.name} Ratio</span>
+                <span class="stat-label"><span data-person-name-id="${person.id}"></span> Ratio</span>
                 <span class="stat-value" data-person-percent-id="${person.id}">0%</span>
             `;
             incomeStatsContainer.appendChild(ratioBox);
@@ -188,29 +240,54 @@ document.addEventListener('DOMContentLoaded', () => {
             const resultBox = document.createElement('div');
             resultBox.className = 'result-box';
             resultBox.innerHTML = `
-                <span class="result-label">${person.name} Contribution</span>
+                <span class="result-label"><span data-person-name-id="${person.id}"></span> Contribution</span>
                 <div class="result-amount" data-person-share-id="${person.id}">0</div>
             `;
             resultsContainer.appendChild(resultBox);
         });
     }
 
-    function addPerson() {
-        persons.push({ id: nextPersonId, name: `Person ${String(nextPersonId + 1).padStart(2, '0')}`, income: 0 });
-        nextPersonId++;
+    function defaultPersonName(id) {
+        return `Person ${String(id + 1).padStart(2, '0')}`;
+    }
 
+    // Names are typed by the user, so set them as text and never as HTML
+    function updatePersonNames() {
+        persons.forEach(person => {
+            document.querySelectorAll(`[data-person-name-id="${person.id}"]`).forEach(el => {
+                el.textContent = person.name;
+            });
+            document.querySelector(`input[data-person-id="${person.id}"]`)
+                .setAttribute('aria-label', `${person.name} income`);
+        });
+    }
+
+    function renderPersons() {
         renderPersonInputs();
         renderIncomeStats();
         renderResults();
+        updatePersonNames();
         calculate();
     }
+
+    function addPerson() {
+        persons.push({ id: nextPersonId, name: defaultPersonName(nextPersonId), income: 0 });
+        nextPersonId++;
+        renderPersons();
+    }
+
+    function removePerson(id) {
+        persons = persons.filter(person => person.id !== id);
+        renderPersons();
+    }
+
 // --- Currency Auto-Detection Logic ---
     function detectDefaultCurrency() {
-        const lang = navigator.language || 'en-US';
-        if (lang.startsWith('sv-SE')) return 'SEK';
-        if (lang.startsWith('no-NO')) return 'NOK';
-        if (lang.startsWith('da-DK')) return 'DKK';
-        if (lang.startsWith('en-US')) return 'USD';
+        const [language, region] = (navigator.language || 'en-US').split('-');
+        if (language === 'sv' && region !== 'FI') return 'SEK';
+        if (['nb', 'nn', 'no'].includes(language)) return 'NOK';
+        if (language === 'da') return 'DKK';
+        if (region === 'US') return 'USD';
         return 'EUR';
     }
 	
@@ -243,37 +320,47 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     // --- Currency Selector Listeners ---
+    function setCurrencyMenuOpen(open) {
+        currencyOptions.classList.toggle('open', open);
+        currencyTrigger.setAttribute('aria-expanded', open);
+    }
+
     currencyTrigger.addEventListener('click', () => {
-        currencyOptions.classList.toggle('open');
+        setCurrencyMenuOpen(!currencyOptions.classList.contains('open'));
+    });
+
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && currencyOptions.classList.contains('open')) {
+            setCurrencyMenuOpen(false);
+            currencyTrigger.focus();
+        }
     });
 
     currencyOptionElements.forEach(option => {
         option.addEventListener('click', () => {
             updateCurrencyUI(option.dataset.value);
-            currencyOptions.classList.remove('open');
+            setCurrencyMenuOpen(false);
+            currencyTrigger.focus();
         });
     });
 
     // Close dropdown when clicking outside
     document.addEventListener('click', (e) => {
         if (!currencyTrigger.contains(e.target) && !currencyOptions.contains(e.target)) {
-            currencyOptions.classList.remove('open');
+            setCurrencyMenuOpen(false);
         }
     });
 
     // --- Expense & Person Management Listeners ---
     addExpenseBtn.addEventListener('click', () => {
-        expensesList.appendChild(createExpenseRow());
+        addExpenseRow();
         calculate();
     });
 
     addPersonBtn.addEventListener('click', addPerson);
 
     // --- Initialization ---
-    renderPersonInputs();
-    renderIncomeStats();
-    renderResults();
     initExpenses();
+    renderPersons();
     updateCurrencyUI(detectDefaultCurrency());
-    calculate();
 });
