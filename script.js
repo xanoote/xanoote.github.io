@@ -18,16 +18,15 @@ document.addEventListener('DOMContentLoaded', () => {
     let currentCurrency = 'USD';
 
     // Dynamic Persons Data Model
-    let persons = [
-        { id: 0, name: 'Person 01', income: 0 },
-        { id: 1, name: 'Person 02', income: 0 }
-    ];
-    let nextPersonId = 2;
+    let persons = [];
+    let nextPersonId = 0;
     const MIN_PERSONS = 2;
 
-    // Initial State
     const INITIAL_EXPENSE_LINES = 3;
     let nextExpenseNumber = 1;
+
+    // Everything is saved under this localStorage key, only in the user's browser
+    const STORAGE_KEY = 'fairshare';
 
     function formatCurrency(value) {
         return new Intl.NumberFormat(getLanguageFromCurrency(currentCurrency), { style: 'currency', currency: currentCurrency }).format(value);
@@ -112,23 +111,28 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-    function createExpenseRow() {
+    function createExpenseRow(name, amount) {
         const row = document.createElement('div');
         row.className = 'expense-item';
 
         row.innerHTML = `
-            <input type="text" class="expense-name" placeholder="Expense name" aria-label="Expense name" value="Cost ${nextExpenseNumber++}">
+            <input type="text" class="expense-name" placeholder="Expense name" aria-label="Expense name">
             <input type="number" class="expense-amount" placeholder="0.00" aria-label="Amount" min="0" step="any">
             <button class="remove-btn" title="Remove expense" aria-label="Remove expense">×</button>
         `;
+
+        // Names can come from the user, so set them as values and never as HTML
+        row.querySelector('.expense-name').value = name;
 
         const removeBtn = row.querySelector('.remove-btn');
         removeBtn.addEventListener('click', () => {
             row.remove();
             calculate();
+            saveState();
         });
 
         const amountInput = row.querySelector('.expense-amount');
+        amountInput.value = amount;
         amountInput.addEventListener('input', () => {
             // Filling in the last line adds a new empty one below it
             if (row === expensesList.lastElementChild && parseFloat(amountInput.value) > 0) {
@@ -140,15 +144,73 @@ document.addEventListener('DOMContentLoaded', () => {
         return row;
     }
 
-    function addExpenseRow() {
-        expensesList.appendChild(createExpenseRow());
+    function addExpenseRow(name = `Cost ${nextExpenseNumber++}`, amount = '') {
+        expensesList.appendChild(createExpenseRow(name, amount));
     }
 
-    function initExpenses() {
-        expensesList.innerHTML = '';
-        for (let i = 0; i < INITIAL_EXPENSE_LINES; i++) {
-            addExpenseRow();
+    function saveState() {
+        const expenses = [...expensesList.querySelectorAll('.expense-item')].map(row => ({
+            name: row.querySelector('.expense-name').value,
+            amount: row.querySelector('.expense-amount').value
+        }));
+
+        try {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify({
+                currency: currentCurrency, persons, nextPersonId, expenses, nextExpenseNumber
+            }));
+        } catch {
+            // Storage can be blocked or full; the app still works without it
         }
+    }
+
+    // Returns the saved state, or null if there is none or it can't be used
+    function loadState() {
+        try {
+            const state = JSON.parse(localStorage.getItem(STORAGE_KEY));
+            const valid = state
+                && state.persons.length >= MIN_PERSONS
+                && state.persons.every(p => Number.isInteger(p.id) && typeof p.name === 'string')
+                && Array.isArray(state.expenses)
+                && Number.isInteger(state.nextPersonId)
+                && Number.isInteger(state.nextExpenseNumber)
+                && [...currencyOptionElements].some(opt => opt.dataset.value === state.currency);
+            return valid ? state : null;
+        } catch {
+            return null;
+        }
+    }
+
+    // Show the saved state, or the empty defaults when there is none
+    function applyState(state) {
+        expensesList.innerHTML = '';
+
+        if (state) {
+            persons = state.persons;
+            nextPersonId = state.nextPersonId;
+            nextExpenseNumber = state.nextExpenseNumber;
+            state.expenses.forEach(exp => addExpenseRow(exp.name, exp.amount));
+        } else {
+            persons = Array.from({ length: MIN_PERSONS }, (_, id) => ({ id, name: defaultPersonName(id), income: 0 }));
+            nextPersonId = MIN_PERSONS;
+            nextExpenseNumber = 1;
+            for (let i = 0; i < INITIAL_EXPENSE_LINES; i++) {
+                addExpenseRow();
+            }
+        }
+
+        renderPersons();
+        updateCurrencyUI(state ? state.currency : detectDefaultCurrency());
+    }
+
+    function clearData() {
+        if (!confirm('Clear all names, incomes and costs? This cannot be undone.')) return;
+
+        try {
+            localStorage.removeItem(STORAGE_KEY);
+        } catch {
+            // Nothing is stored when storage is blocked
+        }
+        applyState(null);
     }
 
     function renderPersonInputs() {
@@ -274,11 +336,13 @@ document.addEventListener('DOMContentLoaded', () => {
         persons.push({ id: nextPersonId, name: defaultPersonName(nextPersonId), income: 0 });
         nextPersonId++;
         renderPersons();
+        saveState();
     }
 
     function removePerson(id) {
         persons = persons.filter(person => person.id !== id);
         renderPersons();
+        saveState();
     }
 
 // --- Currency Auto-Detection Logic ---
@@ -339,6 +403,7 @@ document.addEventListener('DOMContentLoaded', () => {
     currencyOptionElements.forEach(option => {
         option.addEventListener('click', () => {
             updateCurrencyUI(option.dataset.value);
+            saveState();
             setCurrencyMenuOpen(false);
             currencyTrigger.focus();
         });
@@ -355,12 +420,16 @@ document.addEventListener('DOMContentLoaded', () => {
     addExpenseBtn.addEventListener('click', () => {
         addExpenseRow();
         calculate();
+        saveState();
     });
 
     addPersonBtn.addEventListener('click', addPerson);
 
+    document.getElementById('clear-data-btn').addEventListener('click', clearData);
+
+    // Runs after each field's own handler, so the state is up to date
+    document.addEventListener('input', saveState);
+
     // --- Initialization ---
-    initExpenses();
-    renderPersons();
-    updateCurrencyUI(detectDefaultCurrency());
+    applyState(loadState());
 });

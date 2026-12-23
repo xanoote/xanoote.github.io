@@ -562,6 +562,35 @@ input:focus {
     color: white;
 }
 
+/* Saved Data */
+.saved-data {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    margin-top: 30px;
+    font-size: 0.9rem;
+    color: var(--text-dim);
+}
+
+.clear-data-btn {
+    padding: 10px 20px;
+    background: transparent;
+    border: 1px solid #ef4444;
+    border-radius: 12px;
+    color: var(--text-main);
+    font-family: 'Outfit', sans-serif;
+    font-size: 0.9rem;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.clear-data-btn:hover {
+    background: #ef4444;
+    color: white;
+}
+
 /* Footer */
 footer {
     margin-top: 60px;
