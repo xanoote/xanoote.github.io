@@ -50,6 +50,9 @@
         gravity: 420,
         jumpMinSpeed: 70, jumpLift: 35, jumpLiftPace: 0.3,      // take-off vz = jumpLift + jumpLiftPace * speed
         nitroTime: 1.5, nitroPower: 1.8,                        // s per bottle, times normal pull
+        // A car has to stay drivable at 1.3 times its top speed, or the bottle is lost in the next bend:
+        // extra grip, and the fading below starts later by this share. Both last nitroHold s longer than the push.
+        nitroGrip: 1.3, nitroFade: 0.45, nitroHold: 1,
         draftGain: 0.13,                                        // share of drag saved in a full slipstream
         damageFrom: 0.4, damageClear: 0.7,                      // damage where a car starts to suffer, and where it shows
         damageSome: 0.06, damageLoss: 0.22,                     // share of pull and top speed lost at damageClear and at 1
@@ -87,6 +90,12 @@
         wait: 3,                            // s before the next one can count
         settle: 0.15 };                     // s on the new piece of road, in the right direction, before it is credited
     // Help for people in their first classes. AI cars never get it, and from class 4 on nobody does.
+    // Every human car, in every class: it stays calm when it leaves the road and comes back.
+    H.steady = {
+        release: 20,            // per s: the wheel straightens this fast once the key is up
+        nose: 1, turn: 0.2,     // beside the road, turning past the road's direction: share of loose swing and of turn rate lost
+        settle: 1               // share of help.nudge without a key, for help.recover s after the rough, back on the road
+    };
     H.help = {
         byClass: [1, 0.7, 0.4, 0.4],        // how much of everything below; no entry = none
         tapTo: 0.6, holdRate: 5,            // a tap winds the steering on quickly to tapTo, the rest comes at holdRate per s
@@ -353,6 +362,7 @@
             estimated: false    // true when the finish time was estimated
         };
         // internal state
+        car.nitroBite = 0;
         car.recover = 0;        // s left of extra pull after a mistake
         car.help = entry.human ? H.help.byClass[entry.classId] || 0 : 0;
         car.r = stats.wid / 2;
@@ -451,9 +461,13 @@
         // Digital keys become a quick ramp: a little slower to wind on at speed, fast to centre or reverse.
         const winding = steerIn * car.steer >= 0 && Math.abs(steerIn) > Math.abs(car.steer);
         let wind = winding ? 8 - 2.5 * Math.min(1, pace) : 12;
-        const help = car.help, helper = H.help;
-        if (help) car.recover = car.offRoad > 0.5 ? helper.recover : Math.max(0, car.recover - DT);
+        const help = car.help, helper = H.help, calm = H.steady, person = !!car.entry.human;
+        if (person) car.recover = car.offRoad > 0.5 ? helper.recover : Math.max(0, car.recover - DT);
+        // Back from the rough the car settles along the road by itself while no key is down.
+        const guide = person && car.recover > 0 ? Math.max(help, calm.settle * (1 - car.offRoad)) : help;
         if (help && winding && Math.abs(car.steer) >= helper.tapTo) wind += (helper.holdRate - wind) * help;
+        if (person && !steerIn) wind = calm.release;
+        const past = person && car.offRoad > 0 ? roadTurn(race, car) : 0;     // times a turn: below 0 it goes too far
         car.steer = approach(car.steer, steerIn, wind * DT);
 
         // Nitro: one bottle per press.
@@ -466,8 +480,13 @@
         const boosting = car.nitroTime > 0;
         if (boosting) {
             car.nitroTime = Math.max(0, car.nitroTime - DT);
-            if (brake < 0.1) throttle = 1;
+            car.nitroBite = H.nitroHold;
+            if (input.nitro && brake < 0.1) throttle = 1;     // the nitro key works as gas too; letting go of the gas lifts
         }
+
+        const nitroBite = Math.min(1, car.nitroBite / 0.3);     // 1 while it lasts, gone over the last 0.3 s
+        car.nitroBite = Math.max(0, car.nitroBite - DT);
+        const fadePace = pace / (1 + H.nitroFade * nitroBite);
 
         // Handbrake: locked rear wheels. The nose comes round fast while the car keeps sliding the old way, so it pays
         // where the road doubles back and only costs speed in an ordinary bend.
@@ -503,8 +522,9 @@
         // Grip available sideways.
         let grip = stats.grip * car.grip * (1 - H.damageGripShare * worn) * (1 - (1 - H.roughGrip) * car.offRoad);
         // Near top speed the car pushes wide: a bend that is impossible flat out is easy after a lift or a dab of brake.
-        grip *= H.gripFade(pace);
+        grip *= H.gripFade(fadePace);
         if (help) grip *= 1 + helper.grip * help;
+        grip *= 1 + (H.nitroGrip - 1) * nitroBite;
         if (car.oilTime > 0) {
             car.oilTime -= DT;
             grip *= 0.3;
@@ -554,7 +574,7 @@
         // --- turning
         const slipAngle = v > 15 ? Math.atan2(vr, v) : 0;     // where the car moves compared to where it points
         const lowSpeed = clamp(vf / 60, -1, 1);
-        const highSpeed = H.turnFade(pace);
+        const highSpeed = H.turnFade(fadePace);
         let yaw = car.steer * stats.turn * lowSpeed * highSpeed;
         if (handbrake) {
             yaw *= lever.turn;
@@ -563,7 +583,10 @@
         } else if (v > 40) {
             // The nose may turn only a bit faster than the tyres can bend the path: close to 1 stays planted on
             // asphalt, more lets the tail come round on loose ground. Braking helps the car rotate.
-            const limit = Math.max(0.5, grip / v * (1.15 + 1.1 * loose + 0.15 * brake));
+            // Beside the road a person's car keeps its nose close to its path: there a tap must not turn it further than on asphalt.
+            // Up to where the nose points at the road ahead, and to catch a slide, the car keeps all its steering.
+            const tame = person && yaw * past < 0 && yaw * slipAngle <= 0 ? car.offRoad : 0;
+            const limit = Math.max(0.5, grip / v * (1.15 + 1.1 * loose * (1 - calm.nose * tame) + 0.15 * brake) * (1 - calm.turn * tame));
             yaw = clamp(yaw, -limit, limit);
             // A growing slide takes away more and more steering, so holding a key drifts instead of spinning.
             if (yaw * slipAngle < 0) {
@@ -573,7 +596,7 @@
         }
         // The tail catches itself when the wheel is straight.
         yaw += slipAngle * (4.5 - 1.8 * loose) * (1 - 0.85 * Math.abs(car.steer)) * (handbrake ? 0.2 : 1);
-        if (help && !steerIn && !handbrake && !airborne && vf > 30) yaw += nudge(race, car) * help;
+        if (guide && !steerIn && !handbrake && !airborne && vf > 30) yaw += nudge(race, car) * guide;
         if (airborne) yaw *= 0.35;
         const dizzy = clamp(1 - Math.abs(car.spin) / 6, 0.2, 1);
         car.yaw += (yaw * dizzy - car.yaw) * (0.26 - 0.1 * loose);

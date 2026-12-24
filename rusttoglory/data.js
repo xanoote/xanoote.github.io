@@ -62,6 +62,11 @@
             [0, 0, 0], [0, 0, 0],
             [3, 4, 6], [3, 4, 6], [3, 4, 6], [2, 4, 5], [2, 3, 5], [3, 4, 6], [3, 5, 7], [2, 4, 6]
         ],
+        // Career only: extra levels for the ace in the class where the shop opens (RTG.PARTS_FROM), race 1, 2 and 3. The
+        // player arrives with three championships of savings, and so do the rivals.
+        shopLift: [5, 5, 4],
+        // HARD, career only: the rivals' pace in the classes without parts. A fixed number, whatever the player does.
+        hardStock: [0.93, 0.93, 0.95],
         // Share of the ace's levels fitted to each slot, strong to weak.
         slotLevels: [1, 0.9, 0.8, 0.45, 0.3, 0.15, 0],
         // Bottles for the three strongest rivals, per class.
@@ -75,8 +80,8 @@
         // computer drivers: a beginner needs 1.4 times as long as an expert, so the first classes must leave room for that.
         // pace: share of the car's speed the ace and the slowest driver dare to use. clumsy: chance per bend that the slowest
         // one runs wide or spins; the ace has a quarter of it. band: tempo a rival gives up when far ahead of the best human.
-        acePace: [1, 0.99, 0.90, 0.87, 0.90, 0.93, 0.93, 0.93, 0.96, 0.99],
-        tailPace: [0.94, 0.92, 0.78, 0.65, 0.71, 0.76, 0.79, 0.82, 0.87, 0.91],
+        acePace: [1, 0.98, 0.94, 0.87, 0.90, 0.93, 0.93, 0.93, 0.96, 0.99],
+        tailPace: [0.89, 0.89, 0.80, 0.65, 0.71, 0.76, 0.79, 0.82, 0.87, 0.91],
         // How pace lies between the two, strong to weak. The third one is already beatable, so a place on the podium is open.
         paceSpread: [0, 0.2, 0.55, 0.65, 0.75, 0.87, 1],
         cupPace: [0, 0, 0.01],      // added in race 2 and 3 of a cup, when the player's first upgrades are on
@@ -86,7 +91,7 @@
         // best human (never above its own pace from the tables above), strong to weak. Accidents do not count, see MATCH in
         // ai.js. floor and limit: laps ahead of the player where a rival begins to give up tempo, and how much at most. The
         // front three hardly do, so whoever throws away ten seconds has lost the podium; the rest can be caught.
-        match: [[1.01, 1.00, 0.985, 0.96, 0.93, 0.88, 0.80], [1.01, 1.00, 0.985, 0.96, 0.93, 0.88, 0.80], [1.01, 1.00, 0.985, 0.96, 0.93, 0.88, 0.80]],
+        match: [[1.02, 0.99, 0.94, 0.92, 0.89, 0.86, 0.79], [1.02, 0.995, 0.96, 0.935, 0.91, 0.87, 0.80], [1.025, 1.005, 0.98, 0.95, 0.92, 0.88, 0.80]],
         floor: [0.05, 0.05, 0.05, 0.15, 0, -0.1, -0.2],
         limit: [0, 0, 0, 0.18, 0.18, 0.18, 0.18],
         // hold: what the front three come down to when a third of a lap further ahead, times the player's clean pace: enough for
@@ -100,7 +105,7 @@
         // EASY, NORMAL and HARD: added to pace, factor on clumsy and band, how much of the ease counts, added to match.
         // HARD promises no mercy, so nothing there may depend on how the player is doing.
         difficulty: [
-            { pace: -0.06, clumsy: 1.3, band: 1.3, ease: 1.2, match: -0.07 }, { pace: 0, clumsy: 1, band: 1, ease: 1, match: 0 }, { hard: true, ease: 0 }
+            { pace: -0.06, clumsy: 1.3, band: 1.3, ease: 1.2, match: -0.04 }, { pace: 0, clumsy: 1, band: 1, ease: 1, match: 0 }, { hard: true, ease: 0 }
         ],
         // Bad results make the rivals ease off, good ones take it back slowly. See RTG.nextEase. Per unit of ease:
         ease: { max: 6, pace: 0.025, band: 0.02, match: 0.015, levels: 0.6, shots: 0.6, step: [-1, -0.6, -0.3, 0.4, 0.9, 1, 1.1, 1.2] }
@@ -190,6 +195,8 @@
         { id: 'armor', name: 'Armor', levels: 3, blurb: 'Crashes do less damage to your car.' },
         { id: 'nitro', name: 'Nitro', levels: 3, blurb: 'One bottle per level, every race.' }
     ];
+    // In a career the first three championships are won by driving: parts are shown, but sold from this class on.
+    RTG.PARTS_FROM = 3;
 
     RTG.upgradeCost = function (classId, upgradeId, nextLevel) {
         const factor = TUNING.costLevel[nextLevel - 1];
@@ -1027,7 +1034,9 @@
 
         const ace = TUNING.aceSkill[classId];
         const tail = TUNING.tailSkill[classId];
-        const aceLevels = TUNING.aceLevels[classId][raceIndex % 3];
+        // A career asks with paces. Nobody on that grid has parts while the player cannot buy any.
+        const career = !!(options && options.paces), stock = career && classId < (RTG.PARTS_FROM || 0);
+        const aceLevels = TUNING.aceLevels[classId][raceIndex % 3] + (career && classId === RTG.PARTS_FROM ? TUNING.shopLift[raceIndex % 3] : 0);
         const level = TUNING.difficulty[options && options.difficulty] || TUNING.difficulty[1];
         const mercy = RTG.cleanEase(options && options.ease) * level.ease, ease = TUNING.ease;
         const shown = level.hard ? 0 : expectedPace(options && options.paces, classId);
@@ -1036,10 +1045,10 @@
         return field.map(function (driver, index) {
             const slot = humans === 2 && index >= 4 ? index + 1 : index;
             const share = TUNING.slotSpread[slot];
-            const levels = Math.max(0, Math.round((aceLevels + (!level.hard && TUNING.aceLift[classId] ? TUNING.aceLift[classId][raceIndex % 3] : 0)) * TUNING.slotLevels[slot] - ease.levels * mercy));
+            const levels = stock ? 0 : Math.max(0, Math.round((aceLevels + (!level.hard && TUNING.aceLift[classId] ? TUNING.aceLift[classId][raceIndex % 3] : 0)) * TUNING.slotLevels[slot] - ease.levels * mercy));
             const shots = Math.max(0, Math.round(driver.aggression * TUNING.rivalShots[classId] - ease.shots * mercy));
             const match = level.hard ? 0 : TUNING.match[classId] ? TUNING.match[classId][slot] + level.match - ease.match * mercy : 0;
-            const pace = level.hard ? 1 : mix(TUNING.acePace[classId], TUNING.tailPace[classId], TUNING.paceSpread[slot]) + TUNING.cupPace[raceIndex % 3] + level.pace;
+            const pace = level.hard ? (stock ? TUNING.hardStock[classId] : 1) : mix(TUNING.acePace[classId], TUNING.tailPace[classId], TUNING.paceSpread[slot]) + TUNING.cupPace[raceIndex % 3] + level.pace;
             const clumsy = level.hard ? 0 : TUNING.clumsy[classId] * mix(0.25, 1, share) * level.clumsy;
             const band = level.hard ? 0 : TUNING.band[classId] * level.band;
             return {

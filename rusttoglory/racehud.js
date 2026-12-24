@@ -659,8 +659,17 @@
         return own && own.light || PAINT;
     }
 
-    function drawPlace(ctx, f) {
-        shy(ctx, f, 'place', 5, 5, 46, 31);
+    // With touch pads on the screen the place stands at the top in the middle, beside the bend sign: the corner has buttons.
+    function drawPlace(ctx, view, f) {
+        const left = RTG.raceHud.pads ? view.w / 2 - 78 : 5;
+        shy(ctx, f, 'place', left, 5, 46, 31);
+        ctx.save();
+        ctx.translate(left - 5, 0);
+        placePlate(ctx, f);
+        ctx.restore();
+    }
+
+    function placePlate(ctx, f) {
         plate(ctx, 5, 5, 46, 31);
         const n = clamp(f.look.shownPosition, 1, 8);
         const moved = f.look.changeFor > 0;
@@ -993,7 +1002,8 @@
                 g.fill();
             }
         });
-        put(ctx, canvas, view.w / 2 - 17, 1, 34, 34);
+        const size = view.w < 240 ? 34 : 48;
+        put(ctx, canvas, (view.w - size) / 2, 1, size, size);
     }
 
     // News on a riveted plate; it slides in from the side.
@@ -1158,7 +1168,7 @@
         const car = f.car;
         drawNames(ctx, v, f);
         drawLock(ctx, v, f);
-        drawPlace(ctx, f);
+        drawPlace(ctx, v, f);
         const chased = drawLap(ctx, v, f);
         drawDash(ctx, v, f);
         drawWeapons(ctx, v, f);
@@ -1172,7 +1182,7 @@
         } else if (carY > v.h * (chased ? 0.62 : 0.5)) {
             mine.low = false;
         }
-        const y = mine.low ? v.h - 96 : chased ? 76 : 44;
+        const y = mine.low ? v.h - 96 : chased ? 76 : v.w < 240 ? 44 : 52;
         if (race.phase === 'countdown' || race.time < 1) {
             drawStart(ctx, v, f, y);
         } else if (car.wrongWay && !car.finished) {

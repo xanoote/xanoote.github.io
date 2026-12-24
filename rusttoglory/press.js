@@ -32,6 +32,11 @@
         outcomeFans: { promoted: 3, stay: 0, demoted: -3 },
         // How an answer's tone goes down: the magazine's favourite, its second favourite, neutral, disliked.
         tone: { first: 5, second: 3, neutral: 0, dislike: -4 },
+        // A new player cannot know yet who likes what: the most that one answer costs in the first championship ever,
+        // and in the car types up to gentleClass. Promises are not covered.
+        firstCupLoss: 1,
+        gentleLoss: 2,
+        gentleClass: 1,
 
         // A promise about the next race, given in an interview. Paid out exactly, so that the button tells the truth.
         promiseWin: 6,
@@ -1604,6 +1609,11 @@
 
     // ------------------------------------------------------------------ INTERVIEWS
     // How well an answer goes down with a magazine's readers.
+    function gentle(fans, c, media) {
+        if (media.races <= 3) return Math.max(fans, -TUNING.firstCupLoss);
+        return c.classId <= TUNING.gentleClass ? Math.max(fans, -TUNING.gentleLoss) : fans;
+    }
+
     function toneScore(magazine, trait) {
         if (magazine.likes[0] === trait) return TUNING.tone.first;
         if (magazine.likes[1] === trait) return TUNING.tone.second;
@@ -1728,7 +1738,7 @@
         media.partners.forEach(function (id) {
             if (SPONSOR[id].hates === answer.trait) judge(media, id, false);
         });
-        const change = addFans(media, 'charm', score);
+        const change = addFans(media, 'charm', gentle(score, c, media));
         const mood = score > 0 ? 'good' : score < 0 ? 'poor' : 'fine';
         return {
             media: media,
@@ -1822,7 +1832,7 @@
             else delete media.loyalty[sponsorId];
             loyaltyChange = now - was;
         }
-        const fansChange = result.fans ? addFans(media, 'charm', result.fans) : 0;
+        const fansChange = result.fans ? addFans(media, 'charm', gentle(result.fans, c, media)) : 0;
         const mood = worth(result) > 0 ? 'good' : worth(result) < -4 ? 'poor' : 'fine';
         return {
             media: media, fansChange: fansChange, moneyChange: moneyChange || 0, loyaltyChange: loyaltyChange,

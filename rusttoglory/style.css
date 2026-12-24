@@ -48,7 +48,9 @@ canvas {
 #touch {
     --edge: max(14px, env(safe-area-inset-left));
     --floor: max(18px, env(safe-area-inset-bottom));
-    --size: clamp(58px, 21vmin, 96px);
+    --size: clamp(58px, 21vmin, 112px);
+    --steer: clamp(62px, 24vmin, 150px);
+    --gap: clamp(16px, 5vmin, 40px);
     position: fixed;
     inset: 0;
     touch-action: none;
@@ -77,19 +79,20 @@ canvas {
     border-color: #a42 #ffd #ffd #a42;
 }
 
+/* Steering is used all the time and without looking: the largest pads, with a clear gap between them. */
+.pad.left, .pad.right { width: var(--steer); height: var(--steer); }
 .pad.left { left: var(--edge); bottom: var(--floor); }
-.pad.right { left: calc(var(--edge) + var(--size) + 12px); bottom: var(--floor); }
+.pad.right { left: calc(var(--edge) + var(--steer) + var(--gap)); bottom: var(--floor); }
 .pad.brake { right: calc(var(--edge) + var(--size) + 12px); bottom: var(--floor); }
 .pad.fire { right: var(--edge); bottom: calc(var(--floor) + var(--size) + 12px); border-color: #f98 #a32 #a32 #f98; }
-.pad.drop { left: var(--edge); bottom: calc(var(--floor) + var(--size) + 12px); border-color: #fb6 #a62 #a62 #fb6; }
+.pad.drop { left: var(--edge); bottom: calc(var(--floor) + var(--steer) + 16px); border-color: #fb6 #a62 #a62 #fb6; }
 /* The handbrake sits above the brake, where the same thumb can reach it. */
 .pad.hand { right: calc(var(--edge) + var(--size) + 12px); bottom: calc(var(--floor) + var(--size) + 12px); }
 .pad.nitro { right: var(--edge); bottom: var(--floor); border-color: #8ef9 #06a9 #06a9 #8ef9; }
 
 /* Things for quiet moments: small, and away from where the thumbs rest. */
 .pad.small { width: 48px; height: 40px; font-size: 11px; bottom: calc(var(--floor) + 2 * var(--size) + 28px); }
-.pad.map { left: var(--edge); }
-.pad.horn { left: calc(var(--edge) + 58px); }
+.pad.map { left: calc(var(--edge) + var(--size) + 16px); }
 .pad.cycle { right: var(--edge); }
 
 .pad.pause {
@@ -104,7 +107,7 @@ canvas {
     width: 0;
     height: 0;
     margin: auto;
-    border: calc(var(--size) / 5) solid transparent;
+    border: calc(var(--steer) / 5) solid transparent;
 }
 
 .pad.left i { border-right-color: #ffe; border-left-width: 0; }
@@ -130,7 +133,7 @@ canvas {
     }
 
     .pad.nitro {
-        bottom: calc(var(--floor) + var(--size) + 10px);
+        bottom: calc(var(--floor) + var(--size) + 12px);
     }
 
     .pad.small {
@@ -138,12 +141,19 @@ canvas {
         top: 8px;
     }
 
-    .pad.horn {
+    .pad.map {
         left: var(--edge);
-        top: 56px;
     }
 
+    .pad.pause {
+        left: calc(var(--edge) + 58px);
+        right: auto;
+        height: 40px;
+    }
+
+    /* Not at the top: the laps and times are there. */
     .pad.cycle {
-        top: 60px;
+        top: auto;
+        bottom: calc(var(--floor) + 2 * var(--size) + 20px);
     }
 }

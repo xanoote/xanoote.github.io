@@ -180,6 +180,7 @@
         newTournament,
         budget,
         buyUpgrade,
+        partsOpen,
         buyWeapon,
         repair,
         repairCost,
@@ -435,8 +436,13 @@
         if (G.session.mode === 'career') writeSave();
     }
 
+    function partsOpen() {
+        return G.session.mode !== 'career' || G.classId() >= (RTG.PARTS_FROM || 0);
+    }
+
     function buyUpgrade(playerIndex, upgradeId) {
         const player = G.session.players[playerIndex];
+        if (!partsOpen()) return { ok: false, reason: 'later' };
         const next = player.upgrades[upgradeId] + 1;
         if (next > 3) return { ok: false, reason: 'max' };
         const cost = RTG.upgradeCost(G.classId(), upgradeId, next);
@@ -985,7 +991,6 @@
             if (touchHeld.has('fire')) input.fire = true;
             if (touchHeld.has('drop')) input.drop = true;
             if (touchHeld.has('cycle')) input.cycle = true;
-            if (touchHeld.has('horn')) horn = true;
             if (touchHeld.has('brake')) input.brake = 1;
             // Two thumbs are busy steering and braking, so the throttle looks after itself.
             else if (!input.brake) input.throttle = 1;
@@ -1442,6 +1447,24 @@
         syncFingers();
     }
 
+    // Tablets sometimes never tell when a finger was lifted (swipes from the edge, a notification, a palm), and its
+    // button stayed down. Every touch event lists the fingers that are really there, so the buttons follow that list.
+    function countFingers(e) {
+        if (touchPads.hidden) return;
+        fingers.clear();
+        for (const t of e.touches) {
+            const el = document.elementFromPoint(t.clientX, t.clientY);
+            const pad = el && el.closest ? el.closest('[data-touch]') : null;
+            fingers.set('touch' + t.identifier, pad ? pad.dataset.touch : null);
+        }
+        syncFingers();
+    }
+
+    function dropFingers() {
+        fingers.clear();
+        syncFingers();
+    }
+
     function syncFingers() {
         touchHeld.clear();
         for (const name of fingers.values()) if (name) touchHeld.add(name);
@@ -1450,10 +1473,10 @@
 
     function showTouchPads() {
         const show = G.touched && G.state === 'race' && G.session.humans === 1;
+        if (RTG.raceHud) RTG.raceHud.pads = Boolean(show);
         if (touchPads.hidden === !show) return;
         touchPads.hidden = !show;
-        fingers.clear();
-        syncFingers();
+        dropFingers();
     }
 
     // FIRE and DROP are only there while the car has something to use.
@@ -1470,11 +1493,14 @@
         audio.unlock();
         if (e.target.hasPointerCapture && e.target.hasPointerCapture(e.pointerId)) e.target.releasePointerCapture(e.pointerId);
         if (G.state === 'race' && G.race.phase === 'finished') { raceScreen.key(G, 'ok'); return; }
-        readFinger(e);
-        if (fingers.get(e.pointerId) === 'map') toggleMap(0);
-        if (fingers.get(e.pointerId) === 'pause') { fingers.clear(); syncFingers(); pauseRace(); }
+        if (e.pointerType !== 'touch') readFinger(e);
+        const pad = e.target.closest ? e.target.closest('[data-touch]') : null;
+        if (pad && pad.dataset.touch === 'map') toggleMap(0);
+        if (pad && pad.dataset.touch === 'pause') { dropFingers(); pauseRace(); }
     });
     touchPads.addEventListener('pointermove', e => { if (fingers.has(e.pointerId)) readFinger(e); });
+    for (const type of ['touchstart', 'touchmove', 'touchend', 'touchcancel']) root.addEventListener(type, countFingers, { capture: true, passive: true });
+    root.addEventListener('blur', dropFingers);
     for (const type of ['pointerup', 'pointercancel']) {
         root.addEventListener(type, e => { if (fingers.delete(e.pointerId)) syncFingers(); });
     }

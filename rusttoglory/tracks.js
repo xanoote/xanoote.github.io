@@ -93,11 +93,11 @@
 
     const LAYOUTS = [
         // 0 Folkrace: short and simple, room to bump
-        { name: 'Widowmaker Woods', laps: 7,
+        { name: 'Widowmaker Woods', laps: 5,
             main: 'g E3 S3[2$--] d W3[2P-] N1 g W3[2$++] N2 E3' },
-        { name: 'Pit Of Nails', laps: 7,
+        { name: 'Pit Of Nails', laps: 5,
             main: 'g N1 E3[3$!] S2 d W1 S1 E1 S2[1R-] g W3[2$++] N4[2O+]' },
-        { name: 'Rusty Creek', laps: 6,
+        { name: 'Rusty Creek', laps: 5,
             main: 'g W3[3$!] S2 E2 m S1 g E5[2P-,3$++] N1 W1 d N2 g W3' },
 
         // 1 Rokkiralli: the first real straights, and mud

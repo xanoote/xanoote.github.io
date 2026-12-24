@@ -20,9 +20,9 @@
     const TILE = 96;            // side of a track tile in world pixels
     const CAR_Z = 16;           // height 255 in a car's height map
     const CAR_SCALE = 1.25;     // the pictures are a little larger than the collision box, like the old sprites
-    const ZOOM_NEAR = 1.9;      // standing still, compared with the old view
-    const ZOOM_FAR = 1.5;       // at the top speed of the first cars (170)
-    const ZOOM_FAST = 1.25;     // for the fastest cars of the late classes (330)
+    const ZOOM_NEAR = 1.6;      // standing still, compared with the old view
+    const ZOOM_FAR = 1.28;      // at the top speed of the first cars (170)
+    const ZOOM_FAST = 1.1;      // for the fastest cars of the late classes (330)
     const BUILD_MS = 5;         // time per frame for loading that is left over
     const SLOW_MS = 21;         // frames longer than this for a while lower the quality
     const SHARPNESS = [0.66, 0.8, 1]; // share of the full resolution, by quality
@@ -972,7 +972,7 @@
                 dy += (car.vy / speed - dy) * k;
             }
             // Fast cars see further: the picture steps back with speed
-            const zoomGoal = (ZOOM_NEAR + (ZOOM_FAR - ZOOM_NEAR) * clamp(speed / 170, 0, 1) + (ZOOM_FAST - ZOOM_FAR) * clamp((speed - 170) / 160, 0, 1)) * (narrow ? 0.9 : 1);
+            const zoomGoal = (ZOOM_NEAR + (ZOOM_FAR - ZOOM_NEAR) * clamp(speed / 170, 0, 1) + (ZOOM_FAST - ZOOM_FAR) * clamp((speed - 170) / 160, 0, 1));
             if (cam.car !== view.car || cam.w !== view.w || cam.h !== view.h || cam.race !== race) {
                 Object.assign(cam, { car: view.car, w: view.w, h: view.h, race: race, zoom: zoomGoal, sx: car.x, sy: car.y, jumpX: 0, jumpY: 0, ax: null });
             }

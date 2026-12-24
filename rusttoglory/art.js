@@ -3245,16 +3245,49 @@
         return img;
     }
 
+    /**
+     * The same for people4 to people7: their backdrop is blue and uneven, and their black hair is nearly as dark. So the colour
+     * is judged on a softened copy and against a backdrop that changes across the picture. Crumbs go, edges are soft.
+     */
+    function liftBlue(img, deep) { // deep: how far down the backdrop goes on getting lighter
+        const w = img.width, h = img.height, n = w * h, ctx = img.getContext('2d'), data = ctx.getImageData(0, 0, w, h), d = data.data, calm = readable(w, h), cc = calm.getContext('2d');
+        cc.filter = 'blur(' + (w / 200).toFixed(2) + 'px)';
+        cc.drawImage(img, 0, 0);
+        const s = cc.getImageData(0, 0, w, h).data, spot = (fx, fy) => { const c = [0, 0, 0], q = w * 0.03 | 0; let k = 0; for (let y = h * fy - q | 0; y < h * fy + q; y++) for (let x = w * fx - q | 0; x < w * fx + q; x++) { for (let i = 0; i < 3; i++) c[i] += s[(y * w + x) * 4 + i]; k++; } return c.map((v) => v / k); };
+        const nw = spot(0.05, 0.06), ne = spot(0.95, 0.06), sw = spot(0.05, 0.42), se = spot(0.95, 0.42), far = new Float32Array(n);
+        for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+            const u = x / w, v = Math.min(deep, y / h / 0.42), p = (y * w + x) * 4;
+            let sum = 0, blue = 0;
+            for (let c = 0; c < 3; c++) { const ref = (nw[c] * (1 - u) + ne[c] * u) * (1 - v) + (sw[c] * (1 - u) + se[c] * u) * v; sum += Math.abs(s[p + c] - ref); blue += (c === 2 ? 1 : c ? 0 : -1) * (s[p + c] - ref); }
+            far[y * w + x] = sum + Math.max(0, -blue) * 1.6; // black hair and dark cloth are less blue than the backdrop
+        }
+        const spread = (seeds, ok, mark) => { const stack = []; for (const i of seeds) if (!mark[i] && ok(i)) { mark[i] = 1; stack.push(i); } let size = stack.length; while (stack.length) { const i = stack.pop(), x = i % w; for (const j of [x ? i - 1 : -1, x < w - 1 ? i + 1 : -1, i - w, i + w]) if (j >= 0 && j < n && !mark[j] && ok(j)) { mark[j] = 1; stack.push(j); size++; } } return size; };
+        const gone = new Uint8Array(n), rim = [];
+        for (let x = 0; x < w; x++) rim.push(x);
+        for (let y = 0; y < h * 0.8; y++) rim.push(y * w, y * w + w - 1);
+        spread(rim, (i) => far[i] < (i > n / 2 ? deep > 2 ? 34 : 22 : 17), gone);
+        for (let i = 0; i < n * 0.8; i++) if (!gone[i] && far[i] < 5) { const hole = new Uint8Array(n); if (spread([i], (j) => far[j] < 9 && !gone[j], hole) > n / 500) for (let j = 0; j < n; j++) gone[j] |= hole[j]; else for (let j = 0; j < n; j++) if (hole[j]) far[j] = 9; } // backdrop shut in behind a lock of hair
+        const body = new Uint8Array(n);
+        spread([(h * 0.9 | 0) * w + (w >> 1)], (i) => !gone[i], body); // only what hangs together with the chest stays
+        for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+            let sum = 0, k = 0;
+            for (let j = Math.max(0, y - 1); j <= Math.min(h - 1, y + 1); j++) for (let i = Math.max(0, x - 1); i <= Math.min(w - 1, x + 1); i++) { sum += body[j * w + i]; k++; }
+            d[(y * w + x) * 4 + 3] = body[y * w + x] ? 255 * sum / k : 0;
+        }
+        ctx.putImageData(data, 0, 0);
+        return img;
+    }
+
     /** size: none = 32 x 32, 'press' = 48 x 56, 'bust' = 64 x 72 without a backdrop. The canvas carries `hd`. */
     art.portrait = (who, size) => {
-        const wanted = whoIs(who), stand = STAND_IN[PLACE[wanted][0]], id = stand && !pictures.has(PLACE[wanted][0]) ? stand[SHEETS[PLACE[wanted][0]].indexOf(wanted)] : wanted, form = FRAMES[size] ? size : 'small', [sheet, x, y, wide] = PLACE[id], [w, h, ox, oy, sw, sh] = FRAMES[form];
+        const wanted = whoIs(who), stand = STAND_IN[PLACE[wanted][0]], id = stand && !pictures.has(PLACE[wanted][0]) ? stand[SHEETS[PLACE[wanted][0]].indexOf(wanted)] : wanted, form = FRAMES[size] ? size : 'small', [sheet, x, y, wide] = PLACE[id], late = /[567]$/.test(sheet), [w, h, ox, oy, sw, sh] = late && form === 'small' ? [32, 32, 40, 8, 176, 176] : FRAMES[form]; // late: painted last, with smaller heads and in a softer light
         return memo('face' + id + form + RTG.HD, () => {
             if (!pictures.has(sheet)) return makeCanvas(w, h);
             const k = pictures.get(sheet).width / wide;
             let img = cutOut(sheet, (x + ox) * k, (y + oy) * k, sw * k, sh * k, w, h, form === 'bust' ? readable : makeCanvas);
-            if (form === 'bust') img = plain(lift(img));
+            if (form === 'bust') img = plain(late || sheet === 'people4' ? liftBlue(img, late ? 1.2 : 2.1) : lift(img));
             const ctx = img.getContext('2d'), g = ctx.createLinearGradient(img.width * 0.3, 0, img.width, img.height * 0.25); // one side stays in the dark
-            g.addColorStop(0, '#05050c00'); g.addColorStop(0.5, '#05050c80'); g.addColorStop(0.85, '#05050ca8'); g.addColorStop(1, '#05050c60');
+            (late ? ['00', '30', '70', '40'] : ['00', '80', 'a8', '60']).forEach((a, k) => g.addColorStop([0, 0.5, 0.85, 1][k], '#05050c' + a));
             ctx.globalCompositeOperation = 'source-atop';
             ctx.fillStyle = g;
             ctx.fillRect(0, 0, img.width, img.height);

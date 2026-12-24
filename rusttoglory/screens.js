@@ -40,7 +40,7 @@
             tip: ['I STARTED LAST TOO. UPGRADE THE {PART} FIRST.', 'THE CAR LET YOU DOWN, NOT YOU. TRY THE {PART}.', 'I LOST RACES TOO. START WITH THE {PART}.'],
             fix: ['THE CAR LET YOU DOWN, NOT YOU. FIX IT FIRST.', 'A BENT CAR IS SLOW. FIX IT FIRST.'],
             warm: ['HEAD UP. NEW RACE, NEW CHANCE.', 'I LIKE DRIVERS WHO COME BACK. GO AGAIN.', 'YOU KNOW THE CAR BETTER NOW. GO AGAIN.'],
-            hello: ['BETTER TYRES HELP IN EVERY CORNER.', 'BRAKE BEFORE THE CORNER. GAS ON THE WAY OUT.', 'KEEP IT ON THE ROAD. REPAIRS COST MONEY.'],
+            hello: ['LOOK AHEAD. THE NEXT CORNER COMES FAST.', 'BRAKE BEFORE THE CORNER. GAS ON THE WAY OUT.', 'KEEP IT ON THE ROAD. REPAIRS COST MONEY.'],
             // About the next race: the weather first, then what most of the road is made of.
             road: {
                 RAIN: 'RAIN IN THE NEXT RACE. LIGHTS ON.', SNOW: 'SNOW IN THE NEXT RACE. SLOW IN, FAST OUT.', DUST: 'DUST IN THE NEXT RACE. WATCH THE MAP.',
@@ -51,6 +51,7 @@
             bought: ['BOLTED ON. TRY IT IN THE NEXT RACE.', 'GOOD CHOICE. THE CAR IS BETTER NOW.', 'DONE. NOW GO AND USE IT.'],
             armed: ['LOADED. WAIT UNTIL THEY ARE CLOSE.', 'SAVE IT FOR THE LAST LAP.', 'THE OTHERS ARE ARMED TOO. WATCH OUT.'],
             broke: ['NOT ENOUGH MONEY. EVERY PLACE PAYS.', 'TOO EXPENSIVE TODAY. RACE FIRST.'],
+            later: ['YOU DO NOT NEED THAT YET. SAVE YOUR MONEY.'],
             full: ['THAT IS THE MAXIMUM. PICK SOMETHING ELSE.'],
             patched: ['I FIXED THE WORST FOR FREE. THE REST COSTS.'],
             repaired: ['ALL FIXED. TRY TO KEEP IT THAT WAY.', 'STRAIGHT AGAIN. ALMOST AS GOOD AS NEW.'],
@@ -74,7 +75,7 @@
         taunts: ['You can look at the back of my car again next time.', 'I brake very late. My mechanic closes his eyes.', 'Thank you for the race. I enjoyed first place.', 'I won, but it was hard work.', 'I was nervous the whole race. Do not tell my sponsor.'],
         grumbles: ['Enjoy it today. Next time I will win.', 'That was really fast. I did not expect it.', 'My brakes stopped working, but I did not.', 'Next time I will bring my good engine.', 'That was only luck. I say that every time I lose.'],
         credits: ['IT ALL STARTED WITH A CAR THAT NOBODY WANTED TO STEAL.', 'IT ENDED IN THE DESERT WITH A TROPHY.', 'NO RIVALS WERE HURT. THEIR CARS WERE.', 'THE SPONSORS SAY THEY KNOW NOTHING ABOUT IT.', 'THIS GAME WAS BUILT WITH OLD PARTS AND BORROWED TOOLS.',
-            'MUSIC BY LITHIUM WAVES.', 'STAY LOUD, BRAKE LATE AND ALWAYS CHECK THE PRICE.', 'RUST TO GLORY', 'THANK YOU FOR PLAYING!'],
+            'ORIGINAL GAME MUSIC. INSPIRED BY LITHIUM WAVES.', 'STAY LOUD, BRAKE LATE AND ALWAYS CHECK THE PRICE.', 'RUST TO GLORY', 'THANK YOU FOR PLAYING!'],
         disk: ['PLEASE INSERT DISK 2 OF 11', 'ONLY A JOKE. YOU DO NOT NEED A DISK.'],
         teams: ['RUSTY RAZORS', 'BLACK EXHAUST', 'CHAIN REACTION', 'GRAVEL PUNKS', 'NO BRAKES INC.', 'SCRAP CARTEL', 'OIL AND THUNDER', 'THE LAST GASKET', 'SIDEWAYS MOB', 'RIVET RIOT', 'DEAD BATTERIES',
             'BURNT CLUTCH', 'BOLT CUTTERS', 'HUBCAP HOOLIGANS'],
@@ -3202,7 +3203,7 @@
             button(G, 'crt', 'OLD TUBE SCREEN: ' + (o.tube > 0.5 ? 'STRONG' : o.tube ? 'FAINT' : 'OFF'), mid - 120, 161, 240, 20);
             if (G.canFullscreen()) button(G, 'full', 'FULL SCREEN', mid - 120, 183, 240, 20);
             button(G, 'back', 'BACK', mid - 60, 207, 120, 20);
-            text(ctx, fit(songLine() || 'MUSIC BY LITHIUM WAVES', G.W - 20), mid, 232, { align: 'center', color: GOLD });
+            text(ctx, fit(songLine() || 'ORIGINAL GAME MUSIC. INSPIRED BY LITHIUM WAVES', G.W - 20), mid, 232, { align: 'center', color: GOLD });
         },
         adjust(G, id, dir) {
             const o = G.save.options;
@@ -3424,6 +3425,7 @@
             const classId = G.classId();
             const cost = G.repairCost(player);
             if (player.damage > 0.4 && cost <= player.money) return 'repair';
+            if (!G.partsOpen()) return null;
             if (RTG.bestUpgrade) return RTG.bestUpgrade(classId, player.upgrades, player.money);
             return ['engine', 'tyres', 'gearbox', 'brakes'].filter(id => player.upgrades[id] < 3 && RTG.upgradeCost(classId, id, player.upgrades[id] + 1) <= player.money)
                 .sort((a, b) => player.upgrades[a] - player.upgrades[b])[0] || null;
@@ -3596,7 +3598,8 @@
         // ---- the workshop
 
         // One tool: a picture above a dark strip for its lamps or count. Too dear or pointless = dimmed.
-        cell(G, id, x, w, label, can, picture) {
+        // `later`: not for sale yet, so it stays in the shade even when it is marked.
+        cell(G, id, x, w, label, can, picture, later) {
             const ctx = G.ctx;
             const y = FLOOR.row;
             const on = hot(G, id, x, y, w, 25, label);
@@ -3606,7 +3609,7 @@
             if (G.params.tip === id && !on) G.params.glow = [x, w];
             ctx.fillStyle = METAL.ink;
             ctx.fillRect(x + 2, y + 17, w - 4, 6);
-            ctx.globalAlpha = can || on ? 1 : 0.45;
+            ctx.globalAlpha = later ? 0.36 : can || on ? 1 : 0.45;
             picture(x + ((w - 16) >> 1), y + 1);
             ctx.globalAlpha = 1;
             return on;
@@ -3644,8 +3647,10 @@
                 const at = next();
                 const have = player.upgrades[u.id];
                 const cost = have < 3 ? RTG.upgradeCost(classId, u.id, have + 1) : 0;
-                const can = have < 3 && cost <= player.money;
-                const on = garage.cell(G, u.id, at, w, u.name + ', level ' + have + (have < 3 ? ', ' + money(cost) : ', full'), can || have >= 3, (px, py) => icon(ctx, u.id, px, py));
+                const later = !G.partsOpen();
+                const can = !later && have < 3 && cost <= player.money;
+                const on = garage.cell(G, u.id, at, w, u.name + (later ? ', not for sale before class ' + (RTG.PARTS_FROM + 1) : ', level ' + have + (have < 3 ? ', ' + money(cost) : ', full')), can || !later && have >= 3, (px, py) => icon(ctx, u.id, px, py), later);
+                if (later && !have) return;
                 const lx = at + ((w - 20) >> 1);
                 for (let k = 0; k < 3; k++) {
                     lamp(ctx, lx + k * 7, y + 18, 6, 3, k < have ? GOOD : k === have && on && can && blink(G) ? '#ffaa33' : null);
@@ -3715,10 +3720,16 @@
             const upgrade = RTG.UPGRADES.find(u => u.id === id);
             const weapon = RTG.WEAPONS.find(w => 'w:' + w.id === id);
             const part = upgrade || weapon || { name: 'Repair', blurb: player.damage ? 'From 40% damage it costs you speed.' : 'There is no damage. Nothing to repair.' };
+            const later = upgrade && !G.partsOpen();
             const level = upgrade ? player.upgrades[id] : 0;
-            const full = upgrade ? level >= 3 : weapon ? (player.ammo[weapon.id] || 0) >= weapon.max : !player.damage;
-            const cost = full ? 0 : upgrade ? RTG.upgradeCost(classId, id, level + 1) : weapon ? RTG.weaponCost(classId, weapon.id) : G.repairCost(player);
+            const full = later ? false : upgrade ? level >= 3 : weapon ? (player.ammo[weapon.id] || 0) >= weapon.max : !player.damage;
+            const cost = full || later ? 0 : upgrade ? RTG.upgradeCost(classId, id, level + 1) : weapon ? RTG.weaponCost(classId, weapon.id) : G.repairCost(player);
             text(ctx, part.name.toUpperCase(), tx, y + 4, { color: GOLD });
+            if (later) {
+                text(ctx, 'FROM CLASS ' + (RTG.PARTS_FROM + 1), c.r - 8, y + 4, { align: 'right', color: DIM });
+                text(ctx, 'NOT NEEDED YET. SAVE YOUR MONEY.', tx, y + 18, { color: INK });
+                return;
+            }
             text(ctx, full ? upgrade || weapon ? 'FULL' : 'OK' : money(cost), bx - 8, y + 4, { align: 'right', color: full ? GOOD : cost <= player.money ? INK : '#ff7766' });
             const note = p.note && p.note.id === id ? p.note : null;
             const spoken = note && note.mood !== 'broke' && line;
@@ -3813,7 +3824,7 @@
                 if (!G.reducedMotion()) burst(c.x + (id === 'tyres' ? 40 : 108), FLOOR.car - 26, 46, ['#ffffff', '#ffee88', '#ffaa33', '#ff7722'], 120, 50, FLOOR.car);
             } else {
                 G.sfx('denied');
-                p.note = { id, text: result.reason === 'max' ? '' : 'YOU NEED ' + money(result.missing) + ' MORE', color: BAD, mood: result.reason === 'max' ? 'full' : 'broke', at: p.t };
+                p.note = { id, text: result.reason === 'max' || result.reason === 'later' ? '' : 'YOU NEED ' + money(result.missing) + ' MORE', color: BAD, mood: result.reason === 'max' ? 'full' : result.reason === 'later' ? 'later' : 'broke', at: p.t };
             }
         },
         key(G, act) {
@@ -5182,15 +5193,33 @@
                 const o = G.outlook(r.entry.human - 1);
                 const why = [];
                 if (r.goalPaid) why.push(['GOAL REACHED: +' + money(r.goalPaid), GOOD]);
+                // Seconds in the table are explained at once, beside the goal: a red or orange time must not stand alone.
+                if (r.cutPenalty > 0 && !r.retired) why.push(['CUT CORNERS: ' + cutLabel(r) + (r.cutPenalty === 1 ? ' SECOND' : ' SECONDS'), BAD]);
+                if (r.penalty) why.push(['MISSED THE JOKER ROAD: +' + r.penalty + ' SECONDS', RUST]);
                 const kept = news && news.promise;
                 if (kept) why.push([(kept.kept ? 'PROMISE KEPT: ' : 'PROMISE BROKEN: ') + kept.label + ', ' + (kept.fansChange > 0 ? '+' : '') + kept.fansChange + ' FANS', kept.kept ? GOOD : BAD]);
-                if (r.penalty) why.push(['MISSED THE JOKER ROAD: +' + r.penalty + ' SECONDS', RUST]);
-                if (r.cutPenalty > 0 && !r.retired) why.push(['CUT CORNERS: ' + cutLabel(r) + (r.cutPenalty === 1 ? ' SECOND' : ' SECONDS'), BAD]);
-                // What just happened first, then what comes next.
-                const now = why[Math.floor(t / 2.8) % (why.length + 1)];
-                const line = now ? now[0] : goalLine(G, o, c.w - 24);
+                // As many as fit share the line; the rest takes the next turn, and what it all means comes last.
+                const who = humans.length === 2 ? 'P' + r.entry.human + ' ' : '';
+                const long = parts => parts.reduce((n, [l]) => n + width(l) + 12, width(who) - 12);
+                const turns = [];
+                why.forEach(part => {
+                    const now = turns[turns.length - 1];
+                    if (now && long([...now, part]) <= c.w - 8) now.push(part);
+                    else turns.push([part]);
+                });
+                const meaning = [goalLine(G, o, c.w - 24), o.racesLeft && G.goal() ? GOLD : needColor(o)];
+                const parts = turns[Math.floor(t / 3.2) % (turns.length + 1)] || [meaning];
                 strip(ctx, c.x, y - 1, c.w, 11);
-                text(ctx, fit((humans.length === 2 ? 'P' + r.entry.human + ' ' : '') + line, c.w - 8), c.mid, y, { align: 'center', color: now ? now[1] : o.racesLeft && G.goal() ? GOLD : needColor(o) });
+                if (parts.length === 1) text(ctx, fit(who + parts[0][0], c.w - 8), c.mid, y, { align: 'center', color: parts[0][1] });
+                else {
+                    let x = c.mid - Math.round(long(parts) / 2);
+                    if (who) text(ctx, who, x, y, { color: INK });
+                    x += width(who);
+                    parts.forEach(([l, fill]) => {
+                        text(ctx, l, x, y, { color: fill });
+                        x += width(l) + 12;
+                    });
+                }
                 y += 12;
             });
             if (news) {
@@ -5423,7 +5452,8 @@
             facts(G, c, 172, [
                 [next.carName.toUpperCase(), GOLD],
                 [gain('top') + 'SPEED  ' + gain('accel') + 'ACCEL  ' + gain('brake') + 'BRAKES', '#99ddff'],
-                fresh.length ? ['NEW: ' + fresh.map(w => w.name.toUpperCase()).join(' + '), '#ff9977'] : [money(player.money) + ' KEPT, UPGRADES GONE', INK]
+                fresh.length || classId + 1 === RTG.PARTS_FROM ? ['NEW: ' + (classId + 1 === RTG.PARTS_FROM ? ['CAR PARTS'] : []).concat(fresh.map(w => w.name.toUpperCase())).join(' + '), '#ff9977']
+                    : [money(player.money) + ' KEPT' + (classId < RTG.PARTS_FROM ? '' : ', UPGRADES GONE'), INK]
             ]);
             wrap(TALK.oldCar[classId], c.w - 12, 2).forEach((l, i) => text(ctx, l, c.mid, 215 + i * 10, { align: 'center' }));
             button(G, 'next', 'GARAGE', c.mid - 84, 237, 168, 17);
