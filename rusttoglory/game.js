@@ -802,7 +802,7 @@
                 if (session.mode === 'career' && RTG.nextEase) session.ease = RTG.nextEase(session.ease, row.position);
                 if (session.mode === 'career' && RTG.learnPace) session.paces = RTG.learnPace(session.paces, raceIndex, race.cars[row.car].laps);
                 if (session.mode === 'career') wearCar(player, race.cars[row.car]);
-                if (row.ammoLeft) player.ammo = cleanAmmo(row.ammoLeft, classId);
+                // Shots used in the race are not taken from player.ammo: what was bought is loaded again for the next one.
             }
         }
         session.racing = false;

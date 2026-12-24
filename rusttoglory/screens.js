@@ -3733,7 +3733,7 @@
             text(ctx, full ? upgrade || weapon ? 'FULL' : 'OK' : money(cost), bx - 8, y + 4, { align: 'right', color: full ? GOOD : cost <= player.money ? INK : '#ff7766' });
             const note = p.note && p.note.id === id ? p.note : null;
             const spoken = note && note.mood !== 'broke' && line;
-            wrap(spoken ? '"' + line + '"' : note ? note.text : part.blurb.toUpperCase(), bx - 10 - tx, 2)
+            wrap(spoken ? '"' + line + '"' : note ? note.text : (part.blurb + (weapon ? ' Refilled for every race.' : '')).toUpperCase(), bx - 10 - tx, 2)
                 .forEach((l, i) => text(ctx, l, tx, y + 14 + i * 9, { color: spoken ? '#ffee99' : note ? note.color : INK }));
             if (upgrade) {
                 const rows = garage.drawBars(G, player, id, level, bx, y + 4);

@@ -44,8 +44,8 @@
         // Price of repairing a car from wreck to new, as a share of the prize for 4th place.
         repairShare: 0.25,
 
-        // Price of one shot in units. A shot is gone when used and an upgrade stays, so a full rack for one
-        // race costs more than a good upgrade: tempting, but no way to buy a cup.
+        // Price of one shot in units. It is loaded again for every race until the car is replaced. Measured with stand-ins:
+        // twice the hits of shots that are used up, and nearly the same places.
         shotUnits: { oil: 0.25, spikes: 0.40, rocket: 0.50, mine: 0.50, homing: 0.80 },
         // Shots carried by a rival of aggression 1, per class. Calmer rivals bring fewer.
         rivalShots: [0, 0, 0, 3, 3, 4, 4, 4, 5, 4],
