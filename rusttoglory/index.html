@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Rust to Glory - retro top-down racing from folkrace wreck to desert legend</title>
+    <meta name="description" content="Rust to Glory is a retro top-down racing game for one or two players. Start in a rusty folkrace wreck, win prize money, tune your car in the garage and climb ten classes to the desert. Free in your browser.">
+    <meta name="theme-color" content="#0a0a14">
+    <link rel="canonical" href="https://xanoote.github.io/rusttoglory/">
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="Rust to Glory">
+    <meta property="og:description" content="From folkrace wreck to desert legend. A retro top-down racer for one or two players, free in your browser.">
+    <meta property="og:url" content="https://xanoote.github.io/rusttoglory/">
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'%3E%3Cpath fill='%23112' d='M0 0h16v16H0z'/%3E%3Cpath fill='%23000' d='M3 2h2v3H3zM11 2h2v3h-2zM3 11h2v3H3zM11 11h2v3h-2z'/%3E%3Cpath fill='%23d42' d='M5 1h6v14H5z'/%3E%3Cpath fill='%23f84' d='M5 1h1v14H5z'/%3E%3Cpath fill='%23842' d='M9 10h2v3H9zM5 12h2v2H5z'/%3E%3Cpath fill='%238cf' d='M6 5h4v2H6zM6 10h3v1H6z'/%3E%3Cpath fill='%23ff8' d='M6 1h1v1H6zM9 1h1v1H9z'/%3E%3C/svg%3E">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <canvas id="game" width="320" height="256" tabindex="0" role="application" aria-label="Rust to Glory, a top-down racing game. Use the arrow keys to choose and steer, Space to confirm and for nitro, S for the handbrake, Q and W for weapons, Escape to go back or pause."></canvas>
+    <div id="crt" hidden></div>
+    <div id="touch" hidden>
+        <button type="button" class="pad left" data-touch="left" aria-label="Steer left"><i></i></button>
+        <button type="button" class="pad right" data-touch="right" aria-label="Steer right"><i></i></button>
+        <button type="button" class="pad brake" data-touch="brake" aria-label="Brake">BRAKE</button>
+        <button type="button" class="pad hand" data-touch="hand" aria-label="Handbrake">DRIFT</button>
+        <button type="button" class="pad nitro" data-touch="nitro" aria-label="Nitro">NITRO</button>
+        <button type="button" class="pad fire" data-touch="fire" aria-label="Fire weapon" hidden>FIRE</button>
+        <button type="button" class="pad drop" data-touch="drop" aria-label="Drop weapon" hidden>DROP</button>
+        <button type="button" class="pad small cycle" data-touch="cycle" aria-label="Switch weapon" hidden>SWAP</button>
+        <button type="button" class="pad small horn" data-touch="horn" aria-label="Horn">HORN</button>
+        <button type="button" class="pad small map" data-touch="map" aria-label="Big map">MAP</button>
+        <button type="button" class="pad pause" data-touch="pause" aria-label="Pause">II</button>
+    </div>
+    <div id="live" aria-live="polite"></div>
+    <p id="oops" hidden>Rust to Glory could not start. Please reload the page.</p>
+    <noscript>Rust to Glory needs JavaScript to run.</noscript>
+    <script src="data.js"></script>
+    <script src="press.js"></script>
+    <script src="tracks.js"></script>
+    <script src="physics.js"></script>
+    <script src="ai.js"></script>
+    <script src="pics.js"></script>
+    <script src="art.js"></script>
+    <script src="audio.js"></script>
+    <script src="render.js"></script>
+    <script src="racelight.js"></script>
+    <script src="raceground.js"></script>
+    <script src="raceprops.js"></script>
+    <script src="racefx.js"></script>
+    <script src="racehud.js"></script>
+    <script src="racegl.js"></script>
+    <script src="screens.js"></script>
+    <script src="game.js"></script>
+</body>
+</html>

@@ -1,0 +1,149 @@
+html, body {
+    margin: 0;
+    height: 100%;
+    overflow: hidden;
+    overscroll-behavior: none;
+    background: #0a0a14;
+    color: #fff;
+    font: bold 14px/1.4 monospace;
+}
+
+canvas {
+    display: block;
+    position: fixed;
+    outline: none;
+    image-rendering: pixelated;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+}
+
+/* Optional picture lines of an old television, laid over the canvas by game.js. */
+#crt {
+    position: fixed;
+    pointer-events: none;
+    background: repeating-linear-gradient(#0000 0 calc(var(--px) * .5), #0004 0 var(--px));
+}
+
+#live {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+}
+
+#oops {
+    position: fixed;
+    inset: 40% 1em auto;
+    text-align: center;
+}
+
+[hidden] {
+    display: none !important;
+}
+
+/* On-screen driving controls. game.js reads the pointers; these are only the shapes. */
+#touch {
+    --edge: max(14px, env(safe-area-inset-left));
+    --floor: max(18px, env(safe-area-inset-bottom));
+    --size: clamp(58px, 21vmin, 96px);
+    position: fixed;
+    inset: 0;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+}
+
+.pad {
+    position: absolute;
+    width: var(--size);
+    height: var(--size);
+    padding: 0;
+    border: 3px solid;
+    border-color: #ffd9 #a429 #a429 #ffd9;
+    border-radius: 4px;
+    background: #2238;
+    color: #ffe;
+    font: inherit;
+    touch-action: none;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.pad.on {
+    background: #f82c;
+    border-color: #a42 #ffd #ffd #a42;
+}
+
+.pad.left { left: var(--edge); bottom: var(--floor); }
+.pad.right { left: calc(var(--edge) + var(--size) + 12px); bottom: var(--floor); }
+.pad.brake { right: calc(var(--edge) + var(--size) + 12px); bottom: var(--floor); }
+.pad.fire { right: var(--edge); bottom: calc(var(--floor) + var(--size) + 12px); border-color: #f98 #a32 #a32 #f98; }
+.pad.drop { left: var(--edge); bottom: calc(var(--floor) + var(--size) + 12px); border-color: #fb6 #a62 #a62 #fb6; }
+/* The handbrake sits above the brake, where the same thumb can reach it. */
+.pad.hand { right: calc(var(--edge) + var(--size) + 12px); bottom: calc(var(--floor) + var(--size) + 12px); }
+.pad.nitro { right: var(--edge); bottom: var(--floor); border-color: #8ef9 #06a9 #06a9 #8ef9; }
+
+/* Things for quiet moments: small, and away from where the thumbs rest. */
+.pad.small { width: 48px; height: 40px; font-size: 11px; bottom: calc(var(--floor) + 2 * var(--size) + 28px); }
+.pad.map { left: var(--edge); }
+.pad.horn { left: calc(var(--edge) + 58px); }
+.pad.cycle { right: var(--edge); }
+
+.pad.pause {
+    top: max(8px, env(safe-area-inset-top));
+    right: var(--edge);
+    width: 44px;
+    height: 44px;
+}
+
+.pad i {
+    display: block;
+    width: 0;
+    height: 0;
+    margin: auto;
+    border: calc(var(--size) / 5) solid transparent;
+}
+
+.pad.left i { border-right-color: #ffe; border-left-width: 0; }
+.pad.right i { border-left-color: #ffe; border-right-width: 0; }
+
+/* Phone on its side: thumbs go beside the picture, above the speed and map boxes in its lower corners. */
+@media (orientation: landscape) {
+    #touch {
+        --edge: max(6px, env(safe-area-inset-left));
+        --floor: 24vh;
+    }
+
+    .pad.brake {
+        right: var(--edge);
+    }
+
+    .pad.hand {
+        bottom: var(--floor);
+    }
+
+    .pad.fire {
+        right: calc(var(--edge) + var(--size) + 12px);
+    }
+
+    .pad.nitro {
+        bottom: calc(var(--floor) + var(--size) + 10px);
+    }
+
+    .pad.small {
+        bottom: auto;
+        top: 8px;
+    }
+
+    .pad.horn {
+        left: var(--edge);
+        top: 56px;
+    }
+
+    .pad.cycle {
+        top: 60px;
+    }
+}
