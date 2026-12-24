@@ -80,8 +80,8 @@
         // computer drivers: a beginner needs 1.4 times as long as an expert, so the first classes must leave room for that.
         // pace: share of the car's speed the ace and the slowest driver dare to use. clumsy: chance per bend that the slowest
         // one runs wide or spins; the ace has a quarter of it. band: tempo a rival gives up when far ahead of the best human.
-        acePace: [1, 0.98, 0.94, 0.87, 0.90, 0.93, 0.93, 0.93, 0.96, 0.99],
-        tailPace: [0.89, 0.89, 0.80, 0.65, 0.71, 0.76, 0.79, 0.82, 0.87, 0.91],
+        acePace: [1, 0.98, 0.94, 0.87, 0.90, 0.92, 0.90, 0.91, 0.92, 0.95],
+        tailPace: [0.89, 0.89, 0.80, 0.60, 0.60, 0.70, 0.67, 0.61, 0.61, 0.67],
         // How pace lies between the two, strong to weak. The third one is already beatable, so a place on the podium is open.
         paceSpread: [0, 0.2, 0.55, 0.65, 0.75, 0.87, 1],
         cupPace: [0, 0, 0.01],      // added in race 2 and 3 of a cup, when the player's first upgrades are on
@@ -108,7 +108,7 @@
             { pace: -0.06, clumsy: 1.3, band: 1.3, ease: 1.2, match: -0.04 }, { pace: 0, clumsy: 1, band: 1, ease: 1, match: 0 }, { hard: true, ease: 0 }
         ],
         // Bad results make the rivals ease off, good ones take it back slowly. See RTG.nextEase. Per unit of ease:
-        ease: { max: 6, pace: 0.025, band: 0.02, match: 0.015, levels: 0.6, shots: 0.6, step: [-1, -0.6, -0.3, 0.4, 0.9, 1, 1.1, 1.2] }
+        ease: { max: 6, pace: 0.025, band: 0.02, match: 0.015, levels: 0.6, shots: 0.3, step: [-1, -0.6, -0.3, 0.4, 0.9, 1, 1.1, 1.2] }
     };
     RTG.TUNING = TUNING;
 

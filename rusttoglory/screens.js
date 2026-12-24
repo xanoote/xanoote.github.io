@@ -2312,6 +2312,7 @@
             if (o.maybe > 0) return (o.maybe === 1 ? 'A WIN' : NTH[o.maybe] + ' OR BETTER') + ' WILL DO IF THE RIVALS SLIP';
             return 'EVERY PLACE PAYS: GO AND GET ONE';
         }
+        if (!o.racesRun) return isCareer(G) ? 'TOP ' + o.limit + ' AFTER 3 RACES MOVES UP' : 'TOP ' + o.limit + ' AFTER 3 RACES: THE PODIUM';
         if (o.sure === 8) return 'ANY FINISH KEEPS YOU IN THE TOP ' + o.limit;
         const verb = o.racesRun && o.inside ? ' KEEPS' : ' PUTS';
         if (o.sure > 0) return (o.sure === 1 ? 'A WIN' : NTH[o.sure] + ' OR BETTER') + verb + ' YOU IN THE TOP ' + o.limit;
@@ -2330,12 +2331,14 @@
         if (aim) {
             // Always a step within reach: nobody is told that the race cannot be won.
             const pay = ': +' + money(aim.pay);
-            const words = aim.first ? 'BEAT ' + NTH[aim.place + 1] + pay : 'ONE PLACE BETTER THAN LAST TIME' + pay;
-            return width(words) <= max ? words : NTH[aim.place] + ' OR BETTER' + pay;
+            // Said as an order for what comes, so that nobody takes it for praise or money just won.
+            const words = aim.first ? 'BEAT ' + NTH[aim.place + 1] + pay : (aim.place === 1 ? 'WIN' : NTH[aim.place] + ' OR BETTER') + pay;
+            const next = G.state === 'race' ? words : 'NEXT RACE: ' + words.replace(': +', ', +');
+            return width(next) <= max ? next : words;
         }
         const need = needLine(G, o);
         if (!o.racesRun) return need;
-        const gap = o.gap && !dangerLine(o) ? ' (' + o.gap + (o.inside ? ' AHEAD)' : ' BEHIND)') : '';
+        const gap = o.gap && !dangerLine(o) ? ' (' + o.gap + (o.inside ? ' ABOVE ' + NTH[o.limit + 1] : ' BEHIND ' + NTH[o.limit]) + ')' : '';
         const full = NTH[o.place] + gap + ': ' + need;
         return width(full) <= max ? full : NTH[o.place] + ': ' + need;
     }
@@ -2953,8 +2956,6 @@
     const TUNING = ['STOCK', 'TUNED', 'FULL'];
     const MAX_LAPS = 9;
 
-    const sky = track => (track.night ? 'NIGHT' : 'DAY') + (track.weather ? ', ' + track.weather.toUpperCase() : '');
-
     const event = {
         enter(G) {
             G.music('garage');
@@ -3003,7 +3004,7 @@
             if (versus) {
                 const track = event.track(chosen.track);
                 small(track, c.x, 96, 74, 44);
-                [surfacesOf(track)[0], track.night ? 'NIGHT' : 'DAY', track.weather ? track.weather.toUpperCase() : '']
+                [surfacesOf(track)[0], track.night && 'NIGHT', track.weather && track.weather.toUpperCase()].filter(Boolean)
                     .forEach((l, i) => text(ctx, fit(l, 56), c.x + 79, 101 + i * 12, { color: i ? INK : GOLD }));
             } else {
                 const mw = Math.floor((w - 4) / 3);
@@ -3541,7 +3542,7 @@
             if (media) media.sponsors.forEach((q, i) => sponsorBoard(ctx, q.sponsorId, left + i * 44, 33));
             glass(ctx, c.r - 74, 19, 74, 55);
             trackMap(G, track, c.r - 74, 19, 74, 36, 7);
-            text(ctx, fit(track.laps + (track.laps === 1 ? ' LAP, ' : ' LAPS, ') + (track.weather || (track.night ? 'NIGHT' : 'DAY')).toUpperCase(), 70), c.r - 37, 54, { align: 'center' });
+            text(ctx, fit(track.laps + (track.laps === 1 ? ' LAP' : ' LAPS') + (track.weather || track.night ? ', ' + (track.weather || 'NIGHT').toUpperCase() : ''), 70), c.r - 37, 54, { align: 'center' });
             text(ctx, track.joker ? 'JOKER LAP' : surfacesOf(track)[0], c.r - 37, 64, { align: 'center', color: track.joker ? RUST : GOLD });
         },
 
@@ -3678,6 +3679,15 @@
                     }
                 }
             });
+            if (!G.partsOpen()) {
+                // One plate across the shaded shelf: a goal instead of six dead boxes.
+                const from = x - RTG.UPGRADES.length * (w + 2);
+                const sign = 'PARTS OPEN IN CLASS ' + (RTG.PARTS_FROM + 1) + '. SAVE UP.';
+                const wd = width(sign) + 16;
+                const sx = from + ((RTG.UPGRADES.length * (w + 2) - 2 - wd) >> 1);
+                plate(ctx, sx, y + 5, wd, 15, 'steel');
+                text(ctx, sign, sx + (wd >> 1), y + 9, { align: 'center', color: GOLD });
+            }
             open.forEach(q => {
                 const at = next();
                 const have = player.ammo[q.id] || 0;
@@ -5625,9 +5635,15 @@
             scroller(G, TALK.credits.join('   ') + '   * * *', 108, p.t);
             humanFace(G, 0, c.x + 2, 98);
             emblem(ctx, career.players[0].team, c.x + 40, 102);
+            // All ten cars drive past, the first wreck in front. Each is painted when its turn comes, not all in one frame.
+            const lane = Math.max(960, G.W + 110);
             for (let i = 0; i < 10; i++) {
-                const x = (G.time * 60 + i * 48) % Math.max(480, G.W + 60) - 30;
-                put(ctx, RTG.art.car(i, career.players[i % career.humans].colorId)[0], Math.round(x) - 24, 218 - 24);
+                const way = p.t * 46 - i * 96;
+                if (way < 0) break;
+                const owner = career.players[i % career.humans];
+                const img = RTG.art.carSide(i, owner.colorId, {}, owner.team.number);
+                const s = Math.min(1, 92 / wide(img));
+                put(ctx, img, Math.round(way % lane - 100), Math.round(229 - high(img) * s), Math.round(wide(img) * s), Math.round(high(img) * s));
             }
             button(G, 'title', 'BACK TO THE TITLE', c.mid - 84, 232, 168, 19);
         },

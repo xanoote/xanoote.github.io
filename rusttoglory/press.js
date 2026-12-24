@@ -1340,7 +1340,7 @@
     }
 
     function roundMoney(value) {
-        const step = value < 1000 ? 10 : value < 10000 ? 50 : 500;
+        const step = value < 100 ? 5 : value < 1000 ? 10 : value < 10000 ? 50 : 500;
         return Math.max(step, Math.round(value / step) * step);
     }
 
@@ -1851,6 +1851,9 @@
 
     // Offers for the next free slot; contracts already in media.sponsors count as signed for this championship.
     // If the list is full, it is left over from the last championship and the offers start from the first slot.
+    // Goals about the finishing place, hard to easy. Beating the last race counts as easier than the top three.
+    const GOAL_EASE = { win: 1, podium: 2, climb: 3, top4: 4, top5: 5, top6: 6 };
+
     RTG.sponsorOffers = function (oldMedia, rawClassId, seed) {
         const media = RTG.cleanMedia(oldMedia);
         const classId = whole(rawClassId, 0, 9, 0);
@@ -1875,6 +1878,14 @@
         let pool = free.filter(function (row) { return row.need <= media.fans; });
         if (pool.length < 2) pool = free.slice().sort(function (a, b) { return a.need - b.need; }).slice(0, 2);
 
+        const share = TUNING.slotShare[slots][Math.min(slots - 1, signed.length)];
+        const offerOf = function (row) { return makeOffer(row, media, classId, main, share); };
+        // Never pays less, and its goal is met whenever the other one is.
+        function beats(a, b) {
+            const x = offerOf(a), y = offerOf(b), rank = GOAL_EASE[a.sponsor.goal], other = GOAL_EASE[b.sponsor.goal];
+            const easy = a.sponsor.goal === b.sponsor.goal || rank && other && rank >= other;
+            return easy && x.basePay >= y.basePay && x.basePay + x.bonusPay >= y.basePay + y.bonusPay;
+        }
         const chosen = [];
         function take(list) {
             const row = pickWeighted(list, random);
@@ -1887,10 +1898,12 @@
             // The last offer brings in the other kind of deal if it is missing, so there is a real choice.
             const same = chosen.length === 2 && chosen[0].sponsor.deal === chosen[1].sponsor.deal;
             const others = same ? pool.filter(function (row) { return row.sponsor.deal !== chosen[0].sponsor.deal; }) : [];
-            take(others.length ? others : pool);
+            const list = others.length ? others : pool;
+            // Two offers of which one is better in every way are no choice.
+            const fair = list.filter(function (row) { return chosen.every(function (old) { return !beats(old, row) && !beats(row, old); }); });
+            take(fair.length ? fair : list);
         }
-        const share = TUNING.slotShare[slots][Math.min(slots - 1, signed.length)];
-        return chosen.map(function (row) { return makeOffer(row, media, classId, main, share); });
+        return chosen.map(offerOf);
     };
 
     function makeOffer(row, media, classId, main, share) {

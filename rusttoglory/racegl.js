@@ -1137,7 +1137,7 @@
             }).map(function (p) {
                 const cell = track.grid[p.r * track.w + p.c];
                 const road = p.level === 1 && cell.over ? cell.over : cell;
-                return { c: p.c, r: p.r, alongX: !!(road.dirs & 10) };
+                return { c: p.c, r: p.r, alongX: !!(road.dirs & 10), deck: p.level === 1 };
             });
             // One car a time, so that no frame has to wait for all eight
             let next = 0;
@@ -1429,11 +1429,33 @@
             const lean = 1 + LEVEL_Z / CAM_H;
             const px = midX + (x - midX) / lean;
             const py = midY + (y - midY) / lean;
-            return roofed.some(function (q) {
+            return roofed.find(function (q) {
                 const across = q.alongX ? py - (q.r + 0.5) * TILE : px - (q.c + 0.5) * TILE;
                 const along = q.alongX ? px - (q.c + 0.5) * TILE : py - (q.r + 0.5) * TILE;
                 return Math.abs(across) < track.roadHalf + 5 && Math.abs(along) < TILE / 2 + 2;
             });
+        }
+
+        // The player's own car as it is painted, for the way under a bridge: a bridge does not open like a tunnel roof.
+        function ghostOf(look, color) {
+            if (!look.ghost) {
+                const body = look.model.top.body;
+                const c = canvasOf(body.width, body.height);
+                const g = c.getContext('2d');
+                g.drawImage(body, 0, 0);
+                // Team paint soaked into the metal, not laid over it
+                g.globalCompositeOperation = 'multiply';
+                g.fillStyle = color;
+                g.fillRect(0, 0, c.width, c.height);
+                g.globalAlpha = 0.35;
+                g.globalCompositeOperation = 'source-over';
+                g.drawImage(body, 0, 0);
+                g.globalAlpha = 1;
+                g.globalCompositeOperation = 'destination-in';
+                g.drawImage(body, 0, 0);
+                look.ghost = c;
+            }
+            return look.ghost;
         }
 
         // The shape of a car as a glowing line with a faint fill, made once for each car model and colour
@@ -1478,7 +1500,8 @@
             ctx.clip();
             race.cars.forEach(function (car, i) {
                 const look = looks[i];
-                if (!look.model || isHigh(car) || !seen(view, car.x, car.y, 24) || !coverOver(view, car.x, car.y)) {
+                const cover = look.model && !isHigh(car) && seen(view, car.x, car.y, 24) && coverOver(view, car.x, car.y);
+                if (!cover) {
                     return;
                 }
                 const color = RTG.COLORS && RTG.COLORS[car.entry.colorId];
@@ -1487,7 +1510,13 @@
                 ctx.save();
                 ctx.translate(screen.x + (car.x - view.x) * zoom, screen.y + (car.y - view.y) * zoom);
                 ctx.rotate(car.a);
-                ctx.globalAlpha = car.entry.human ? 0.42 : 0.26;
+                const deck = car.entry.human && cover.deck;
+                if (deck) {
+                    const ghost = ghostOf(look, (color && color.main) || '#ddd');
+                    ctx.globalAlpha = 0.88;
+                    ctx.drawImage(ghost, -ghost.width * size / 4, -ghost.height * size / 4, ghost.width * size / 2, ghost.height * size / 2);
+                }
+                ctx.globalAlpha = deck ? 0.6 : car.entry.human ? 0.42 : 0.26;
                 ctx.drawImage(image, -image.width * size / 2, -image.height * size / 2, image.width * size, image.height * size);
                 ctx.restore();
             });

@@ -140,7 +140,8 @@
                     ty = oy * s + iy * c;
                 }
                 // (nx, ny) points to the driver's right.
-                const g = { x, y, tx, ty, nx: -ty, ny: tx, corner: !straight, level: levelOf(tile), crossing };
+                const g = { x, y, tx, ty, nx: -ty, ny: tx, corner: !straight, level: levelOf(tile), crossing,
+                    lifted: tile.ramp || tile.level ? tile.main : -1, held: false };
                 const limit = straight ? track.roadHalf : 46;
                 const edge = rail ? RAIL_EDGE : EXPERT.edge;
                 g.spare = rail ? 0 : EDGE_SPARE;
@@ -260,6 +261,9 @@
         for (let i = n - 1; i >= 0; i--) {
             if (gates[i].corner && !gates[(i + 1) % n].corner) id++;
             route.corner[i] = id;
+            // Bends that end right at the rails of a bridge or tunnel.
+            const after = gates[(i + 1) % n];
+            gates[i].held = gates[i].corner && (after.corner ? after.held : after.rail);
         }
         for (let i = n - 1; i >= 0 && !gates[i].corner; i--) route.corner[i] = id;
         const pin = function (list, into) {
@@ -283,12 +287,14 @@
     }
 
     // In a crossing only the road on the right level counts.
-    function nearestGate(route, x, y, level) {
+    // With node (where a car is in the race): from the ground, no ramp or bridge that belongs to another part of the lap.
+    function nearestGate(route, x, y, level, node) {
         const cell = Math.floor(y / TILE) * route.columns + Math.floor(x / TILE), crossed = route.crossed.has(cell);
         let best = 0, bestDist = Infinity;
         for (let i = 0; i < route.n; i++) {
             const g = route.gates[i];
             if (crossed && g.crossing === cell && g.level !== level) continue;
+            if (node >= 0 && !level && g.lifted >= 0 && Math.abs(g.lifted - node) > 2) continue;
             const d = (g.x - x) * (g.x - x) + (g.y - y) * (g.y - y);
             if (d < bestDist) { bestDist = d; best = i; }
         }
@@ -467,7 +473,7 @@
         if (bestDist > 62 * 62) {
             // Lost: put back on the road, far off it, or on the other route.
             for (let k = 0; k < plan.routes.length; k++) {
-                const i = nearestGate(plan.routes[k], car.x, car.y, levelOf(car)), g = plan.routes[k].gates[i];
+                const i = nearestGate(plan.routes[k], car.x, car.y, levelOf(car), car.node), g = plan.routes[k].gates[i];
                 const dist = Math.pow(g.x - car.x, 2) + Math.pow(g.y - car.y, 2);
                 if (dist < bestDist - 1) { bestDist = dist; best = i; spot.route = k; }
             }
@@ -890,7 +896,8 @@
             if (car.nitroLeft > 0 && car.nitroTime <= 0 && throttle > 0.8 &&
                 (wantsNitro(target, i, speed, nose) || runForIt)) input.nitro = true;
             runForIt = false;
-            if (blunder && (gate.corner || blunderTime < 0.6)) {
+            // A mistake never starts right in front of rails: the car would end up behind them. It waits for the next bend.
+            if (blunder && (gate.corner && !gate.held || blunderTime < 0.6)) {
                 blunderTime -= DT;
                 if (blunderTime < (blunder === 1 ? 0 : -0.5) || speed < 50) blunder = 0;
                 else if (blunder === 1) {
