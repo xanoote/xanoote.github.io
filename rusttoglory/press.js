@@ -1277,8 +1277,11 @@
     // Written to follow the word HATES in the offer.
     const TONE_NAME = { spicy: 'PROVOKING', bold: 'BIG TALK', humble: 'MODEST TALK', funny: 'JOKES' };
 
+    // Are weapons sold in this class?
+    function armed(classId) { return !RTG.weaponsFor || RTG.weaponsFor(classId).length > 0; }
+
     function dislikesOf(row, classId) {
-        if (!row.hates || (row.hates === 'weapons' && classId < 2)) return [];
+        if (!row.hates || (row.hates === 'weapons' && !armed(classId))) return [];
         if (row.hates === 'weapons') return [{ type: 'weapons', text: 'WEAPON HITS: HALF PAY' }];
         if (row.hates === 'crash') return [{ type: 'crash', text: percent(crashLimit(classId)) + ' DAMAGE: HALF PAY' }];
         return [{ type: row.hates, text: TONE_NAME[row.hates] + ' IN THE PRESS' }];
@@ -1861,7 +1864,7 @@
             const loyal = loyaltyOf(media, row.id);
             if (classId < row.minClass - loyal || classId > row.maxClass + loyal) return; // old friends travel along
             if (signed.some(function (contract) { return contract.sponsorId === row.id; })) return;
-            if (classId < 2 && row.goal === 'hits') return; // no weapons down there
+            if (!armed(classId) && row.goal === 'hits') return; // no weapons down there
             free.push({
                 sponsor: row, loyal: loyal, need: Math.max(0, row.fansNeeded - loyal * TUNING.loyaltyFans),
                 weight: (1 + row.fansNeeded / 20) * (1 + loyal) * (media.traits[fame] && row.likes === fame ? 1.6 : 1)

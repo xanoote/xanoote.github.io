@@ -2957,7 +2957,7 @@
         track: i => RTG.getTrack(chosen.classId * 3 + i),
         rows(G) {
             const rows = [['players', 'PLAYERS', chosen.players === 1 ? 'ONE' : 'TWO'], ['classId', 'CLASS', RTG.CLASSES[chosen.classId].name.toUpperCase()]];
-            const armed = ['weapons', 'WEAPONS', !armory(chosen.classId).length ? 'FROM CLASS 3' : chosen.weapons ? 'ON' : 'OFF'];
+            const armed = ['weapons', 'WEAPONS', !armory(chosen.classId).length ? 'FROM CLASS ' + (1 + Math.min(...RTG.WEAPONS.map(w => w.unlockClass))) : chosen.weapons ? 'ON' : 'OFF'];
             if (G.params.mode === 'tournament') return rows.concat([armed]);
             const track = event.track(chosen.track);
             return rows.concat([
@@ -5452,7 +5452,7 @@
             facts(G, c, 172, [
                 [next.carName.toUpperCase(), GOLD],
                 [gain('top') + 'SPEED  ' + gain('accel') + 'ACCEL  ' + gain('brake') + 'BRAKES', '#99ddff'],
-                fresh.length || classId + 1 === RTG.PARTS_FROM ? ['NEW: ' + (classId + 1 === RTG.PARTS_FROM ? ['CAR PARTS'] : []).concat(fresh.map(w => w.name.toUpperCase())).join(' + '), '#ff9977']
+                fresh.length || classId + 1 === RTG.PARTS_FROM ? ['NEW: ' + (classId + 1 === RTG.PARTS_FROM ? ['CAR PARTS'] : []).concat(fresh.length > 2 ? ['WEAPONS'] : fresh.map(w => w.name.toUpperCase())).join(' + '), '#ff9977']
                     : [money(player.money) + ' KEPT' + (classId < RTG.PARTS_FROM ? '' : ', UPGRADES GONE'), INK]
             ]);
             wrap(TALK.oldCar[classId], c.w - 12, 2).forEach((l, i) => text(ctx, l, c.mid, 215 + i * 10, { align: 'center' }));

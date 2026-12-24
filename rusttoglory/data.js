@@ -48,7 +48,7 @@
         // race costs more than a good upgrade: tempting, but no way to buy a cup.
         shotUnits: { oil: 0.25, spikes: 0.40, rocket: 0.50, mine: 0.50, homing: 0.80 },
         // Shots carried by a rival of aggression 1, per class. Calmer rivals bring fewer.
-        rivalShots: [0, 0, 2, 3, 3, 4, 4, 4, 5, 4],
+        rivalShots: [0, 0, 0, 3, 3, 4, 4, 4, 5, 4],
 
         // Rival skill per class: the ace and the slowest car. The others lie between, see slotSpread.
         // Tuned on simulated careers with the real tracks, physics and AI, so the row is not a smooth curve:
@@ -228,8 +228,8 @@
     // ------------------------------------------------------------------ WEAPONS
     // Bought as single shots. slot: which button uses it. max: how many fit on the car.
     RTG.WEAPONS = [
-        { id: 'oil', name: 'Oil Slick', slot: 'rear', unlockClass: 2, max: 3, blurb: 'Black, slippery and right behind you.' },
-        { id: 'spikes', name: 'Spike Mat', slot: 'rear', unlockClass: 2, max: 3, blurb: 'For people who follow too close.' },
+        { id: 'oil', name: 'Oil Slick', slot: 'rear', unlockClass: 3, max: 3, blurb: 'Black, slippery and right behind you.' },
+        { id: 'spikes', name: 'Spike Mat', slot: 'rear', unlockClass: 3, max: 3, blurb: 'For people who follow too close.' },
         { id: 'rocket', name: 'Rocket', slot: 'front', unlockClass: 3, max: 3, blurb: 'Flies straight. Aim with the whole car.' },
         { id: 'mine', name: 'Mine', slot: 'rear', unlockClass: 5, max: 2, blurb: 'Waits on the road for up to 30 seconds.' },
         { id: 'homing', name: 'Homing Missile', slot: 'front', unlockClass: 7, max: 2, blurb: 'Finds its own way. Hates corners.' }
