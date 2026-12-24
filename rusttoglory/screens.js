@@ -2302,7 +2302,7 @@
 
     // What the next race must bring. `sure` holds whatever the rivals do, so it is a promise; `maybe` is only a hope.
     function needLine(G, o) {
-        if (o.racesLeft === 0) return o.inside ? (isCareer(G) ? 'YOU MOVE UP!' : 'ON THE PODIUM!') : o.risk && o.risk.low ? 'YOU DROP ONE CLASS' : isCareer(G) ? 'YOU STAY IN THIS CLASS' : 'OUTSIDE THE TOP ' + o.limit;
+        if (o.racesLeft === 0) return o.inside ? (isCareer(G) ? o.place > o.limit ? 'THREE PODIUMS: YOU MOVE UP!' : 'YOU MOVE UP!' : 'ON THE PODIUM!') : o.risk && o.risk.low ? 'YOU DROP ONE CLASS' : isCareer(G) ? 'YOU STAY IN THIS CLASS' : 'OUTSIDE THE TOP ' + o.limit;
         const warning = dangerLine(o);
         if (warning) return warning;
         if (o.racesLeft === 1) {
@@ -4169,6 +4169,8 @@
         return other.find(pic => pic !== (mine && mine.pic)) || other[0];
     }
 
+    const LIKED = { humble: 'HONESTY', bold: 'BIG TALK', funny: 'JOKES', spicy: 'SHARP WORDS' };
+
     const press = {
         enter(G, p) {
             G.music('garage');
@@ -4231,7 +4233,10 @@
             if (!who) wrap(magazine.name.toUpperCase(), c.r - nx, 2).forEach((l, i) => text(ctx, l, nx, 36 + i * 9));
             const top = 28 + (face ? Math.max(56, face.height) : 56);
             panel(ctx, x, top, w, 150 - top);
-            wrap(p.answer ? p.answer.reaction : question.text, w - 14, Math.floor((140 - top) / 9)).forEach((l, i) => text(ctx, l, x + 7, top + 6 + i * 9));
+            const taste = !who && !p.answer && 'READERS LIKE ' + magazine.likes.map(tone => LIKED[tone]).join(' AND ');
+            wrap(p.answer ? p.answer.reaction : question.text, w - 14, Math.floor(((taste ? 128 : 140) - top) / 9)).forEach((l, i) => text(ctx, l, x + 7, top + 6 + i * 9));
+            // Said before the answer, so that nobody has to guess blindly.
+            if (taste) text(ctx, fit(taste, w - 14), x + 7, 138, { color: GOLD });
             const level = p.answer && p.answer.newLevel;
             fanMeter(G, x, 154, w, p.fans);
             if (p.answer) {
@@ -5175,7 +5180,7 @@
             last.table.forEach((r, i) => {
                 const y = 46 + i * 13 + (i >= 3 ? 11 : 0) + (falls && i >= low ? 11 : 0);
                 const run = last.rows.find(q => q.key === r.key);
-                results.row(G, i, r.human, r.colorId, y, i < 3 ? 'up' : falls && i >= low ? 'down' : null);
+                results.row(G, i, r.human, r.colorId, y, i < 3 || last.outcome === 'promoted' && r.human ? 'up' : falls && i >= low ? 'down' : null);
                 const pole = r.human ? 0 : flag(ctx, r.driverId, c.x + 38, y + 2);
                 const name = fit(r.name.toUpperCase(), at.race - 26 - c.x - 38 - pole);
                 text(ctx, name, c.x + 38 + pole, y + 3, { color: r.human ? '#ffffff' : INK });

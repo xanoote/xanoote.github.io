@@ -580,7 +580,14 @@
         player.money = Math.min(MAX_MONEY, player.money + news.total);
         player.earned += news.total;
         // Now and then somebody else is waiting instead of the press.
-        news.question = RTG.encounter && RTG.encounter(context, session.media, player.money, session.starts) || RTG.pressQuestion(context, session.media, session.starts);
+        news.question = RTG.encounter && RTG.encounter(context, session.media, player.money, session.starts)
+            || (worthAsking(context, news) ? RTG.pressQuestion(context, session.media, session.starts) : null);
+    }
+
+    // A quiet race in the middle of the field goes straight back to the garage: no story, no journalist.
+    function worthAsking(context, news) {
+        const middle = context.position > 3 && context.position < 7;
+        return !middle || Boolean(context.outcome || context.retired || context.jokerPenalty || news.promise) || context.damage > 0.3;
     }
 
     // What the driver promised the press after the race before is kept or broken now.
@@ -635,7 +642,13 @@
     }
 
     function movesUp(table, row) {
-        return table.indexOf(row) < (RTG.QUALIFY_PLACE || 3);
+        return table.indexOf(row) < (RTG.QUALIFY_PLACE || 3) || allPodiums(row, RACES_PER_CLASS);
+    }
+
+    // On the podium in every race so far. Three of three always move a career driver up, whatever the points say.
+    function allPodiums(row, races) {
+        const least = RTG.POINTS[(RTG.QUALIFY_PLACE || 3) - 1];
+        return Boolean(row.human) && G.session.mode === 'career' && row.rounds.length === races && row.rounds.every(n => n >= least);
     }
 
     // Only the upper classes of a career can be lost again.
@@ -679,6 +692,11 @@
         return { sure, maybe };
     }
 
+    function withPodiums(chance, me, limit) {
+        if (!allPodiums(me, RACES_PER_CLASS - 1)) return chance;
+        return { sure: Math.max(chance.sure, limit), maybe: Math.max(chance.maybe, limit) };
+    }
+
     // Where a player stands in the championship and what the next race has to bring.
     function outlook(playerIndex) {
         const limit = RTG.QUALIFY_PLACE || 3;
@@ -690,8 +708,8 @@
         const rival = table[inside ? limit : limit - 1];
         return {
             place, inside, racesRun, racesLeft: RACES_PER_CLASS - racesRun, points: me.points, limit,
-            gap: Math.abs(me.points - rival.points),
-            ...(racesRun < RACES_PER_CLASS ? chances(table, me, limit) : { sure: 0, maybe: 0 }),
+            gap: inside && place > limit ? 0 : Math.abs(me.points - rival.points),
+            ...(racesRun < RACES_PER_CLASS ? withPodiums(chances(table, me, limit), me, limit) : { sure: 0, maybe: 0 }),
             ...danger(table, me, racesRun)
         };
     }
@@ -824,7 +842,8 @@
                     const metals = ['gold', 'silver', 'bronze'];
                     const shelf = session.players[row.human - 1].trophies;
                     const had = metals.indexOf(shelf[classId]);
-                    shelf[classId] = metals[had < 0 ? table.indexOf(row) : Math.min(had, table.indexOf(row))];
+                    const won = Math.min(table.indexOf(row), 2);    // three podiums and still fourth: bronze
+                    shelf[classId] = metals[had < 0 ? won : Math.min(had, won)];
                     lastRace.qualified = true;
                 }
                 // Only the career has a next class to reach, and so a cup to repeat.

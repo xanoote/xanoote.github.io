@@ -34,7 +34,7 @@
         tone: { first: 5, second: 3, neutral: 0, dislike: -4 },
         // A new player cannot know yet who likes what: the most that one answer costs in the first championship ever,
         // and in the car types up to gentleClass. Promises are not covered.
-        firstCupLoss: 1,
+        firstCupLoss: 0,
         gentleLoss: 2,
         gentleClass: 1,
 
@@ -1613,7 +1613,7 @@
     // ------------------------------------------------------------------ INTERVIEWS
     // How well an answer goes down with a magazine's readers.
     function gentle(fans, c, media) {
-        if (media.races <= 3) return Math.max(fans, -TUNING.firstCupLoss);
+        if (media.races <= 3) return Math.max(fans, 0 - TUNING.firstCupLoss);
         return c.classId <= TUNING.gentleClass ? Math.max(fans, -TUNING.gentleLoss) : fans;
     }
 
