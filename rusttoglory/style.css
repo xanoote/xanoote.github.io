@@ -3,6 +3,7 @@ html, body {
     height: 100%;
     overflow: hidden;
     overscroll-behavior: none;
+    touch-action: none;
     background: #0a0a14;
     color: #fff;
     font: bold 14px/1.4 monospace;
@@ -113,6 +114,15 @@ canvas {
 .pad.left i { border-right-color: #ffe; border-left-width: 0; }
 .pad.right i { border-left-color: #ffe; border-right-width: 0; }
 
+/* A phone held upright is too narrow for the smallest sizes above. */
+@media (orientation: portrait) and (max-width: 480px) {
+    #touch {
+        --steer: 21vw;
+        --size: 19vw;
+        --gap: 10px;
+    }
+}
+
 /* Phone on its side: thumbs go beside the picture, above the speed and map boxes in its lower corners. */
 @media (orientation: landscape) {
     #touch {
@@ -154,6 +164,7 @@ canvas {
     /* Not at the top: the laps and times are there. */
     .pad.cycle {
         top: auto;
-        bottom: calc(var(--floor) + 2 * var(--size) + 20px);
+        right: calc(var(--edge) + 2 * var(--size) + 24px);
+        bottom: calc(var(--floor) + var(--size) + 12px);
     }
 }

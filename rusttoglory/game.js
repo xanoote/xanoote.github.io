@@ -77,7 +77,10 @@
             damage: Number.isFinite(raw.damage) ? clamp(raw.damage, 0, FREE_PATCH) : 0,
             ammo: cleanAmmo(raw.ammo, classOf(raceIndex)),
             places,
-            trophies: RTG.CLASSES.slice(0, classOf(raceIndex) + 1)
+            // Every race won, also in championships driven again. Older saves only know the last result of each race.
+            wins: isInt(raw.wins, 0, 99999) ? raw.wins : places.filter(p => p === 1).length,
+            // The shelf keeps what was won higher up, also after dropping down.
+            trophies: RTG.CLASSES.slice(0, Math.max(classOf(raceIndex) + 1, Math.min(metals.length, CLASS_COUNT)))
                 .map((c, i) => ['gold', 'silver', 'bronze'].includes(metals[i]) ? metals[i] : null)
         };
     }
@@ -326,7 +329,7 @@
                 team = RTG.teamKit.clean(team, i);
                 return {
                     colorId: team.colorId, team, money, earned: 0, damage: 0, upgrades: cleanUpgrades(null), ammo: {},
-                    places: [], trophies: RTG.CLASSES.slice(0, classOf(raceIndex) + 1).map(() => null)
+                    places: [], wins: 0, trophies: RTG.CLASSES.slice(0, classOf(raceIndex) + 1).map(() => null)
                 };
             }),
             cup: {},
@@ -794,6 +797,7 @@
                 player.money = Math.min(MAX_MONEY, player.money + total);
                 player.earned += total;
                 player.places[raceIndex] = row.position;
+                if (row.position === 1) player.wins = (player.wins || 0) + 1;
                 if (aim && !row.retired && row.position <= aim.place) {
                     row.goalPaid = aim.pay;
                     player.money = Math.min(MAX_MONEY, player.money + aim.pay);
@@ -887,6 +891,31 @@
         G.testing = false;
         G.session = null;
         go('title');
+        G.lastRace = null;      // a tournament result says nothing about the career
+    }
+
+    // A career race that is over counts, also when the page is closed before the result is on the screen.
+    function keepFinish() {
+        if (G.state === 'race' && G.race && G.race.phase === 'finished' && G.session.mode === 'career' && !G.testing) finishRace(false);
+    }
+
+    // Another tab saved: take over what it wrote, so that this one never writes an old career over a newer one.
+    function otherTab(e) {
+        if (e.key !== STORAGE_KEY && e.key !== null) return;
+        const careerOf = str => { try { return JSON.stringify(JSON.parse(str).career || null); } catch { return 'null'; } };
+        const { options } = loadSave();
+        if (careerOf(e.oldValue) === careerOf(e.newValue)) {
+            Object.assign(G.save.options, options);
+            applyOptions();
+            return;
+        }
+        const inside = G.session && G.session === G.save.career;
+        Object.assign(G.save, loadSave());
+        applyOptions();
+        if (!inside) return;
+        G.race = null;
+        quitToTitle();
+        toast('THE CAREER GOES ON IN ANOTHER TAB', 5);
     }
 
     // ------------------------------------------------------------------ the race itself
@@ -1154,7 +1183,7 @@
         if (!race || G.paused || G.state !== 'race') return;
         const two = humanCars.length === 2;
         // The tune goes for its big finish when the first human starts the last lap.
-        if (!lastLap && race.laps > 1 && humanCars.some(ci => race.cars[ci].lap >= race.laps)) {
+        if (!lastLap && race.laps > 1 && humanCars.some(ci => race.cars[ci].lap >= race.laps - 1)) {
             lastLap = true;
             audio.setIntensity(1);
         }
@@ -1419,6 +1448,7 @@
         showTouchPads();
         if (G.state === 'race') {
             if (G.race.phase === 'finished') raceScreen.key(G, 'ok');
+            else if (touched && G.session.humans === 2) pauseRace(); // no pads for two, so a tap is the way out
             return;
         }
         redraw();
@@ -1477,14 +1507,26 @@
         if (touchPads.hidden === !show) return;
         touchPads.hidden = !show;
         dropFingers();
+        measurePads();
+    }
+
+    // What the pads leave free of the picture's width, for messages at their height; null = all of it.
+    function measurePads() {
+        if (!RTG.raceHud) return;
+        const at = name => touchPads.querySelector('[data-touch="' + name + '"]').getBoundingClientRect();
+        RTG.raceHud.free = touchPads.hidden || at('right').top >= box.top + VIEW_H * box.scale ? null
+            : [(at('right').right - box.left) / box.scale, (at('hand').left - box.left) / box.scale];
     }
 
     // FIRE and DROP are only there while the car has something to use.
     const weaponPads = ['fire', 'drop', 'cycle'].map(name => touchPads.querySelector('[data-touch="' + name + '"]'));
+    const nitroPad = touchPads.querySelector('[data-touch="nitro"]');
     function showWeaponPads() {
         if (touchPads.hidden || !G.race) return;
         const car = G.race.cars[humanCars[0]];
         const kinds = Object.values(car.ammo || {}).filter(n => n > 0).length;
+        const bottles = car.stats.nitro > 0;
+        if (nitroPad.hidden === bottles) nitroPad.hidden = !bottles;
         [car.front, car.rear, kinds > 1].forEach((there, i) => { if (weaponPads[i].hidden === Boolean(there)) weaponPads[i].hidden = !there; });
     }
 
@@ -1589,6 +1631,7 @@
         canvas.style.left = box.left + 'px';
         canvas.style.top = box.top + 'px';
         showCrt();
+        measurePads();
         redraw();
     }
 
@@ -1660,6 +1703,8 @@
     let gaps = 0; // frames in a row that came about a second apart
     let stepped = false; // debug.step() ran since the last frame
 
+    let beat = STEP;        // average time between two pictures
+
     function frame(stamp) {
         root.requestAnimationFrame(frame);
         let dt = (stamp - lastStamp) / 1000;
@@ -1681,8 +1726,10 @@
         }
         // After a hidden tab or a long stall we simply continue: that time never happened.
         dt = Math.min(dt, 0.1);
-        // On a 60 Hz display treat jittery frame times as exactly one step, so motion stays even.
-        if (Math.abs(dt - STEP) < 0.004) dt = STEP;
+        // On a 60 Hz display treat jittery frame times as exactly one step, so motion stays even. The average tells a 60 Hz
+        // display from one with 75 or 50, where this would make the whole game too fast or too slow.
+        beat += (Math.min(raw, 0.05) - beat) * 0.05;
+        if (Math.abs(beat - STEP) < 0.0008 && Math.abs(dt - STEP) < 0.004) dt = STEP;
         // Every new screen starts at full sharpness.
         if (fresh) {
             fresh = false;
@@ -1794,7 +1841,9 @@
         root.addEventListener('keydown', onKeyDown);
         root.addEventListener('keyup', e => keys.delete(e.code));
         root.addEventListener('blur', () => { releaseKeys(); fingers.clear(); syncFingers(); pauseRace(); });
-        document.addEventListener('visibilitychange', () => { if (document.hidden) { releaseKeys(); pauseRace(); } });
+        document.addEventListener('visibilitychange', () => { if (document.hidden) { releaseKeys(); pauseRace(); keepFinish(); } });
+        root.addEventListener('pagehide', keepFinish);
+        root.addEventListener('storage', otherTab);
         root.addEventListener('resize', layout);
         // Leaving now would lose a tournament or count as giving up a career race, so ask first.
         root.addEventListener('beforeunload', e => {

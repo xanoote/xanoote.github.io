@@ -2911,7 +2911,7 @@
         const top = art.carTop(classId), up = upgrades || {}, at = (id) => Math.max(0, Math.min(3, up[id] | 0)), label = number === undefined || number === null ? '' : String(number).slice(0, 3);
         if (!top) return null;
         const name = TOP_CAR[Math.max(0, Math.min(9, classId | 0))], armed = up.weapons ? 1 : 0, mark = up.mark === 'rival' || up.mark === 'player' ? up.mark : '';
-        return memo(['topParts', name, at('engine'), at('armor'), at('nitro'), armed, label, mark].join(), () => {
+        return (() => { // not kept: racegl.js keeps the finished car
             const f = FITTINGS[name], r = topRelief(), [ex, ey] = f.engine, iron = [88, 82, 78], pale = [128, 120, 108], [rx, ry, rw, rh] = f.roof;
             for (let k = 0; k < at('armor') * 2; k++) { // welded plates along the flanks, then over the nose; no two sit alike
                 const s = k & 1 ? 1 : -1, x = [196, 252, 140][k >> 1] + Math.round((hash(k, 3, 81) - 0.5) * 16), w = 44 + Math.round(hash(k, 4, 81) * 14);
@@ -2967,7 +2967,7 @@
                 out.height.getContext('2d').putImageData(deep, x, y);
             }
             return out;
-        });
+        })();
     };
 
     // ------------------------------------------------------------------ logo, trophies, icons, faces

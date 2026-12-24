@@ -329,6 +329,8 @@
         const cardName = String(gl.getParameter(card ? card.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
         core.best = /swiftshader|llvmpipe|basic render/i.test(cardName) ? 0 : /intel|iris|uhd|mali|adreno|powervr|radeon\(tm\) graphics|vega \d+ graphics/i.test(cardName) ? 1 : 2;
         core.quality = core.best;
+        // Remembered, because a context that comes back is empty: everything on it is gone.
+        canvas.addEventListener('webglcontextlost', function () { core.gone = true; });
 
         // Compiling is started here and checked at first use: in between the driver works in the background.
         core.startProgram = function (vs, fs) {
@@ -461,7 +463,7 @@
     }
 
     function createGl(plain) {
-        const core = early && !early.gl.isContextLost() ? early : createCore(screenCanvas());
+        const core = early && !early.gone ? early : createCore(screenCanvas());
         early = null;
         taken = true;
         const canvas = core.canvas;
@@ -511,6 +513,7 @@
         let slowUntil = 0;          // the winner's moment, in real time
         let tube = 0.35;            // strength of the worn tube screen, 0 = off
         let qualityLocked = false;
+        const failed = [0, 0, 0]; // how often each quality was too slow
         let slowFor = 0;
         let lastFrame = 0;
         let lastWork = 0;       // script time of the last frame, ms
@@ -1104,6 +1107,10 @@
             core.sky = Light.sky ? Light.sky(track) : core.sky;
             storeys = track.grid.some(function (t) { return t && (t.level || t.ramp || t.tunnel || t.over); });
             const again = built && built.index === track.index && built.theme === track.theme && built.grid.length === track.grid.length;
+            // One slow spell must not blur every later race: try one step up again, until that step has failed twice.
+            if (!again && !qualityLocked && core.quality < core.best && failed[core.quality + 1] < 2) {
+                applyQuality(core.quality + 1);
+            }
             const parts = [['ground', Ground], ['props', Props]].filter(function (part) { return part[1]; });
             loads = again ? loads.filter(function (job) { return job.name !== 'cars' && job.name !== 'first picture'; }) : [];
             for (const part of parts) {
@@ -1251,6 +1258,7 @@
                     // The first frames still finish the loading
                     const middle = measured.slice(10).sort(function (x, y) { return x - y; })[20];
                     if (middle > SLOW_MS) {
+                        failed[core.quality]++;
                         applyQuality(core.quality - 1);
                         measured = [];
                     }
@@ -1260,6 +1268,7 @@
             slowFor = took > SLOW_MS ? slowFor + took : Math.max(0, slowFor - took * 0.5);
             if (slowFor > 1500 && !lowered) {
                 lowered = true;
+                failed[core.quality]++;
                 applyQuality(core.quality - 1);
             }
         }
@@ -1628,6 +1637,7 @@
                 applyQuality(qualityLocked ? clamp(Math.round(level), 0, 2) : core.best);
             },
             getQuality: function () { return core.quality; },
+            lost: function () { return Boolean(core.gone); },
             pace: function () { return Date.now() < slowUntil && !core.reducedMotion ? 0.35 : 1; },
             setTube: function (amount) { tube = clamp(Number(amount) || 0, 0, 1); },
             loading: function () { return loads.length; },
@@ -1736,6 +1746,8 @@
             return plain;
         }
         let settings;
+        let tube = null;
+        let tries = 0;
         let race = null;
         // Whatever goes wrong from here on, the race goes on in the old view.
         const guarded = function (name) {
@@ -1760,12 +1772,31 @@
             };
         };
         const start = guarded('begin');
+        const revive = function () {
+            if (gl || tries >= 3) {
+                return;
+            }
+            tries++;
+            try {
+                gl = createGl(plain);
+                if (gl && tube !== null) {
+                    gl.setTube(tube);
+                }
+            } catch (e) {
+                gl = null;
+            }
+        };
         const api = {
             hd: true,
             view: function () { return gl; }, // for tests: the WebGL side, or null after a fallback
             begin: function (newRace, wanted) {
                 race = newRace;
                 settings = wanted || settings;
+                // The browser can take the graphics card away for a moment, often a tablet that changed app: try again for the next race.
+                if (gl && gl.lost()) {
+                    gl = null;
+                }
+                revive();
                 start(newRace, settings);
             }
         };
@@ -1776,6 +1807,7 @@
             return gl ? gl.pace() : 1;
         };
         api.setTube = function (amount) {
+            tube = amount;
             if (gl) {
                 gl.setTube(amount);
             }

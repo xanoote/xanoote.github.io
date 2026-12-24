@@ -1177,8 +1177,10 @@
             else if (J && (car.node + 1) % n === L.from && inside(L.joker[0])) { car.tile++; car.jokerNode = 0; }
             else if (inside(ahead(2))) car.tile += 2;
         } else {
-            const jn = car.jokerNode;
-            if (onMain >= 0 && onMain === (L.from + 1) % n && L.span > 1) {
+            const jn = car.jokerNode, back = onMain >= 0 ? (onMain - L.from + n) % n : 0;
+            // Only ran wide at the fork and came back to the main road further on: the ordinary rules for skips go on from there.
+            if (jn === 0 && J > 2 && back > 1 && back <= L.span) car.jokerNode = -1;
+            else if (onMain >= 0 && onMain === (L.from + 1) % n && L.span > 1) {
                 car.tile++;                 // changed its mind and went back to the main route
                 car.jokerNode = -1;
             } else if (jn + 1 < J && reached(L.joker[jn + 1])) car.jokerNode++;

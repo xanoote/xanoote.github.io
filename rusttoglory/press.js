@@ -519,13 +519,13 @@
     q('all', 'lower', '7th place, {gapAhead} behind {ahead}. Is this class too hard for you?',
         ['humble', 'It is hard, but I learn in every race.', '7TH: "I LEARN IN EVERY RACE"'],
         ['bold', 'No. I will beat {aheadFirst} next time.', '7TH: "NEXT TIME I BEAT {aheadFirst}"', 'beat'],
-        ['spicy', 'Ask me again when I can pay for their parts.', '7TH: "THEY HAVE BETTER PARTS"'], 'seventh');
+        ['spicy', 'Ask me again when I start in front of them.', '7TH: "LET ME START IN FRONT"'], 'seventh');
     q('loud', 'lower', '{pos} place today. What was the best moment of your race?',
         ['humble', 'My crew was waving at me at the finish.', '{pos}, AND A WAVE FROM THE CREW'],
         ['bold', 'I took one corner at full speed. I loved it.', '{pos}: "I LOVE FULL SPEED"'],
         ['funny', 'The moment before the start. We were all equal.', '{pos}: "WE WERE ALL EQUAL AT FIRST"']);
     q('car', 'lower', 'You were {gapWinner} behind {winner} today. How do you close that gap?',
-        ['humble', 'I will buy new parts and practise more.', '{pos}: "NEW PARTS, MORE PRACTICE"'],
+        ['humble', 'I will practise more and brake later.', '{pos}: "MORE PRACTICE, LATE BRAKES"'],
         ['bold', 'I will be brave and finish in the {better}.', '{pos}, PROMISES {better}', 'better'],
         ['funny', 'I will ask {winner} to wait for me.', '{pos}: "PLEASE WAIT FOR ME"']);
     q('gossip', 'lower', '{pos} with a small team, against teams with money. Is it a fair fight?',
@@ -646,7 +646,7 @@
         ['humble', 'It was my fault, too. I left too little space.', '{pos}: "IT WAS MY FAULT, TOO"'],
         ['bold', 'It was nobody\'s fault. This is racing.', '{pos}: "THIS IS RACING"'],
         ['spicy', 'It was not mine. My car is easy to see.', '{pos}: "MY CAR IS EASY TO SEE"'], 'contact');
-    q('car', 'crash', 'Your car took a lot of damage today, and you finished {pos}. Are you all right?',
+    q('car', 'crash', 'Your car was damaged today, and you finished {pos}. Are you all right?',
         ['humble', 'Yes, thank you. I will be more careful now.', '{pos}: "I WILL BE MORE CAREFUL"'],
         ['bold', 'Of course. It takes more to stop me.', '{pos}: "IT TAKES MORE TO STOP ME"'],
         ['funny', 'I am, but the car needs a holiday.', '{pos}, CAR NEEDS A HOLIDAY'], 'damaged');
@@ -692,8 +692,8 @@
         ['humble', 'I am sorry. I will stay on the road.', 'PENALTY: "I WILL STAY ON THE ROAD"'],
         ['bold', 'I will not do it again. I am fast enough.', 'PENALTY: "I AM FAST ENOUGH"'],
         ['funny', 'I was only looking for my hubcap.', 'PENALTY FOR A LOST HUBCAP']);
-    q('strict', 'joker', 'You got a penalty of {jokerPenalty} because of the joker lap. What happened?',
-        ['humble', 'I made a mistake. I must read the signs.', 'JOKER PENALTY: "MY MISTAKE"'],
+    q('strict', 'joker', 'You did not take the side road, so you got {jokerPenalty}. What happened?',
+        ['humble', 'I made a mistake. I must look at the map.', 'JOKER PENALTY: "MY MISTAKE"'],
         ['bold', 'I made a mistake, but I am still fast.', 'JOKER PENALTY: "I AM STILL FAST"'],
         ['funny', 'I thought the joker was somebody else.', 'JOKER PENALTY FOR THE REAL JOKER']);
     q('strict', 'joker', 'The joker lap rule cost you {jokerPenalty}. Will you remember it next time?',
@@ -893,8 +893,8 @@
         ['bold', 'It shows that they chose the right driver.', '{sponsor} "CHOSE THE RIGHT DRIVER"'],
         ['funny', 'It is very important. Now I can buy lunch.', '{pos}, LUNCH PAID BY {sponsor}']);
     q('all', 'sponsorMet', '{sponsor} is happy with you today. What will you do with the bonus?',
-        ['humble', 'I will buy parts. The car needs them.', '{pos}: "THE CAR NEEDS PARTS"'],
-        ['bold', 'I will buy more speed and win more money.', '{pos}: "I WILL BUY SPEED"'],
+        ['humble', 'I will spend it on the car. It needs love.', '{pos}: "THE CAR NEEDS LOVE"'],
+        ['bold', 'I will save it and win even more.', '{pos}: "MORE MONEY IS COMING"'],
         ['funny', 'I will look at it for a minute. Then it is gone.', '{pos}, BONUS GONE IN A MINUTE']);
 
     RTG.PRESS_QUESTIONS = QUESTIONS;
@@ -1061,7 +1061,7 @@
         ['humble', 'A legal car with ugly repairs.', ['WINNING CAR IS UGLY BUT LEGAL', 2, 3]],
         ['bold', 'Nothing. Look as long as you want.', 0.4, ['NOTHING WRONG WITH WINNING CAR', 3, 3], ['INSPECTOR FINDS SOMETHING', -9, -2]],
         ['funny', 'My lunch, I hope. I lost it in lap one.', ['LUNCH FOUND IN WINNING CAR', 0, 3]]);
-    meet('tolk', 'crash', 'Your car is badly damaged. Can you make it safe for the next race?',
+    meet('tolk', 'crash', 'Your car has new damage. Can you make it safe for the next race?',
         ['humble', 'Yes. We work on it all night.', ['CAR MAY RACE AGAIN', 0, 3]],
         ['bold', 'It is safe. I say so.', ['INSPECTOR DOES NOT AGREE', -7, -1]],
         ['funny', 'Yes. We have a lot of tape.', ['TAPE IS NOT A REPAIR', -2, 1]]);
@@ -1151,7 +1151,7 @@
         ['funny', 'Yes, but it only likes my jokes.', ['RIVAL GETS A PUMP AND A JOKE', 1, 2]]);
     meet('cool', 'back', '"A hard race for you," says {rival}. "Do you want some advice?"',
         ['humble', 'Yes, please. Where do you brake?', ['RIVAL SHOWS WHERE TO BRAKE', 5, 1]],
-        ['bold', 'No. I let you win today.', ['NOBODY BELIEVES THAT ANSWER', 0, -4]],
+        ['bold', 'No. I let you pass today.', ['NOBODY BELIEVES THAT ANSWER', 0, -4]],
         ['funny', 'Yes. How do I make you slower?', ['BOTH DRIVERS LAUGH', 1, 2]]);
     meet('cool', 'took', '"You were hit a lot today," says {rival}. "Do you need spare parts?"',
         ['humble', 'Yes. That is very kind of you.', ['RIVAL HELPS WITH SPARE PARTS', 6, 2]],
@@ -1260,7 +1260,7 @@
         },
         climb: {
             // With no earlier race to compare with, or nothing above, a podium is enough.
-            text: function () { return 'BEAT LAST RACE OR TOP 3'; },
+            text: function () { return 'TOP 3, OR BEAT LAST RACE IN THIS CUP'; },
             test: function (c) { return c.position <= 3 || (c.previousPosition !== null && c.position < c.previousPosition); }
         },
         hits: { text: function () { return 'LAND 1 HIT'; }, test: function (c) { return c.hitsGiven >= 1; } },
@@ -1794,11 +1794,13 @@
         MEETINGS.forEach(function (meeting) {
             const situation = situationOf(meeting.when);
             if (!situation.test(c, media, cash)) return;
+            if (c.outcome && meeting.when !== c.outcome) return;    // up, down or staying is the news of the day, not small talk
             const visit = visitorFor(meeting, c, media);
             if (!visit) return;
             const again = VISITOR[meeting.visitorId].kind === media.lastKind ? 0.2 : 1;
             rows.push({ question: meeting, visit: visit, weight: Math.min(6, situation.weight) * again });
         });
+        if (!rows.length) return null;
         const chosen = pickWeighted(notAskedLately(rows, media), random);
         const meeting = chosen.question;
         return {

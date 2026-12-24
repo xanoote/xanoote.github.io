@@ -55,7 +55,7 @@
             full: ['THAT IS THE MAXIMUM. PICK SOMETHING ELSE.'],
             patched: ['I FIXED THE WORST FOR FREE. THE REST COSTS.'],
             repaired: ['ALL FIXED. TRY TO KEEP IT THAT WAY.', 'STRAIGHT AGAIN. ALMOST AS GOOD AS NEW.'],
-            joker: ['TAKE THE ORANGE ROAD ONCE, OR LOSE ' + (RTG.JOKER_PENALTY || 8) + ' SECONDS.'],
+            joker: ['TAKE THE SIDE ROAD ONCE, ON ANY LAP. IT IS ORANGE ON THE MAP.'],
             signed: ['THEY PAY EVERY RACE. THEIR GOAL PAYS EXTRA.']
         },
         // What became of the car, by the class that was left behind.
@@ -2096,9 +2096,13 @@
     }
 
     // Driving keys at a glance: the cross, then what matters most. 146 wide, 28 high.
-    function keyHelp(ctx, set, x, y, armed) {
+    function keyHelp(ctx, set, x, y, armed, bottles = 1) {
         keyCross(ctx, set.cross, x, y);
-        keyFor(ctx, set, 'nitro', x + 47, y);
+        if (!bottles && !armed) {
+            keyFor(ctx, set, 'drift', x + 47, y + 7);
+            return;
+        }
+        if (bottles) keyFor(ctx, set, 'nitro', x + 47, y);
         if (armed) {
             keyFor(ctx, set, 'fire', x + 47, y + 15);
             keyFor(ctx, set, 'drop', x + 95, y + 15);
@@ -2952,7 +2956,10 @@
     const sky = track => (track.night ? 'NIGHT' : 'DAY') + (track.weather ? ', ' + track.weather.toUpperCase() : '');
 
     const event = {
-        enter: G => G.music('garage'),
+        enter(G) {
+            G.music('garage');
+            if (G.touched) chosen.players = 1; // the pads on the screen are for one
+        },
         say: G => G.params.mode === 'versus' ? 'Set up a versus race.' : 'Choose a tournament.',
         track: i => RTG.getTrack(chosen.classId * 3 + i),
         rows(G) {
@@ -2977,7 +2984,7 @@
                 neon(G, 'ONE CUP', (G.W >> 1) + 54, 74, MAGENTA); // beside the cup, not on it
             }
             plumbing(G);
-            titleBar(G, versus ? 'VS RACE' : 'TOURNAMENT', versus ? 'SAME CAR FOR EVERYBODY' : '3 RACES, BUDGET ' + money(G.budget(chosen.classId)));
+            titleBar(G, versus ? 'VS RACE' : 'TOURNAMENT', G.touched && chosen.players === 2 ? 'TWO NEED KEYS OR GAMEPADS' : versus ? 'SAME CAR FOR EVERYBODY' : '3 RACES, BUDGET ' + money(G.budget(chosen.classId)));
             // The scene owns the upper half. The car stands on its round stage, everything to choose is beside it.
             const w = Math.min(190, c.w - 142);
             const x = c.r - w;
@@ -3154,7 +3161,14 @@
                 ['nitro', 'fire', 'drop', 'cycle', 'drift'].forEach((id, k) => keyFor(ctx, set, id, x + 60, 91 + k * 13.5 | 0));
             });
             panel(ctx, c.x, 162, c.w, 68);
-            [
+            (G.touched ? [
+                ['TOUCH', 'ARROWS STEER, THE GAS IS AUTOMATIC'],
+                ['BRAKE', 'BEFORE THE CORNER, NOT IN IT'],
+                ['DRIFT', 'THE HANDBRAKE, FOR TIGHT CORNERS'],
+                ['FROM CLASS 4', 'FIRE, DROP AND NITRO, IF YOU BUY THEM'],
+                ['MAP, II', 'BIG MAP, PAUSE'],
+                ['CORNERS', 'CUTTING CORNERS COSTS TIME']
+            ] : [
                 ['GAMEPAD', 'STICK + TRIGGERS DRIVE, A: NITRO'],
                 ['', 'X: FIRE, B: DROP, Y: SWITCH WEAPON'],
                 ['', 'RB: DRIFT, LB: HORN, SELECT: MAP'],
@@ -3162,9 +3176,9 @@
                 ['PLAYER 1', '3 KEYS RIGHT OF M, 1 RIGHT OF L'],
                 ['CORNERS', 'BRAKE, TURN IN, THEN FULL GAS'],
                 ['', 'CUTTING CORNERS COSTS TIME']
-            ].forEach(([head, body], i) => {
+            ]).forEach(([head, body], i) => {
                 text(ctx, head, c.x + 6, 165 + i * 9, { color: GOLD });
-                text(ctx, fit(body, c.w - 66), c.x + 60, 165 + i * 9);
+                text(ctx, fit(body, c.w - (G.touched ? 86 : 66)), c.x + (G.touched ? 80 : 60), 165 + i * 9);
             });
             button(G, 'back', 'GOT IT', c.mid - 50, 232, 100, 18);
         },
@@ -3494,7 +3508,8 @@
             }
             const busy = isTool(G.focus);
             const track = G.track();
-            const fresh = p.note ? p.note.mood : p.bad ? p.tip === 'repair' ? 'fix' : p.tip ? 'tip' : 'warm' : p.patched ? 'patched' : career.raceIndex === 0 && career.attempt === 1 && isCareer(G) ? 'first' : track.joker ? 'joker' : 'hello';
+            // A new rule comes before comfort: the first championship with a joker road explains it before every race.
+            const fresh = p.note ? p.note.mood : track.joker && career.attempt === 1 && G.classId() === 3 ? 'joker' : p.bad ? p.tip === 'repair' ? 'fix' : p.tip ? 'tip' : 'warm' : p.patched ? 'patched' : career.raceIndex === 0 && career.attempt === 1 && isCareer(G) ? 'first' : track.joker ? 'joker' : 'hello';
             const said = fresh === 'hello' ? garage.advice(track) : TALK.dealer[fresh];
             const since = p.t - (p.note ? p.note.at : ROOM);
             const words = said[(career.raceIndex + career.attempt + (p.note ? Math.floor(p.note.at) : 0)) % said.length];
@@ -3568,7 +3583,7 @@
                 wrap(o.goal.text.toUpperCase(), w - 12, 3).forEach((l, k) => text(ctx, l, mid, y + 60 + k * 8, { align: 'center' }));
             });
             // What the marked one does not want to see.
-            const at = deal.offers[Number(String(G.focus)[1])];
+            const at = deal.offers[Number(String(G.touched && G.params.look || G.focus)[1])];
             const sponsor = at ? sponsorOf(at.sponsorId) : null;
             const hates = at ? dislikes(at, sponsor) : '';
             glass(ctx, c.x, 219, c.w, 15);
@@ -3592,7 +3607,9 @@
             G.signSponsors(deal.signed);
             p.deal = null;
             p.t = ROOM;
-            p.note = { id: 'deal', mood: 'signed', at: ROOM };
+            const { raceIndex, attempt } = G.session;
+            p.look = null;
+            p.note = { id: 'deal', mood: raceIndex === 0 && attempt === 1 ? 'first' : G.track().joker ? 'joker' : 'signed', at: ROOM };
         },
 
         // ---- the workshop
@@ -3801,7 +3818,15 @@
                 return;
             }
             if (p.deal) {
-                garage.sign(G, id === 'auto' ? 0 : Number(id[1]), false);
+                // A finger marks a sponsor first, so that what they hate is read before signing. The button signs the marked one.
+                if (G.touched && id !== 'auto' && p.look !== id) {
+                    p.look = id;
+                    G.sfx('move');
+                    return;
+                }
+                const marked = id === 'auto' && G.touched && p.look && p.look[0] === 'o' ? p.look : id;
+                p.look = null;
+                garage.sign(G, marked === 'auto' ? 0 : Number(marked[1]), false);
                 return;
             }
             // The price shows only for the marked tool, so a finger marks first and buys with the second tap.
@@ -4320,7 +4345,7 @@
             return {
                 t: 0, place: best, done: 0, player: G.session.players[first.entry.human - 1],
                 word: humans.length === 2 && best === 1 ? 'P' + first.entry.human + ' WINS' : words[best - 1],
-                prize: G.session.mode === 'versus' ? 0 : first.prize + (first.cashWon || 0) + (news ? news.total : 0)
+                prize: G.session.mode === 'versus' ? 0 : first.prize + (first.cashWon || 0) + (first.goalPaid || 0) + (news ? news.total : 0)
             };
         },
         update(G, show, dt) {
@@ -5469,7 +5494,7 @@
             G.music('garage');
             bits = [];
         },
-        say: () => 'You stay in this class. Car, upgrades and money are kept, and the championship starts again.',
+        say: () => 'You stay in this class. Car and money are kept, and the championship starts again.',
         draw(G, ctx) {
             const c = column(G);
             const { attempt, players: [player] } = G.session;
@@ -5482,7 +5507,7 @@
             const o = G.outlook(0);
             facts(G, c, 172, [
                 [NTH[o.place] + ', ' + (o.gap ? o.gap + (o.gap === 1 ? ' POINT' : ' POINTS') + ' SHORT' : 'LEVEL WITH 3RD'), BAD],
-                [(shots(player) ? 'CAR, PARTS, WEAPONS' : 'CAR, PARTS') + ' AND ' + money(player.money) + ' KEPT', GOOD]
+                [(shots(player) ? 'CAR, PARTS, WEAPONS' : G.partsOpen() ? 'CAR, PARTS' : 'CAR') + ' AND ' + money(player.money) + ' KEPT', GOOD]
             ]);
             rivalSays(G, TALK.stay, attempt + classId, c, 201);
             button(G, 'next', 'GARAGE', c.mid - 84, 237, 168, 17);
@@ -5593,7 +5618,7 @@
                 }
                 const sx = c.r - 6;
                 text(ctx, 'YOUR SHELF', sx, y + 5, { align: 'right', color: bright(player.colorId) });
-                text(ctx, player.places.filter(n => n === 1).length + ' WINS', sx, y + 16, { align: 'right' });
+                text(ctx, player.wins + (player.wins === 1 ? ' WIN' : ' WINS'), sx, y + 16, { align: 'right' });
                 text(ctx, money(player.earned), sx, y + 27, { align: 'right', color: GOLD });
             });
             // The scroller passes behind the driver's portrait, over open sky.
@@ -5632,7 +5657,7 @@
                 ['quit', G.params.sure !== 'quit' ? 'QUIT TO TITLE' : isCareer(G) ? 'SURE? COUNTS AS LAST PLACE' : 'SURE? THIS ENDS THE EVENT']
             ];
             items.forEach(([id, label], i) => button(G, id, label, mid - 100, 80 + i * 25, 200, 21, { main: i === 0 }));
-            text(ctx, 'M: SOUND ON/OFF', mid, 214, { align: 'center', color: DIM });
+            if (!G.touched) text(ctx, 'M: SOUND ON/OFF', mid, 214, { align: 'center', color: DIM });
             text(ctx, fit(songLine(), G.W - 20), mid, 232, { align: 'center', color: GOLD });
         },
         press(G, id) {
@@ -5699,7 +5724,7 @@
                 // Alone there is room between the gauges and the map, away from the car and the road ahead.
                 if (!two) y = v.y + v.h - 40;
                 panel(ctx, mid - 76, y, 152, 36);
-                keyHelp(ctx, two ? DUO_KEYS[i] : SOLO_KEYS, mid - 72, y + 4, armed);
+                keyHelp(ctx, two ? DUO_KEYS[i] : SOLO_KEYS, mid - 72, y + 4, armed, car.stats.nitro);
             }
             if (two && car.finished && race.phase !== 'finished') note(ctx, 'WAITING FOR PLAYER ' + (2 - i), mid, v.y + 98);
         });

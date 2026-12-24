@@ -3789,19 +3789,20 @@
             const laps = race.laps || track.laps;
             const lapNumber = clamp((car.lap || 0) + 1, 1, laps);
 
-            // Position, top left
+            // Position, top left; beside the map and pause buttons of a touch screen
+            const left = RTG.raceHud && RTG.raceHud.pads ? 80 : 0;
             const position = clamp(look.shownPosition, 1, 8);
-            let y = 4 - slide(cam, 0, 0, 0, 58, 40, carX, carY, dt);
+            let y = 4 - slide(cam, 0, left, 0, 58, 40, carX, carY, dt);
             if (y > -40) {
-                panel(ctx, 3, y - 1, 46, 35);
+                panel(ctx, left + 3, y - 1, 46, 35);
                 const changed = look.changeFor > 0;
                 const color = changed && blink ? (look.change > 0 ? C.green : C.red) : position === 1 ? C.yellow : C.white;
-                const width = label(ctx, String(position), 7, y + 1, { font: 'big', scale: 2, color: color });
-                label(ctx, ORDINALS[position], 9 + width, y + 2, { color: color });
+                const width = label(ctx, String(position), left + 7, y + 1, { font: 'big', scale: 2, color: color });
+                label(ctx, ORDINALS[position], left + 9 + width, y + 2, { color: color });
                 if (changed) {
-                    arrow(ctx, 10 + width, y + 15, look.change > 0, look.change > 0 ? C.green : C.red);
+                    arrow(ctx, left + 10 + width, y + 15, look.change > 0, look.change > 0 ? C.green : C.red);
                 } else {
-                    label(ctx, '/' + race.cars.length, 9 + width, y + 14, { color: C.grey });
+                    label(ctx, '/' + race.cars.length, left + 9 + width, y + 14, { color: C.grey });
                 }
             }
 
@@ -4092,7 +4093,7 @@
                 const lapTime = e.time > 0 ? formatTime(e.time, 2) : '';
                 const first = !car.laps || car.laps.length < 2;
                 if (car.lap === laps - 1) {
-                    say(e.car, 'FINAL LAP', track.joker && !car.jokerDone ? 'TAKE THE JOKER NOW!' : lapTime, C.yellow, 2.4);
+                    say(e.car, 'FINAL LAP', track.joker && !car.jokerDone ? 'TAKE THE SIDE ROAD NOW!' : lapTime, C.yellow, 2.4);
                 } else if (car.lap > 0) {
                     say(e.car, e.best && !first ? 'BEST LAP' : 'LAP ' + (car.lap + 1), lapTime, e.best && !first ? C.cyan : C.white, 1.6);
                 }

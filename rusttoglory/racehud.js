@@ -723,7 +723,7 @@
             const late = !car.jokerDone && lap === laps && !car.finished;
             const color = car.jokerDone ? GREEN : late && !blinkOf(f) ? RED : '#e88a34';
             write(ctx, 'JOKER', x + 6, 38.4, 6, color, 'left', 0.3);
-            write(ctx, car.jokerDone ? 'DONE' : late ? 'NOW!' : 'OPEN', right, 38.4, 6.4, color, 'right');
+            write(ctx, car.jokerDone ? 'DONE' : late ? 'NOW!' : 'TO DO', right, 38.4, 6.4, color, 'right');
         }
         ctx.globalAlpha = 1;
         const chased = race.phase === 'racing' && race.timeLeft > 0 && !car.finished;
@@ -1007,15 +1007,17 @@
     }
 
     // News on a riveted plate; it slides in from the side.
-    function news(ctx, view, y, text, sub, color, away, alarm, small) {
-        const max = small ? view.w - 230 : view.w - 24;
+    function news(ctx, view, y, text, sub, color, away, alarm, small, low) {
+        // Low in the picture the touch pads take their part of the width.
+        const free = low && RTG.raceHud.free;
+        const max = free ? Math.min(view.w - 24, free[1] - free[0] - 8) : small ? view.w - 230 : view.w - 24;
         let size = small ? 15 : 19;
         while (width(ctx, text, size, 0.6) > max - 24 && size > 8) {
             size -= 1;
         }
         const w = Math.round(Math.min(max, Math.max(96, width(ctx, text, size, 0.6) + 30, sub ? width(ctx, sub, 7.6, 0.3) + 26 : 0)));
         const h = sub ? 34 : 26;
-        const x = Math.round((view.w - w) / 2 + away * view.w);
+        const x = Math.round((free ? (free[0] + free[1] - w) / 2 : (view.w - w) / 2) + away * view.w);
         plate(ctx, x, y, w, h, alarm ? 'alarm' : '');
         write(ctx, text, x + w / 2, y + (sub ? 19.6 : 19.8), size, color, 'center', 0.6);
         if (sub) {
@@ -1186,14 +1188,14 @@
         if (race.phase === 'countdown' || race.time < 1) {
             drawStart(ctx, v, f, y);
         } else if (car.wrongWay && !car.finished) {
-            news(ctx, v, y, 'WRONG WAY', 'TURN AROUND', blinkOf(f) ? '#ffffff' : AMBER, 0, true);
+            news(ctx, v, y, 'WRONG WAY', 'TURN AROUND', blinkOf(f) ? '#ffffff' : AMBER, 0, true, false, mine.low);
         } else if (car.missed && !car.finished) {
-            news(ctx, v, y, 'MISSED A CORNER', 'WE PUT YOU BACK ON THE ROAD', blinkOf(f) ? '#ffffff' : AMBER, 0, true);
+            news(ctx, v, y, 'MISSED A CORNER', 'WE PUT YOU BACK ON THE ROAD', blinkOf(f) ? '#ffffff' : AMBER, 0, true, false, mine.low);
         } else if (f.look.messages.length) {
             const m = f.look.messages[0];
             // After the finish the car is the hero: the plate moves down between the instruments, where there is room
             const aside = car.finished && mine.low && v.w > 380;
-            news(ctx, v, aside ? v.h - 42 : y, m.text, m.sub, m.color, f.calm ? 0 : Math.pow(Math.max(0, 1 - m.age * 4), 2), false, car.finished && v.w > 380);
+            news(ctx, v, aside ? v.h - 42 : y, m.text, m.sub, m.color, f.calm ? 0 : Math.pow(Math.max(0, 1 - m.age * 4), 2), false, car.finished && v.w > 380, mine.low && !aside);
         }
     }
 

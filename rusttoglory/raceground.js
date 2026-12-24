@@ -1307,12 +1307,19 @@ void main(){ vec4 n=noi(vW*2.8), m=noi(vW); float k;
         const mx = view.x + view.w / 2, my = view.y + view.h / 2;
         let best = null, bestD = 1e9;
         const test = function (c, r, mode) {
-            if (ready(c, r, mode)) return;
+            const have = ready(c, r, mode);
+            if (have) { have.used = Math.max(have.used, me.tick - 3); return; }
             const d = Math.abs((c + 0.5) * T - mx) / view.w + Math.abs((r + 0.5) * T - my) / view.h;
             if (d < bestD) { bestD = d; best = [c, r, mode]; }
         };
         for (const q of visible(view, T)) test(q.c, q.r, MODE[q.kind]);
         if ((c1 - c0 + 3) * (r1 - r0 + 3) <= me.slots - 6) for (let r = r0 - 1; r <= r1 + 1; r++) for (let c = c0 - 1; c <= c1 + 1; c++) test(c, r, 0);
+        // Two views share the tiles: painting ahead must not throw out one that the other view still needs.
+        if (best && !me.free.length) {
+            let old = me.tick;
+            for (const v of me.chunks.values()) old = Math.min(old, v.used);
+            if (old >= me.tick - 6) return null;
+        }
         return best;
     }
 
