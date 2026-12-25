@@ -48,6 +48,18 @@ canvas {
     display: none !important;
 }
 
+/* The garage behind the driving controls of an upright phone. */
+#bay {
+    image-rendering: auto;
+    pointer-events: none;
+}
+
+/* More solid buttons there, so that the picture never gets in the way. */
+#bay:not([hidden]) ~ #touch .pad:not(.on) {
+    background-color: #1b181cd0;
+    box-shadow: inset 0 0 0 1px #000a, inset 0 0 14px #0009, 0 0 0 2px #0009, 0 3px 12px #000;
+}
+
 /* On-screen driving controls. game.js reads the pointers; these are only the shapes. */
 #touch {
     --edge: max(14px, env(safe-area-inset-left));

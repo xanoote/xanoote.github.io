@@ -4297,6 +4297,25 @@
         return { k, x: (W - w * k) * keep, y: (256 - h * k) / 2 };
     }
 
+    // The best thing in each garage, as a share of the picture's width.
+    const HEART = [0.5, 0.66, 0.44, 0.61, 0.68, 0.76, 0.7, 0.69, 0.8, 0.68];
+
+    /** The garage of a class, upright and in the dark, to lie behind the touch controls. False without a picture. */
+    art.bay = (classId, canvas) => {
+        const name = 'garage' + classId, pic = pictures.get(name);
+        if (!pic) return false;
+        const { width: W, height: H } = canvas, ctx = canvas.getContext('2d'), k = Math.max(W / pic.width, H / pic.height);
+        const x = Math.max(W - pic.width * k, Math.min(0, W / 2 - pic.width * k * HEART[classId]));
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(pic, x, (H - pic.height * k) / 2, pic.width * k, pic.height * k);
+        // A seam of shadow below the race, light in the middle, and dark where the buttons are.
+        const shade = ctx.createLinearGradient(0, 0, 0, H);
+        for (const [at, dark] of [[0, 0.95], [0.12, 0.3], [0.45, 0.18], [0.62, 0.5], [1, 0.72]]) shade.addColorStop(at, 'rgba(6,6,12,' + dark + ')');
+        ctx.fillStyle = shade;
+        ctx.fillRect(0, 0, W, H);
+        return true;
+    };
+
     /** Painted scene, or null when there is no picture of that name. */
     function painted(name, W) {
         if (!pictures.has(name)) return null;

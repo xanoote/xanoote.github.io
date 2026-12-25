@@ -1520,8 +1520,29 @@
         for (const pad of touchPads.children) pad.classList.toggle('on', touchHeld.has(pad.dataset.touch));
     }
 
+    // An upright phone has a lot of room below the race: the garage of the class shows there, behind the controls.
+    const bay = document.getElementById('bay');
+    let bayDrawn = '';
+    function showBay() {
+        const top = Math.round(box.top + VIEW_H * box.scale);
+        const w = root.innerWidth;
+        const h = root.innerHeight - top;
+        const show = G.touched && (G.state === 'race' || G.state === 'pause') && G.session.humans === 1 && h > 200;
+        if (!show) { bay.hidden = true; return; }
+        const fine = Math.min(2, root.devicePixelRatio || 1);
+        const key = [G.classId(), w, h, fine].join();
+        if (key !== bayDrawn) {
+            bay.width = Math.round(w * fine);
+            bay.height = Math.round(h * fine);
+            bay.style.cssText = 'left:0;top:' + top + 'px;width:' + w + 'px;height:' + h + 'px';
+            bayDrawn = RTG.art.bay(G.classId(), bay) ? key : '';
+        }
+        bay.hidden = !bayDrawn;
+    }
+
     function showTouchPads() {
         const show = G.touched && G.state === 'race' && G.session.humans === 1;
+        showBay();
         if (RTG.raceHud) RTG.raceHud.pads = Boolean(show);
         if (touchPads.hidden === !show) return;
         if (show) letterPads();
@@ -1669,6 +1690,7 @@
         canvas.style.top = box.top + 'px';
         showCrt();
         measurePads();
+        showBay();
         redraw();
     }
 
