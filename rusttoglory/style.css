@@ -7,6 +7,9 @@ html, body {
     background: #0a0a14;
     color: #fff;
     font: bold 14px/1.4 monospace;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
 }
 
 canvas {
@@ -65,10 +68,21 @@ canvas {
     width: var(--size);
     height: var(--size);
     padding: 0;
-    border: 3px solid;
-    border-color: #ffd9 #a429 #a429 #ffd9;
-    border-radius: 4px;
-    background: #2238;
+    /* Dark sheet steel with a worn edge and a rivet in each corner. The road shows through the middle. */
+    --edge-hi: #a39684;
+    --edge-lo: #2b2521;
+    --rivet: #b9ab97 0 1px, #5a5048 2px, #000a 3px, #0000 4px;
+    border: 2px solid;
+    border-color: var(--edge-hi) var(--edge-lo) #171311 #6d5c4c;
+    border-radius: 5px;
+    background:
+        radial-gradient(circle at 8px 8px, var(--rivet)),
+        radial-gradient(circle at calc(100% - 8px) 8px, var(--rivet)),
+        radial-gradient(circle at 8px calc(100% - 8px), var(--rivet)),
+        radial-gradient(circle at calc(100% - 8px) calc(100% - 8px), var(--rivet)),
+        linear-gradient(165deg, #7a503480, #0000 32%),
+        linear-gradient(#3a363da0, #100e1290);
+    box-shadow: inset 0 0 0 1px #000a, inset 0 0 14px #0009, 0 2px 7px #000a;
     color: #ffe;
     font: inherit;
     touch-action: none;
@@ -76,8 +90,9 @@ canvas {
 }
 
 .pad.on {
-    background: #f82c;
-    border-color: #a42 #ffd #ffd #a42;
+    background: linear-gradient(#e0661ab0, #7a2a0cb0);
+    border-color: #3a1a0c #ffb36b #ffc98f #3a1a0c;
+    box-shadow: inset 0 0 18px #ff9a3c99, 0 0 12px #ff7a1a88;
 }
 
 /* Steering is used all the time and without looking: the largest pads, with a clear gap between them. */
@@ -85,11 +100,11 @@ canvas {
 .pad.left { left: var(--edge); bottom: var(--floor); }
 .pad.right { left: calc(var(--edge) + var(--steer) + var(--gap)); bottom: var(--floor); }
 .pad.brake { right: calc(var(--edge) + var(--size) + 12px); bottom: var(--floor); }
-.pad.fire { right: var(--edge); bottom: calc(var(--floor) + var(--size) + 12px); border-color: #f98 #a32 #a32 #f98; }
-.pad.drop { left: var(--edge); bottom: calc(var(--floor) + var(--steer) + 16px); border-color: #fb6 #a62 #a62 #fb6; }
+.pad.fire { right: var(--edge); bottom: calc(var(--floor) + var(--size) + 12px); --edge-hi: #ff6a4a; }
+.pad.drop { left: var(--edge); bottom: calc(var(--floor) + var(--steer) + 16px); --edge-hi: #ffb24a; }
 /* The handbrake sits above the brake, where the same thumb can reach it. */
 .pad.hand { right: calc(var(--edge) + var(--size) + 12px); bottom: calc(var(--floor) + var(--size) + 12px); }
-.pad.nitro { right: var(--edge); bottom: var(--floor); border-color: #8ef9 #06a9 #06a9 #8ef9; }
+.pad.nitro { right: var(--edge); bottom: var(--floor); --edge-hi: #5fc8ff; }
 
 /* Things for quiet moments: small, and away from where the thumbs rest. */
 .pad.small { width: 48px; height: 40px; font-size: 11px; bottom: calc(var(--floor) + 2 * var(--size) + 28px); }
@@ -109,10 +124,25 @@ canvas {
     height: 0;
     margin: auto;
     border: calc(var(--steer) / 5) solid transparent;
+    filter: drop-shadow(0 2px 1px #000c);
 }
 
-.pad.left i { border-right-color: #ffe; border-left-width: 0; }
-.pad.right i { border-left-color: #ffe; border-right-width: 0; }
+.pad canvas {
+    position: static;
+    display: block;
+    width: auto;
+    height: 40%;
+    margin: auto;
+    image-rendering: auto;
+    pointer-events: none;
+}
+
+.pad.small canvas, .pad.pause canvas { height: 62%; }
+/* Too small for rivets. */
+.pad.small, .pad.pause { --rivet: #0000 0 1px, #0000 2px; }
+
+.pad.left i { border-right-color: #d9cbb6; border-left-width: 0; }
+.pad.right i { border-left-color: #d9cbb6; border-right-width: 0; }
 
 /* A phone held upright is too narrow for the smallest sizes above. */
 @media (orientation: portrait) and (max-width: 480px) {

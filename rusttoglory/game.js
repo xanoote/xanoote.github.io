@@ -1524,9 +1524,25 @@
         const show = G.touched && G.state === 'race' && G.session.humans === 1;
         if (RTG.raceHud) RTG.raceHud.pads = Boolean(show);
         if (touchPads.hidden === !show) return;
+        if (show) letterPads();
         touchPads.hidden = !show;
         dropFingers();
         measurePads();
+    }
+
+    // The words on the pads in the game's own stencil letters. The buttons keep their names for screen readers.
+    function letterPads() {
+        const letters = RTG.screens.letters;
+        for (const pad of touchPads.children) {
+            const word = pad.textContent.trim();
+            if (!word) continue;
+            const from = letters.picture(word, { font: 'plate', scale: 3, color: '#d9cbb6' });
+            const sign = document.createElement('canvas');
+            sign.width = from.width;
+            sign.height = from.height;
+            sign.getContext('2d').drawImage(from, 0, 0);
+            pad.replaceChildren(sign);
+        }
     }
 
     // What the pads leave free of the picture's width, for messages at their height; null = all of it.
@@ -1565,7 +1581,9 @@
     for (const type of ['pointerup', 'pointercancel']) {
         root.addEventListener(type, e => { if (fingers.delete(e.pointerId)) syncFingers(); });
     }
-    touchPads.addEventListener('contextmenu', e => e.preventDefault());
+    // A held pad must not open the copy and mark menu of phones. Only a stopped touchstart does that on iPhones and iPads.
+    touchPads.addEventListener('touchstart', e => { if (e.cancelable) e.preventDefault(); }, { passive: false });
+    for (const type of ['contextmenu', 'selectstart']) document.addEventListener(type, e => e.preventDefault());
 
     // ------------------------------------------------------------------ gamepads
 

@@ -2755,7 +2755,7 @@
     // rear and front axle, half track, tyre length and width; pipes = mouth and direction of each exhaust
     // Written by a script, together with the picture: head lamps that work, then tail lamps, as [x, y, width] on the edge of the car.
     const LAMPS = {
-        sedan: [[[389.5, 80.5, 25]], [[26, 77.5, 23], [26, 178.5, 23]]],
+        sedan: [[[389.5, 80.5, 25], [389.5, 175.5, 25]], [[26, 77.5, 23], [26, 178.5, 23]]],
         grave: [[[382.5, 78, 22], [381, 180, 22]], [[48, 60, 16], [48, 197.5, 17]]],
         witch: [[[371.5, 81, 20], [372, 179.5, 22]], [[54, 74, 19], [54, 180.5, 16]]],
         maddog: [[[387.5, 81, 20], [389, 184.5, 19]], [[29.5, 57, 12], [30, 201, 12]]],

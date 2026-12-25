@@ -915,9 +915,10 @@
                     // Loose contacts after a hard race
                     const worn = (car.damage || 0) > 0.5 && !core.reducedMotion ? 0.75 + 0.25 * Math.sin(core.time * 9 + i) * Math.sin(core.time * 3.3) : 1;
                     const lamps = top.points.lamps;
-                    // Two beams for the own car, which meet a car's length ahead. The others get one: shadows are dear.
+                    // Two beams for the own car, which meet a car's length ahead. The others share one far beam, because shadows
+                    // are dear, and get two short ones without shadows, so that both lamps are seen to shine.
                     const beams = own || lamps.length < 2 ? lamps : [[(lamps[0][0] + lamps[1][0]) / 2, (lamps[0][1] + lamps[1][1]) / 2]];
-                    const k = worn * (own ? 1.15 : 0.95) / Math.sqrt(beams.length);
+                    const k = worn * (own ? 1.15 : 0.7) / Math.sqrt(beams.length);
                     for (const lamp of beams) {
                         const at = place(lamp, 0.5); // just ahead of the bumper: nothing of the car stands in the beam
                         out.push({
@@ -926,7 +927,12 @@
                         });
                     }
                 }
-                if (lampsOn(car)) {
+                if (lampsOn(car) && !own) {
+                    for (const lamp of top.points.lamps) {
+                        const at = place(lamp, 0.5);
+                        out.push({ x: at[0], y: at[1], z: z + 6, r: 1.9, g: 1.6, b: 1.1, radius: 70, angle: car.a, cone: 0.36, shadow: false, prio: 1, size: 3 });
+                    }
+                } else if (lampsOn(car)) {
                     // Faint light on the ground right below the lamps, where the beam has not reached the ground yet
                     const lamps = top.points.lamps;
                     const near = place([lamps[0][0], (lamps[0][1] + lamps[lamps.length - 1][1]) / 2], 2.5);
