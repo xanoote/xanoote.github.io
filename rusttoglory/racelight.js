@@ -24,6 +24,8 @@
  *          view.tube 0..1: worn tube screen (scan lines, colour fringe), 0 = off.
  *          A light throws no shadow from a caster that it stands inside, so lamps may sit in their own car.
  * SKY      see skyOf() below. L.sky(track) gives the preset for the theme, time and weather of a track.
+ *          track.time (RTG.dayPlan in tracks.js) names a daylight of TIMES, null = night. sky.day 0..1: how much of a day it is; 0 leaves every shader as it is at night.
+ *          sky.lamp: strength of all lamps against the daylight. sky.beams: strength of the headlights, 0 = switched off. sky.lift: brighter middle tones by day.
  */
 (function (root) {
     'use strict';
@@ -86,7 +88,7 @@ void main(){
 
     const FS_SHADOW = HEAD + PLACE + `
 flat in vec4 f0,f1,f2,f3;
-uniform float uDiv;uniform sampler2D uB;
+uniform float uDiv,uDay;uniform sampler2D uB;
 out vec4 o;
 void main(){
   float h=texelFetch(uB,ivec2(gl_FragCoord.xy*uDiv),0).b*96.;
@@ -117,6 +119,13 @@ void main(){
   float v=smoothstep(-wz,wz,f1.z-min(ha,hb));
   if(f1.w>0.)v*=smoothstep(-wz,wz,max(ha,hb)-f1.w);
   float q=smoothstep(-w,w,sup-off)*v*smoothstep(0.,1.5,tx)*f3.z;
+  if(uDay>0.&&sun&&f1.y<0.&&f1.x>6.&&f1.z>20.){ // by day a crown throws a ragged shadow with holes, not a disc
+    vec2 r=d*((f1.w+f1.z)*.5-h)/s-C; // where the ray to the sun passes the crown
+    float a=atan(r.y,r.x),k=f0.x*.37+f0.y*.11,l=length(r)/f1.x;
+    float edge=.95+.13*sin(a*7.+k)+.09*sin(a*13.-k*2.)+.05*sin(a*23.+k*3.);
+    float hole=smoothstep(.72,1.,sin(r.x*.83+k)*sin(r.y*.91-k)+.35*sin(r.x*.37-r.y*.41+k))*.5;
+    q=mix(q,q*(1.-hole)*smoothstep(edge+.1,edge-.1,l),uDay);
+  }
   o=vec4(equal(ivec4(int(f3.y)),ivec4(0,1,2,3)))*q;
 }`;
 
@@ -319,6 +328,7 @@ vec2 edgeAware(vec2 uv,float h){
 }
 uniform vec4 uSun,uFocus;
 uniform vec3 uAmb,uSunRgb,uFogRgb;uniform vec4 uMisc; // w = weak light around the player's car
+uniform float uDay;
 out vec4 o;
 void main(){
   ivec2 p=ivec2(gl_FragCoord.xy);
@@ -355,8 +365,8 @@ void main(){
 
   // What the player must see never drowns: a low cold light on it, and a rim where the surface turns away.
   float side=dot(N,normalize(vec3(uSun.xy,.35))),rim=smoothstep(.25,.75,1.-N.z)*max(dot(normalize(N.xy+1e-4),uSun.xy)*.75+.25,0.);
-  c=mix(c,c*clamp(.35+1.1*side,.3,1.3),focus*.7*step(4.,h));
-  c+=focus*uFocus.w*((alb*.6+.008)*mix(.9,.34,smoothstep(.3,.6,focus))*max(side+.15,.12)+vec3(.62,.78,1.)*rim*.15*focus);
+  c=mix(c,c*clamp(.35+1.1*side,.3,1.3),focus*.7*step(4.,h)*(1.-.6*uDay));
+  c+=(1.-.75*uDay)*focus*uFocus.w*((alb*.6+.008)*mix(.9,.34,smoothstep(.3,.6,focus))*max(side+.15,.12)+vec3(.62,.78,1.)*rim*.15*focus);
 
   c+=E.rgb*E.rgb*4.;
 
@@ -365,7 +375,7 @@ void main(){
 }`;
 
     const FS_SMOKE = HEAD + LIGHTS + `
-uniform vec3 uAmb,uSunRgb;uniform vec4 uSun;
+uniform vec3 uAmb,uSunRgb;uniform vec4 uSun;uniform float uDay;
 layout(location=0) out vec4 o;layout(location=1) out vec4 oDir;
 void main(){
   vec2 uv=gl_FragCoord.xy/uRes;
@@ -373,6 +383,7 @@ void main(){
   vec2 P=place(uv,8.);
   vec3 c=uAmb*1.2;vec2 dir=vec2(0.);float sum=dot(c,vec3(.3,.5,.2));
   {float s=1.-sh[0].r*.7;vec3 l=uSunRgb*s*.7;float y=dot(l,vec3(.3,.5,.2));c+=l;dir+=uSun.xy*y*.8;sum+=y;}
+  c*=1.-.7*uDay; // the effects add sky and sun themselves
   ${lamps(`
       vec3 l=uL[k+1].rgb*f;
       float y=dot(l,vec3(.3,.5,.2));
@@ -405,7 +416,7 @@ uniform sampler2D uT,uBloom,uNoise,uC;uniform vec2 uRes,uOrg,uInner;uniform floa
 uniform vec4 uFilm; // exposure, bloom, contrast, saturation
 uniform vec3 uShadowTint,uLightTint;uniform vec4 uMore; // vignette, grain, seed x, seed y
 uniform vec4 uHaze[8];uniform int uHazes;uniform float uTime;
-uniform vec4 uView;uniform vec3 uInk,uPaint;uniform float uTube; // two colours of the place; strength of the tube screen
+uniform vec4 uView;uniform vec3 uInk,uPaint;uniform float uTube,uLift; // two colours of the place; strength of the tube screen
 out vec4 o;
 float lum(vec3 c){return dot(c,vec3(.3,.59,.11));}
 void main(){
@@ -458,6 +469,7 @@ void main(){
   // How much is judged mostly from the light around (the bloom picture), so that paint and texture keep their contrast.
   {float l=lum(c),x=lum(b)*uFilm.x*.3,g=mix(l,sqrt(x*(2.51*x+.03)/(x*(2.43*x+.59)+.14)),.7);
    c*=1.+.55*exp(-g*g*30.)*smoothstep(.01,.11,l)-.15*smoothstep(.2,.6,l)*(1.-.6*smoothstep(.75,1.,l));}
+  if(uLift>0.){float l=lum(c);c=mix(c,c*(2.-l),uLift);c=max(mix(vec3(lum(c)),c,1.+.35*uLift),0.);} // sunny day: the middle tones come up, black and white stay
   // Painted: tones in soft steps with a brushed edge, lying still on the ground.
   vec2 w=uView.xy+vec2(uv.x,1.-uv.y)*uView.zw;
   vec4 stroke=texture(uNoise,w*vec2(.045,.075));float brush=stroke.r*.7+stroke.b*.3-.5;
@@ -484,7 +496,15 @@ void main(){
         dust: { amb: [.066, .056, .050], sun: [.66, .34, .13], slope: .36, fog: .70, haze: [.150, .092, .048], exp: 1.3, warm: 1 },
         night: { amb: [.043, .055, .092], sun: [.12, .17, .31], slope: .60, fog: .40, haze: [.030, .042, .072], exp: 1.85, warm: 0 },
         nightsnow: { amb: [.038, .052, .088], sun: [.10, .15, .27], slope: .70, fog: .56, haze: [.055, .074, .115], exp: 1.5, warm: 0 },
-        nightrain: { amb: [.050, .063, .098], sun: [.08, .11, .18], slope: .70, fog: .48, haze: [.036, .048, .070], exp: 1.8, warm: 0 }
+        nightrain: { amb: [.050, .063, .098], sun: [.08, .11, .18], slope: .70, fog: .48, haze: [.036, .048, .070], exp: 1.8, warm: 0 },
+        // By day the sun is a hundred times a lamp in truth; here about ten times, so that fire and neon still show.
+        day: { day: 1, lift: 0.42, amb: [.42, .45, .48], sun: [3.35, 2.95, 2.30], slope: .85, fog: .06, haze: [.48, .48, .46], exp: 1.04, warm: 1, lamp: .5, beams: 0 },
+        longday: { day: 1, lift: 0.42, amb: [.38, .40, .44], sun: [3.60, 2.88, 1.95], slope: .52, fog: .07, haze: [.52, .48, .40], exp: 1.04, warm: 1, lamp: .5, beams: 0 },
+        overcast: { day: 1, lift: 0.32, amb: [.90, .95, 1.0], sun: [1.00, 1.00, .98], slope: 1.0, fog: .17, haze: [.54, .56, .58], exp: 1.02, warm: 0, lamp: .6, beams: 0 },
+        rainday: { day: .9, lift: 0.14, amb: [.56, .63, .72], sun: [.70, .74, .78], slope: .9, fog: .18, haze: [.36, .40, .44], exp: 1.06, warm: 0, lamp: .9, beams: .35 },
+        gold: { day: .9, lift: 0.46, amb: [.32, .32, .36], sun: [3.95, 2.45, 1.20], slope: .40, fog: .10, haze: [.54, .41, .27], exp: 1.10, warm: 1, lamp: .6, beams: 0 },
+        snowday: { day: 1, lift: 0.3, amb: [.58, .64, .73], sun: [1.95, 1.85, 1.65], slope: .75, fog: .15, haze: [.58, .61, .66], exp: 1.02, warm: 0, lamp: .6, beams: .2 },
+        dustday: { day: 1, lift: 0.4, amb: [.42, .39, .35], sun: [2.65, 2.05, 1.30], slope: .60, fog: .30, haze: [.62, .49, .34], exp: 1.02, warm: 1, lamp: .6, beams: 0 }
     };
     // ink, paint: the colours that dark and lit grey things lean to. tint: the air of the place. gain: bright ground (snow, sand) needs less light. ang: where the sun stands (radians, y down).
     // times: the three races of the class, when the track data does not say night, rain, snow or dust.
@@ -503,23 +523,25 @@ void main(){
 
     // The sky of a place. sunDir points from the ground to the sun or moon; its z is the slope: shadow length = height / z.
     function skyOf(theme, time, weather) {
-        const p = PLACES[theme] || PLACES.forest, t = TIMES[time] || TIMES.dusk, g = p.gain;
+        const p = PLACES[theme] || PLACES.forest, t = TIMES[time] || TIMES.dusk, g = p.gain, day = t.day || 0;
         const grey = a => { const m = (a[0] + a[1] + a[2]) / 3; return a.map(v => m + (v - m) * .3); }; // only a hint of colour in the air
         const soot = a => [a[0] * 1.03, a[1] * .98, a[2]];
         const mul = (a, k) => [a[0] * p.tint[0] * k, a[1] * p.tint[1] * k, a[2] * p.tint[2] * k];
         const wet = weather === 'rain';
+        const plain = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k * day); // by day things keep more of their own colours
         return {
-            theme, time, weather: weather || null,
+            theme, time, weather: weather || null, day, lamp: t.lamp === undefined ? 1 : t.lamp, beams: t.beams === undefined ? 1 : t.beams,
             ambient: soot(mul(grey(t.amb), g * 1.05)), sunDir: [Math.cos(p.ang), Math.sin(p.ang), t.slope], sunRgb: mul(t.warm ? t.sun : grey(t.sun), g),
             fogRgb: mul(grey(t.haze), 1), fog: Math.min(1, t.fog * p.fog), exposure: t.exp * 1.55,
-            bloom: wet ? .115 : .095, contrast: .42, saturation: t.warm ? .94 : .90,
+            lift: (t.lift || 0) * (g < .9 ? .45 : theme === 'mountain' ? .6 : 1), // snow, sand and pale asphalt are bright already
+            bloom: (wet ? .115 : .095) * (1 - .6 * day), contrast: .42, saturation: (t.warm ? .94 : .90) + .07 * day,
             shadowTint: t.warm ? [.98, .98, 1.05] : [.97, .98, 1.06], lightTint: t.warm ? [1.05, 1.0, .93] : [1.02, 1.0, .98],
-            vignette: .55, grain: .028, fill: .10, storm: wet, ink: p.ink, paint: p.paint
+            vignette: .55 - .43 * day, grain: .028, fill: .10 * (1 - .8 * day), storm: wet, ink: plain(p.ink, [1, .99, .97], .8), paint: plain(p.paint, [1.02, 1, .95], .6)
         };
     }
     function skyFor(track) {
         const p = PLACES[track.theme] || PLACES.forest, w = track.weather;
-        const time = track.night ? (w === 'snow' ? 'nightsnow' : w === 'rain' ? 'nightrain' : 'night')
+        const time = TIMES[track.time] ? track.time : track.darkNight ? (w === 'snow' ? 'nightsnow' : w === 'rain' ? 'nightrain' : 'night')
             : w === 'rain' ? 'storm' : w === 'snow' ? 'blizzard' : w === 'dust' ? 'dust' : p.times[(track.index || 0) % 3];
         return skyOf(track.theme, time, w);
     }
@@ -833,12 +855,12 @@ void main(){
         stats.shadowLights = n - 1;
     }
 
-    function fillLights(view) {
-        const d = lightData;
+    function fillLights(view, power) {
+        const d = lightData, G = GAIN * power;
         picked.forEach((l, i) => {
             const o = i * 16, cone = l.cone || 0;
             d[o] = l.x; d[o + 1] = l.y; d[o + 2] = l.z === undefined ? 10 : l.z; d[o + 3] = l.radius;
-            d[o + 4] = l.r * GAIN; d[o + 5] = l.g * GAIN; d[o + 6] = l.b * GAIN; d[o + 7] = 0;
+            d[o + 4] = l.r * G; d[o + 5] = l.g * G; d[o + 6] = l.b * G; d[o + 7] = 0;
             d[o + 8] = Math.cos(l.angle || 0); d[o + 9] = Math.sin(l.angle || 0);
             d[o + 10] = cone > 0 ? Math.cos(Math.min(cone, 3.1)) : -2; d[o + 11] = Math.cos(cone * .35);
             d[o + 12] = l._channel; d[o + 13] = l.fog === undefined ? 1 : l.fog; d[o + 14] = 0; d[o + 15] = 0;
@@ -901,7 +923,7 @@ void main(){
                 const R = (c.radius || Math.hypot(c.hw, c.hh)) + 4, len = Math.min(c.z / slope, 170), ex = -sx * len, ey = -sy * len;
                 if (Math.max(c.x, c.x + ex) + R < view.x || Math.min(c.x, c.x + ex) - R > view.x + view.w ||
                     Math.max(c.y, c.y + ey) + R < view.y || Math.min(c.y, c.y + ey) - R > view.y + view.h) continue;
-                put(c, sx, sy, slope, .07, -1, 0, 1);
+                put(c, sx, sy, slope, .07 - .045 * (sky.day || 0), -1, 0, 1);
             }
             for (const l of picked) {
                 if (l._channel < 1 || l._channel >> 2 !== p || l._shade <= 0) continue;
@@ -928,6 +950,7 @@ void main(){
         const u = use(prog.shadow);
         viewUniforms(u, view, T.w / Q.div, T.h / Q.div);
         gl.uniform1f(u.uDiv, Q.div);
+        gl.uniform1f(u.uDay, sky.day || 0);
         bind(0, T.g.tex[1], u.uB);
         gl.enable(gl.BLEND);
         gl.blendFunc(gl.ONE, gl.ONE);
@@ -968,7 +991,7 @@ void main(){
         const slope = Math.max(.12, sky.sunDir[2] / flat);
         clean();
         chooseLights(view, lights || []);
-        fillLights(view);
+        fillLights(view, sky.lamp === undefined ? 1 : sky.lamp);
         drawShadows(view, casters || [], sky, slope, sx, sy);
 
         to(T.geo);
@@ -1026,6 +1049,7 @@ void main(){
         gl.uniform3fv(u.uAmb, amb);
         gl.uniform3fv(u.uSunRgb, sun);
         gl.uniform3fv(u.uFogRgb, sky.fogRgb);
+        gl.uniform1f(u.uDay, sky.day || 0);
         gl.uniform4fv(u.uMisc, misc);
         full();
 
@@ -1035,6 +1059,7 @@ void main(){
         gl.uniform3fv(u.uAmb, amb);
         gl.uniform3fv(u.uSunRgb, sun);
         gl.uniform4f(u.uSun, sx, sy, slope, 0);
+        gl.uniform1f(u.uDay, sky.day || 0);
         full();
         slot.now = [view.x, view.y, view.w, view.h];
         clean();
@@ -1087,6 +1112,7 @@ void main(){
         gl.uniform2f(u.uInner, T.w, T.h);
         gl.uniform1f(u.uSharp, Math.min(.24, .10 + .3 * (oh / T.h - 1)));
         gl.uniform4f(u.uFilm, sky.exposure, sky.bloom, sky.contrast, sky.saturation);
+        gl.uniform1f(u.uLift, sky.lift || 0);
         gl.uniform3fv(u.uShadowTint, sky.shadowTint);
         gl.uniform3fv(u.uLightTint, sky.lightTint);
         const j = Math.floor(time * 24);

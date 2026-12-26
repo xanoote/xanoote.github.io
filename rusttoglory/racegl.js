@@ -755,13 +755,14 @@
             const sin = Math.sin(car.a);
             const focus = i === view.car ? 1 : 0.7;
             const air = car.z || 0;
+            const day = (core.sky && core.sky.day) || 0;
 
             // Contact shadow: colour only, multiplied
             use(kits.contact);
             gl.enable(gl.BLEND);
             gl.blendFunc(gl.ZERO, gl.SRC_COLOR);
             gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.NONE, gl.NONE]);
-            gl.uniform1f(used.at.strength, 0.93 / (1 + air * 0.12));
+            gl.uniform1f(used.at.strength, 0.93 * (1 - 0.45 * day) / (1 + air * 0.12));
             quad(view, car.x + 0.6, car.y + 0.8, size[0] * unit * 0.6, size[1] * unit * 0.6, car.a, look.z - air);
             gl.disable(gl.BLEND);
             gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1, gl.COLOR_ATTACHMENT2]);
@@ -790,7 +791,7 @@
             gl.uniform2f(used.at.units, size[0] * unit, size[1] * unit);
             gl.uniform3f(used.at.team, look.team[0], look.team[1], look.team[2]);
             gl.uniform4f(used.at.state, clamp(car.damage || 0, 0, 1), look.mud, look.brake, look.seed);
-            gl.uniform4f(used.at.power, lampsOn(car) ? 1 : 0.35, core.reducedMotion ? 1 : 0.85 + 0.15 * Math.sin(core.time * 11 + i * 5) * Math.sin(core.time * 6.1 + i), focus, view.rain ? 0.7 : 0.12);
+            gl.uniform4f(used.at.power, lampsOn(car) ? 1 - 0.75 * day * (view.rain ? 0.3 : 1) : 0.35 * (1 - day), core.reducedMotion ? 1 : 0.85 + 0.15 * Math.sin(core.time * 11 + i * 5) * Math.sin(core.time * 6.1 + i), focus, view.rain ? 0.7 : 0.12);
             for (let k = 0; k < 7; k++) {
                 const c = look.craters[k];
                 const on = clamp(clamp(car.damage || 0, 0, 1) * 8 - k, 0, 1);
@@ -893,6 +894,7 @@
         // ---------------------------------------------------------------- lights and shadows of the cars
 
         function carLights(view, out) {
+            const beam = core.sky && core.sky.beams !== undefined ? core.sky.beams : 1; // by day the headlights are off
             for (let i = 0; i < race.cars.length; i++) {
                 const car = race.cars[i];
                 const look = looks[i];
@@ -911,14 +913,14 @@
                     const ly = (point[1] - top.size[1] / 2) * unit;
                     return [car.x + lx * cos - ly * sin, car.y + lx * sin + ly * cos];
                 };
-                if (lampsOn(car)) {
+                if (lampsOn(car) && beam > 0) {
                     // Loose contacts after a hard race
                     const worn = (car.damage || 0) > 0.5 && !core.reducedMotion ? 0.75 + 0.25 * Math.sin(core.time * 9 + i) * Math.sin(core.time * 3.3) : 1;
                     const lamps = top.points.lamps;
                     // Two beams for the own car, which meet a car's length ahead. The others share one far beam, because shadows
                     // are dear, and get two short ones without shadows, so that both lamps are seen to shine.
                     const beams = own || lamps.length < 2 ? lamps : [[(lamps[0][0] + lamps[1][0]) / 2, (lamps[0][1] + lamps[1][1]) / 2]];
-                    const k = worn * (own ? 1.15 : 0.7) / Math.sqrt(beams.length);
+                    const k = beam * worn * (own ? 1.15 : 0.7) / Math.sqrt(beams.length);
                     for (const lamp of beams) {
                         const at = place(lamp, 0.5); // just ahead of the bumper: nothing of the car stands in the beam
                         out.push({
@@ -927,16 +929,16 @@
                         });
                     }
                 }
-                if (lampsOn(car) && !own) {
+                if (lampsOn(car) && beam > 0 && !own) {
                     for (const lamp of top.points.lamps) {
                         const at = place(lamp, 0.5);
-                        out.push({ x: at[0], y: at[1], z: z + 6, r: 1.9, g: 1.6, b: 1.1, radius: 70, angle: car.a, cone: 0.36, shadow: false, prio: 1, size: 3 });
+                        out.push({ x: at[0], y: at[1], z: z + 6, r: 1.9 * beam, g: 1.6 * beam, b: 1.1 * beam, radius: 70, angle: car.a, cone: 0.36, shadow: false, prio: 1, size: 3 });
                     }
-                } else if (lampsOn(car)) {
+                } else if (lampsOn(car) && beam > 0) {
                     // Faint light on the ground right below the lamps, where the beam has not reached the ground yet
                     const lamps = top.points.lamps;
                     const near = place([lamps[0][0], (lamps[0][1] + lamps[lamps.length - 1][1]) / 2], 2.5);
-                    out.push({ x: near[0], y: near[1], z: z + 5, r: 0.55, g: 0.45, b: 0.3, radius: 20, angle: car.a, cone: 1.3, shadow: false, prio: own ? 1 : 0, size: 5 });
+                    out.push({ x: near[0], y: near[1], z: z + 5, r: 0.55 * beam, g: 0.45 * beam, b: 0.3 * beam, radius: 20, angle: car.a, cone: 1.3, shadow: false, prio: own ? 1 : 0, size: 5 });
                 }
                 const red = 0.6 + look.brake * 1.6;
                 const tails = top.points.tails;
@@ -1112,7 +1114,7 @@
             Object.assign(core, { race: race, track: track, theme: track.theme, time: 0, fanLevel: settings && settings.fanLevel });
             core.sky = Light.sky ? Light.sky(track) : core.sky;
             storeys = track.grid.some(function (t) { return t && (t.level || t.ramp || t.tunnel || t.over); });
-            const again = built && built.index === track.index && built.theme === track.theme && built.grid.length === track.grid.length;
+            const again = built && built.index === track.index && built.theme === track.theme && built.time === track.time && built.grid.length === track.grid.length;
             // One slow spell must not blur every later race: try one step up again, until that step has failed twice.
             if (!again && !qualityLocked && core.quality < core.best && failed[core.quality + 1] < 2) {
                 applyQuality(core.quality + 1);

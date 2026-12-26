@@ -118,6 +118,10 @@ canvas {
 .pad.hand { right: calc(var(--edge) + var(--size) + 12px); bottom: calc(var(--floor) + var(--size) + 12px); }
 .pad.nitro { right: var(--edge); bottom: var(--floor); --edge-hi: #5fc8ff; }
 
+/* The first championships have no brake, and the drift pad takes its place. */
+.driftonly .pad.brake { display: none; }
+.driftonly .pad.hand { right: var(--edge); bottom: var(--floor); width: var(--steer); height: var(--steer); }
+
 /* Things for quiet moments: small, and away from where the thumbs rest. */
 .pad.small { width: 48px; height: 40px; font-size: 11px; bottom: calc(var(--floor) + 2 * var(--size) + 28px); }
 .pad.map { left: calc(var(--edge) + var(--size) + 16px); }

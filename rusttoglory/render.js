@@ -54,7 +54,7 @@
     };
     const OIL_DROP = { color: 'rgba(8,6,14,0.6)', rut: false };
     const LOOSE = { gravel: 1, dirt: 1, mud: 0.7, sand: 1.3, snow: 1.3, ice: 0.35, rock: 0.5, grass: 0.6 };
-    // No race is run in flat daylight. The colour that the land and the road keep without any lamp: dusk, storm or low sun.
+    // The colour that the land and the road keep without any lamp: dusk, storm or low sun.
     // The road is always clearly lighter than the land, so the way ahead can be read on a dim screen too.
     const MOODS = {
         forest: { land: '#64729a', road: '#a79fae' }, farm: { land: '#7a6480', road: '#b89c92' }, field: { land: '#6c5c88', road: '#b094a4' },
@@ -63,6 +63,14 @@
         desert: { land: '#5e3e4e', road: '#eab49c' }
     };
     const NIGHT_MOOD = { land: '#323a70', road: '#7880bc' };
+    // Races by daylight (track.time in tracks.js): the pictures keep nearly all of their colours.
+    const DAY_MOODS = {
+        day: { land: '#fffae8', road: '#fff6e6' }, longday: { land: '#fff0d0', road: '#fff0d8' }, overcast: { land: '#e4e8ec', road: '#e2e6ea' },
+        rainday: { land: '#bcc4cc', road: '#c4ccd4' }, gold: { land: '#f4c088', road: '#ffd8a4' }, snowday: { land: '#e0e6f0', road: '#e6eaf0' }, dustday: { land: '#e8cca0', road: '#f4d8ac' }
+    };
+    function moodOf(track) {
+        return DAY_MOODS[track.time] || (track.darkNight ? NIGHT_MOOD : MOODS[track.theme] || MOODS.club);
+    }
     const MOOD_CELL = 8; // px of the world per pixel of the ambient light map
 
     // How far a prop bends when something fast passes or explodes nearby. Not listed = it stands firm.
@@ -321,13 +329,13 @@
         function setupSun() {
             const low = { desert: 1, forest: 1, winter: 1, farm: 1, quarry: 1 }[track.theme];
             const dull = track.weather === 'rain' || track.weather === 'snow';
-            sun = { x: track.night ? 0.7 : low ? 1.5 : 1.15, y: track.night ? 0.45 : low ? 0.7 : 0.6, dark: track.night ? 0.42 : dull ? 0.38 : 0.55 };
+            sun = { x: track.darkNight ? 0.7 : low ? 1.5 : 1.15, y: track.darkNight ? 0.45 : low ? 0.7 : 0.6, dark: track.darkNight ? 0.42 : dull ? 0.38 : 0.55 };
         }
 
         // What light is left without lamps, for the whole track in one small picture. Drawn enlarged and softened, it gives
         // the road a pale middle that sinks into dark verges, with drifting patches of deeper shade over the land.
         function setupAmbient() {
-            const mood = track.night ? NIGHT_MOOD : MOODS[track.theme] || MOODS.club;
+            const mood = moodOf(track);
             const land = parseColor(mood.land);
             const road = parseColor(mood.road);
             const w = Math.ceil(mapW / MOOD_CELL);
@@ -2898,7 +2906,7 @@
         function collectLights() {
             lights.length = 0;
             const wet = track.weather === 'rain';
-            const dusk = track.night ? 1 : 0.85;
+            const dusk = track.darkNight ? 1 : DAY_MOODS[track.time] ? 0.5 : 0.85;
             for (const b of blasts) {
                 const left = 1 - b.age / BLAST_TIME;
                 addLight(b.x, b.y, '#f83', 260, left * dusk, true);
@@ -3202,7 +3210,7 @@
             const ly = Math.floor(cam.py / 2);
             const light = cam.night.ctx;
             light.globalCompositeOperation = 'source-over';
-            light.fillStyle = track.night ? NIGHT_MOOD.land : (MOODS[track.theme] || MOODS.club).land;
+            light.fillStyle = moodOf(track).land;
             light.fillRect(0, 0, lw, lh);
             const cell = MOOD_CELL / 2;
             light.imageSmoothingEnabled = true;
@@ -3249,7 +3257,9 @@
                 if (carHidden(cam, race.cars[i])) {
                     continue;
                 }
-                stamp(headlight(carFrame(race.cars[i].a)), cars[i].ix, cars[i].iy);
+                if (!DAY_MOODS[track.time] || track.weather === 'rain') {
+                    stamp(headlight(carFrame(race.cars[i].a)), cars[i].ix, cars[i].iy);
+                }
             }
             for (const o of race.objects || []) {
                 if (!isHigh(o) && hiddenAt(cam, o.x, o.y)) {

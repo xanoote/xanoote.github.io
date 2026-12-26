@@ -162,6 +162,7 @@
         uniform vec3 player;                // x, y, on or off
         uniform float time, wet, steps, damp;
         uniform vec2 moonDir;
+        uniform float day;
         layout(location=0) out vec4 outA;
         layout(location=1) out vec4 outB;
         layout(location=2) out vec4 outC;
@@ -263,7 +264,7 @@
             if ((vCloth.z > 0.0 || (side > 0.3 && vSize.x < 4.0)) && glow < 0.0) {                    // night sky caught by the needles, and by one side of the trunk
                 float lum = dot(color, vec3(0.3, 0.6, 0.1)), up = smoothstep(0.35, 1.0, z / (vTurn.z + vSize.z));
                 float moon = clamp(dot(nw, moonDir) * 0.8 + 0.35, 0.0, 1.0) * mix(up, 0.7, side);
-                shine = vec3(0.62, 0.78, 1.0) * moon * sqrt(clamp(lum * 1.6, 0.0, 1.0)) * 0.21;
+                shine = vec3(0.62, 0.78, 1.0) * moon * sqrt(clamp(lum * 1.6, 0.0, 1.0)) * 0.21 * (1.0 - day);
             }
             outC = vec4(shine, 0.0);
         }`;
@@ -737,7 +738,7 @@
     const KITS = {
         join: [JOIN_VS, JOIN_FS, 'props join', ['planes']],
         shade: [SHADE_VS, SHADE_FS, 'props shade', ['view']],
-        main: [VS, FS, 'props', ['view', 'camH', 'paint', 'form', 'boards', 'player', 'time', 'wet', 'steps', 'damp', 'moonDir']]
+        main: [VS, FS, 'props', ['view', 'camH', 'paint', 'form', 'boards', 'player', 'time', 'wet', 'steps', 'damp', 'moonDir', 'day']]
     };
 
     // Starts everything that can go on in the background: shaders and pictures. Asks for no answer.
@@ -931,10 +932,20 @@
         return x > view.x - reach && x < view.x + view.w + reach && y > view.y - reach && y < view.y + view.h + reach;
     }
 
+    // The pictures were painted pale, for lamps in the dark. In the sun plants get their green back and the rest a little depth.
+    const BY_DAY = { spruce: [0.62, 0.64, 0.44], oldpine: [0.62, 0.62, 0.44], sapling: [0.68, 0.67, 0.44], fern: [0.72, 0.67, 0.46], bush: [0.74, 0.70, 0.48], dead: [0.76, 0.70, 0.60], man: [0.72, 0.70, 0.68] };
+    function sunlit(s, day) {
+        for (const t of s.things) {
+            const c = BY_DAY[t.name.replace(/\d+$/, '')] || [0.86, 0.85, 0.82], own = t.tint || [1, 1, 1];
+            t.tint = own.map(function (v, i) { return v * (1 + (c[i] - 1) * day); });
+        }
+    }
+
     function build(newCore, track) {
         core = newCore;
         start(core);
         scene = layout(track);
+        if (core.sky && core.sky.day) sunlit(scene, core.sky.day);
         clock = 0;
         if (gpu.boards) core.gl.deleteTexture(gpu.boards);
         gpu.boards = null;
@@ -1099,6 +1110,7 @@
         gl.uniform1f(m.wet, view.rain || (newCore.track && newCore.track.weather === 'rain') ? 0.9 : 0.25);
         gl.uniform1f(m.damp, 1);
         const moon = (newCore.sky && newCore.sky.sunDir) || [-0.7, -0.7], ml = Math.hypot(moon[0], moon[1]) || 1;
+        gl.uniform1f(m.day, (newCore.sky && newCore.sky.day) || 0);
         gl.uniform2f(m.moonDir, moon[0] / ml, moon[1] / ml);
         gl.uniform1f(m.steps, newCore.quality === 0 ? 10 : newCore.quality === 1 ? 20 : 34);
         [[m.paint, gpu.paint], [m.form, gpu.form], [m.boards, gpu.boards]].forEach(function (u, i) {

@@ -310,6 +310,7 @@ uniform int uTracks; uniform ivec4 uLand;           // main, patches, bare, verg
 uniform vec4 uCover;           // leaves, blades, stones, snow
 uniform vec4 uWet;             // damp, pools, rain, kerbs
 uniform vec3 uTint;
+uniform float uDay;            // 0: dark land, painted for lamps in the night. 1: the land as light as it is
 uniform vec4 uStart;           // x, y, direction
 uniform vec4 uHaz[8]; uniform vec4 uHazA[8]; uniform int uHazN;   // x y r type / dir x y, seed
 out uvec2 o;
@@ -343,21 +344,21 @@ void main(){
   cur=mat(uLand.x);
   over(mat(uLand.y),ss(.44,.6,big*.65+mid*.4),.2);
   M la=mat(uLand.z); la.c*=.72; float bare=over(la,ss(.56,.68,mid+near*.06),.2), white=step(.5,uCover.w);
-  cur.c*=uTint*(.27+.36*big)*mix(1.,1.4,white); cur.c=mix(vec3(dot(cur.c,vec3(.33))),cur.c,.8);
-  if(white<.5){ float ms=ss(.48,.62,f1.w+(n2-.5)*.25)*uCover.y*(1.-near*.6)*(1.-bare*.7); M mo=M(mix(vec3(.04,.045,.022),vec3(.10,.108,.045),n3*.4+n2*.6),cur.h*.4+.5+n3*.2,.95); cur.c=mix(cur.c,mo.c,ms*.8); cur.h=mix(cur.h,mo.h,ms*.8); }
+  cur.c*=uTint*mix(.27+.36*big,mix(.66+.44*big,.55+.15*big,white),uDay)*mix(1.,1.4,white); cur.c=mix(vec3(dot(cur.c,vec3(.33))),cur.c,.8+.15*uDay);
+  if(white<.5){ float ms=ss(.48,.62,f1.w+(n2-.5)*.25)*uCover.y*(1.-near*.6)*(1.-bare*.7); M mo=M(mix(vec3(.04,.045,.022),vec3(.10,.108,.045),n3*.4+n2*.6)*(1.+1.5*uDay),cur.h*.4+.5+n3*.2,.95); cur.c=mix(cur.c,mo.c,ms*.8); cur.h=mix(cur.h,mo.h,ms*.8); }
   cur.h+=(mid-.5)*5.+(big-.5)*5.; cur.r=.95;
   float base=cur.h; wet=uWet.x*.12;
   if(white>.5){ cur.h+=1.5; cur.c=mix(cur.c,cur.c*vec3(.86,.94,1.08),.5); }
   for(int i=0;i<2;i++){ vec4 b=bit(2+i);
     if(b.x>0.){ vec3 g=mix(vec3(.05,.06,.025),vec3(.19,.185,.085),b.z*b.z)*uTint; if(white>.5) g=mix(vec3(.14,.11,.07),vec3(.32,.29,.23),b.z);
-      cur.c=g*(.45+.6*b.y); cur.h=base+.6+b.y*2.; cur.r=.95; } }
+      cur.c=g*(.45+.6*b.y)*(1.+.9*uDay*(1.-white)); cur.h=base+.6+b.y*2.; cur.r=.95; } }
 
   // ---- verge: soil and gravel thrown out by the cars, a low bank in loose ground
   float loose=1.-wa.x;
   float ragged=(n1-.5)*13.+(n2-.5)*6.;
   // ploughed up: clods in rows along the road, the darkest thing there is, so that the road has an outline
   float verge=ss(14.,4.,d+ragged-uCover.w*2.);
-  M v=mat(uLand.w); v.c*=uCover.w>.5?.62:.32; v.r=.92; float clod=noi(vec2(rs*.32,lat*.6)+n1*3.).x*.5+noi(p*.62).y*.3+noi(p*1.4).z*.25;
+  M v=mat(uLand.w); v.c*=uCover.w>.5?.62:.32+.43*uDay; v.r=.92; float clod=noi(vec2(rs*.32,lat*.6)+n1*3.).x*.5+noi(p*.62).y*.3+noi(p*1.4).z*.25;
   v.h=v.h*.8+clod*2.6+exp(-pow(abs(d-5.)/3.6,2.))*mix(.4,uCover.w>.5?3.6:2.0,max(loose,uCover.w))*(.5+n1);
   v.c*=.7+.6*clod; over(v,verge,.22); if(verge>.5) wet=uWet.x*.2;
 
@@ -765,7 +766,7 @@ void main(){ vec4 n=noi(vW*2.8), m=noi(vW); float k;
         const land = LANDS[theme] || LANDS[theme && theme.theme] || LANDS[track.theme] || LANDS.forest;
         const low = core.quality === 0, res = low ? 384 : 512; // texels per tile
         me = {
-            core, gl, track, land, res, slots: low ? 40 : 48, chunks: new Map(), free: [], tick: 0,
+            core, gl, track, land, res, day: (core.sky && core.sky.day) || 0, slots: low ? 40 : 48, chunks: new Map(), free: [], tick: 0,
             marks: new Map(), markFree: [], pending: [], bakes: 0, cleared: 0, warm: null, trail: []
         };
         gl.getExtension('KHR_parallel_shader_compile');
@@ -781,7 +782,7 @@ void main(){ vec4 n=noi(vW*2.8), m=noi(vW); float k;
         // Shown until the programs are ready: the average colour of the land, a little darker than the bare materials.
         me.plain = [0, 1, 2].map(function (i) {
             const mix = [0.6, 0.25, 0.15];
-            return land.land.reduce(function (sum, name, k) { return sum + MATS[name].flat[i] * mix[k]; }, 0) / 255 * land.tint[i] * 0.75;
+            return land.land.reduce(function (sum, name, k) { return sum + MATS[name].flat[i] * mix[k]; }, 0) / 255 * land.tint[i] * (0.75 + 0.3 * me.day);
         }).concat(0);
         me.empty = gl.createVertexArray();
         me.fbo = gl.createFramebuffer();
@@ -977,9 +978,11 @@ void main(){ vec4 n=noi(vW*2.8), m=noi(vW); float k;
         if (me.waiting.length || me.dirtyMips) { loadPicture(); return false; }
         if (me.cleared < me.slots) { // otherwise the browser empties all layers at once when the first one is drawn
             const last = Math.min(me.slots, me.cleared + 12);
+            const painted = new Set(); // tiles that a frame behind the loading sign has painted meanwhile: clearing them would leave black ground
+            for (const c of me.chunks.values()) if (!c.stale) painted.add(c.layer);
             keep(gl, function () {
                 gl.clearColor(0, 0, 0, 0);
-                for (; me.cleared < last; me.cleared++) for (const tex of [me.a, me.b, me.f]) {
+                for (; me.cleared < last; me.cleared++) for (const tex of painted.has(me.cleared) ? [] : [me.a, me.b, me.f]) {
                     target(me.fbo2, tex, me.cleared, tex === me.f ? SMALL : me.res);
                     gl.clear(gl.COLOR_BUFFER_BIT);
                 }
@@ -1134,6 +1137,7 @@ void main(){ vec4 n=noi(vW*2.8), m=noi(vW); float k;
             gl.uniform4f(at.uCover, land.leaves, land.blades, land.stones, land.snow || 0);
             gl.uniform4f(at.uWet, Math.min(1, land.damp + rain * 0.35), land.pools, rain, land.kerb || 0);
             gl.uniform3fv(at.uTint, land.tint);
+            if (at.uDay) gl.uniform1f(at.uDay, Math.min(1, me.day * 1.2));
             return at;
         };
         // Surfaces on this tile and its neighbours, at most four.

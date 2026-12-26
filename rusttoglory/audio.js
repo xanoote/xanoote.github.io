@@ -962,6 +962,10 @@
         limiter.connect(ctx.destination);
         r.gate = gainNode(ctx, 1, gainNode(ctx, 1 / 3, limiter));
         r.master = gainNode(ctx, state.muted ? 0 : 1, r.gate);
+        r.ear = ctx.createAnalyser();       // only listens, see guard()
+        r.ear.fftSize = 32;
+        r.heard = new Float32Array(32);
+        r.master.connect(r.ear);
         r.sfxBus = gainNode(ctx, loudness(state.sfxVol), r.master);
         r.engineBus = gainNode(ctx, 1, r.sfxBus);
         // Tunnel echo: three short delays feeding each other like bare concrete walls. Dry until setSpace() opens it.
@@ -1369,7 +1373,14 @@
         const now = rig.ctx.currentTime;
         tickFiles();
         tickRoom(now);
-        for (const p of rig.players) if (!p.stopping) advance(p, now);
+        for (const p of rig.players) {
+            if (p.stopping) continue;
+            // One bad note must never silence the rest of the evening: the song starts again instead.
+            try { advance(p, now); } catch (err) {
+                stopPlayer(p, 0.1);
+                if (!p.data.song.once && state.wanted) { startMusic(state.wanted); break; }
+            }
+        }
         if (rig.players.some((p) => p.deadAt < now)) {
             rig.players = rig.players.filter((p) => {
                 if (p.deadAt >= now) return true;
@@ -1858,6 +1869,47 @@ const mood = 0.95 + 0.1 * Math.random();
         }
     }
 
+    // Phones and browsers may take the sound away at any time: a call, a notification, the lock screen, other headphones.
+    // Looks after it once a second and brings it back. A new start is only the last way out.
+    const watch = { next: 0, time: -1, still: 0, tries: 0 };
+    function guard() {
+        const now = seconds();
+        if (now < watch.next || rig.offline) return;
+        watch.next = now + 1;
+        if (root.document && document.hidden) { watch.still = 0; watch.time = -1; return; }
+        const ctx = rig.ctx;
+        if (ctx.state === 'closed') { rebuild(); return; }
+        if (ctx.state !== 'running') {
+            watch.time = -1;
+            const p = ctx.resume();
+            if (p && p.catch) p.catch(() => {});
+            return;
+        }
+        // Coming back can be missed, and then the gate would stay shut for good.
+        glide(rig.gate.gain, 1, 0.02);
+        // It says that it runs, but its clock stands still.
+        watch.still = ctx.currentTime === watch.time ? watch.still + 1 : 0;
+        watch.time = ctx.currentTime;
+        if (watch.still === 2) ctx.suspend().then(() => ctx.resume()).catch(() => {});
+        if (watch.still >= 5) { rebuild(); return; }
+        // A broken number inside the echoes goes round for ever and makes everything silent.
+        rig.ear.getFloatTimeDomainData(rig.heard);
+        if (rig.heard[0] !== rig.heard[0]) rebuild();
+    }
+
+    function rebuild() {
+        if (watch.tries >= 5) return;
+        watch.tries++;
+        watch.still = 0;
+        watch.time = -1;
+        const old = rig;
+        for (const f of old.files.slice()) dropFile(f);
+        try {
+            bootSlowly(new (root.AudioContext || root.webkitAudioContext)({ latencyHint: 'interactive' }));
+        } catch (err) { rig = old; return; }
+        if (old.ctx.state !== 'closed') old.ctx.close().catch(() => {});
+    }
+
     RTG.audio = {
         // Call from any key, click or touch handler, as often as you like.
         unlock() {
@@ -1872,7 +1924,7 @@ const mood = 0.95 + 0.1 * Math.random();
                     rig = null;
                     return;
                 }
-                state.timer = setInterval(tick, TICK_MS);
+                state.timer = setInterval(() => { tick(); guard(); }, TICK_MS);
                 if (root.document) document.addEventListener('visibilitychange', onVisibility);
             }
             for (const f of rig.files) {

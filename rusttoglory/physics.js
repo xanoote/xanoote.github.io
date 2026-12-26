@@ -70,7 +70,8 @@
         roughEdge: 10,                                          // px over which leaving the road takes full effect
         minPace: 0.45,                                          // no ground holds a car below this share of top speed
         // Handbrake: during the pull / regrip after a poor one / bite after a good one / launch out of a hairpin.
-        handbrake: { minSpeed: 40, grip: 0.28, turn: 1.75, brake: 0.05,
+        // brakeOnly: how much it slows a person's car in races without a brake (race.driftOnly), where it does both jobs.
+        handbrake: { minSpeed: 40, grip: 0.28, turn: 1.75, brake: 0.05, brakeOnly: 0.5,
             regrip: 0.12, regripPower: 0,
             biteFrom: 0.2, biteFull: 0.6, biteTime: 0.5, biteGrip: 3.5, biteKeep: 0.7,       // rad the nose swung
             early: 0.3,             // tiles before the middle of the first bend where the pull may end
@@ -107,6 +108,8 @@
         nudge: 2.2, nudgeEdge: 60,          // rad/s towards the road without a steering key, from this far inside the edge
         stuck: 2, wrong: 3, lost: 4.5       // s until the car is put back on the road
     };
+    // A career begins without a brake: in the classes below this one the drift button does both jobs.
+    RTG.BRAKE_FROM = 2;
     // Weapons. Times are seconds at armor 0; armor takes its share off effect times, lost speed and damage.
     H.weapons = {
         safeStart: 5,               // s after GO before anything can be used
@@ -118,9 +121,10 @@
         oil: { r: 15, smallR: 10, life: 15, hits: 2, slide: 1.1 },
         spikes: { r: 14, life: 25, flat: 4, flatGrip: 0.65, flatTop: 0.58, damage: 0.1 },
         mine: { r: 8, life: 30, whirl: 0.8, slow: 0.35, hop: 85, damage: 0.3 },
-        rocket: { r: 4, life: 1.6, minSpeed: 380, extraSpeed: 240, whirl: 0.8, slow: 0.4, damage: 0.24 },
+        // stall: a direct hit stops the car dead, and it stands for so long after its spin before the engine pulls again.
+        rocket: { r: 4, life: 1.6, minSpeed: 380, extraSpeed: 240, whirl: 0.8, slow: 0.5, stall: 1.1, damage: 0.24 },
         homing: { r: 4, life: 3.5, minSpeed: 300, extraSpeed: 120, turn: 2.4, range: 420, cone: 0.8, breakAngle: 1.2,
-            whirl: 0.8, slow: 0.4, damage: 0.24 }
+            whirl: 0.8, slow: 0.5, stall: 1.1, damage: 0.24 }
     };
     const FRONT_WEAPONS = { rocket: true, homing: true };
     const WEAPON_ORDER = ['oil', 'spikes', 'rocket', 'mine', 'homing'];
@@ -352,6 +356,7 @@
             jokerNode: -1,      // index in track.joker.path while on the joker route, else -1
             ammo: {}, front: null, rear: null,      // shots on board and the selected weapons
             flat: 0, hitImmune: 0, lockedBy: -1,
+            stall: 0,           // the last part of whirl, s: the car stands still with a dead engine
             whirl: 0,           // s left of a spin after a weapon hit; the driver has no control until it ends
             launch: 0,          // s left of the extra pull after a good handbrake hairpin
             handbrake: false,   // true while the handbrake is biting
@@ -554,7 +559,7 @@
                 if (car.slide > 0) force *= 0.15;               // wheels spinning in the oil
                 if (handbrake) {
                     force = 0;
-                    resist += lever.brake * stats.brake * Math.min(1, car.grip);
+                    resist += (race.driftOnly && car.entry.human ? lever.brakeOnly : lever.brake) * stats.brake * Math.min(1, car.grip);
                 } else if (car.launch > 0) force *= lever.launchPower;
                 else if (car.regrip > 0) force *= lever.regripPower;   // the rear wheels spin up again
                 if (throttle < 0.05) resist += H.engineBrake + H.engineBrakeAccel * stats.accel;        // engine braking
@@ -659,10 +664,13 @@
     function whirl(race, car) {
         car.surface = RTG.surfaceAt(race.track, car.x, car.y, car.level);
         car.whirl = Math.max(0, car.whirl - DT);
-        const keep = car.z > 0 ? 1 : 1 - 0.9 * DT;
+        // A missile takes all the speed: most of it in the spin, the rest at once when the spin is over.
+        const dead = car.whirl < car.stall, keep = car.z > 0 ? 1 : 1 - (dead ? 14 : car.stall ? 3.2 : 0.9) * DT;
         car.vx *= keep;
         car.vy *= keep;
-        car.a = wrapAngle(car.a + car.whirlRate * DT);
+        if (!dead) car.a = wrapAngle(car.a + car.whirlRate * DT);
+        if (car.stall) car.stuckTime = 0;       // standing here is part of the hit, not a car that is lost
+        if (car.whirl <= 0) car.stall = 0;
         car.x += car.vx * DT;
         car.y += car.vy * DT;
         fly(race, car);
@@ -1131,7 +1139,9 @@
             car.vy *= slow;
             // Always one full turn, but a well armored car gets it over with sooner.
             const steps = Math.round(spec.whirl * (0.5 + 0.5 * keep) / DT);
-            car.whirl = steps * DT - DT / 2;
+            car.stall = spec.stall ? Math.round(spec.stall * (0.4 + 0.6 * keep) / DT) * DT : 0;
+            car.whirl = steps * DT + car.stall - DT / 2;
+            if (car.stall) car.hitImmune += car.stall;      // time to get going before the next one can hit
             car.whirlRate = side * TAU / (steps * DT);
             car.nitroTime = car.yaw = car.spin = car.steer = car.slide = 0;
             if (spec.hop) {
@@ -1366,7 +1376,7 @@
         car.a = Math.atan2(t.dirY, t.dirX);
         car.vx = t.dirX * 50;
         car.vy = t.dirY * 50;
-        car.whirl = car.slide = 0;
+        car.whirl = car.stall = car.slide = 0;
         car.z = car.vz = car.yaw = car.spin = car.steer = car.oilTime = 0;
         car.stuckX = car.x;
         car.stuckY = car.y;

@@ -28,7 +28,10 @@
         winUnits: [5.0, 5.2, 5.4, 5.6, 5.8, 6.1, 6.4, 6.8, 7.3, 7.8],
         // Share of the win prize by finishing position. The tail is generous so that nobody gets stuck.
         prizeShare: [1, 0.84, 0.71, 0.60, 0.50, 0.44, 0.39, 0.35],
-        startUnits: 1.2,
+        // Career only: the part of the prize that is really paid, and of the money on the road, in every mode. Until the shop
+        // opens there is nothing to buy but repairs, so the first pay is small and a driver arrives there with one or two parts.
+        earlyPay: [0.2, 0.16, 0.48],
+        startUnits: 0.5,
         cashUnits: 0.15,
 
         // Gain per upgrade level, as a fraction of the stock value.
@@ -41,8 +44,9 @@
         // Share of damage and of the time lost to a hit that is absorbed, by armor level. Physics uses it unscaled.
         armor: [0, 0.25, 0.45, 0.60],
 
-        // Price of repairing a car from wreck to new, as a share of the prize for 4th place.
-        repairShare: 0.25,
+        // Price of repairing a car from wreck to new, as a share of the prize for 4th place, per class. Never more than the
+        // prize for the last place, so everybody who races can pay for the repair.
+        repairShare: [0.5, 0.5, 0.35, 0.25, 0.25, 0.25, 0.25, 0.25, 0.25, 0.25],
 
         // Price of one shot in units. It is loaded again for every race until the car is replaced. Measured with stand-ins:
         // twice the hits of shots that are used up, and nearly the same places.
@@ -62,11 +66,8 @@
             [0, 0, 0], [0, 0, 0],
             [3, 4, 6], [3, 4, 6], [3, 4, 6], [2, 4, 5], [2, 3, 5], [3, 4, 6], [3, 5, 7], [2, 4, 6]
         ],
-        // Career only: extra levels for the ace in the class where the shop opens (RTG.PARTS_FROM), race 1, 2 and 3. The
-        // player arrives with three championships of savings, and so do the rivals.
-        shopLift: [5, 5, 4],
         // HARD, career only: the rivals' pace in the classes without parts. A fixed number, whatever the player does.
-        hardStock: [0.93, 0.93, 0.95],
+        hardStock: [0.93, 0.93],
         // Share of the ace's levels fitted to each slot, strong to weak.
         slotLevels: [1, 0.9, 0.8, 0.45, 0.3, 0.15, 0],
         // Bottles for the three strongest rivals, per class.
@@ -80,8 +81,8 @@
         // computer drivers: a beginner needs 1.4 times as long as an expert, so the first classes must leave room for that.
         // pace: share of the car's speed the ace and the slowest driver dare to use. clumsy: chance per bend that the slowest
         // one runs wide or spins; the ace has a quarter of it. band: tempo a rival gives up when far ahead of the best human.
-        acePace: [1, 0.98, 0.94, 0.87, 0.90, 0.92, 0.90, 0.91, 0.92, 0.95],
-        tailPace: [0.89, 0.89, 0.80, 0.60, 0.60, 0.70, 0.67, 0.61, 0.61, 0.67],
+        acePace: [1, 0.98, 0.94, 0.87, 0.925, 0.92, 0.90, 0.91, 0.92, 0.95],
+        tailPace: [0.89, 0.89, 0.80, 0.57, 0.55, 0.70, 0.67, 0.61, 0.61, 0.67],
         // How pace lies between the two, strong to weak. The third one is already beatable, so a place on the podium is open.
         paceSpread: [0, 0.2, 0.55, 0.65, 0.75, 0.87, 1],
         cupPace: [0, 0, 0.01],      // added in race 2 and 3 of a cup, when the player's first upgrades are on
@@ -91,7 +92,7 @@
         // best human (never above its own pace from the tables above), strong to weak. Accidents do not count, see MATCH in
         // ai.js. floor and limit: laps ahead of the player where a rival begins to give up tempo, and how much at most. The
         // front three hardly do, so whoever throws away ten seconds has lost the podium; the rest can be caught.
-        match: [[1.02, 0.99, 0.94, 0.92, 0.89, 0.86, 0.79], [1.02, 0.995, 0.96, 0.935, 0.91, 0.87, 0.80], [1.025, 1.005, 0.98, 0.95, 0.92, 0.88, 0.80]],
+        match: [[1.02, 0.99, 0.94, 0.92, 0.89, 0.86, 0.79], [1.02, 0.995, 0.96, 0.935, 0.91, 0.87, 0.80], [1.025, 0.994, 0.965, 0.94, 0.913, 0.873, 0.80]],
         floor: [0.05, 0.05, 0.05, 0.15, 0, -0.1, -0.2],
         limit: [0, 0, 0, 0.18, 0.18, 0.18, 0.18],
         // hold: what the front three come down to when a third of a lap further ahead, times the player's clean pace: enough for
@@ -178,13 +179,17 @@
         return TUNING.unit * Math.pow(TUNING.unitGrowth, classId);
     }
 
+    function earlyPay(classId) { return TUNING.earlyPay[classId] || 1; }
+
     RTG.CLASSES.forEach(function (cls) {
         const win = TUNING.winUnits[cls.id] * unit(cls.id);
-        cls.prize = TUNING.prizeShare.map(function (share) { return roundMoney(win * share); });
+        const prizes = function (sum) { return TUNING.prizeShare.map(function (share) { return roundMoney(sum * share); }); };
+        cls.prize = prizes(win * earlyPay(cls.id));
+        cls.cupPrize = prizes(win); // in a tournament, where parts are sold in every class
     });
 
     RTG.START_MONEY = roundMoney(TUNING.startUnits * unit(0));
-    RTG.CASH_PICKUP = function (classId) { return roundMoney(TUNING.cashUnits * unit(classId)); };
+    RTG.CASH_PICKUP = function (classId) { return Math.max(10, roundMoney(TUNING.cashUnits * unit(classId) * earlyPay(classId))); };
 
     // ------------------------------------------------------------------ UPGRADES
     RTG.UPGRADES = [
@@ -195,8 +200,9 @@
         { id: 'armor', name: 'Armor', levels: 3, blurb: 'Crashes do less damage to your car.' },
         { id: 'nitro', name: 'Nitro', levels: 3, blurb: 'One bottle per level, every race.' }
     ];
-    // In a career the first three championships are won by driving: parts are shown, but sold from this class on.
-    RTG.PARTS_FROM = 3;
+    // In a career the first two championships are won by driving: parts are shown, but sold from this class on. Weapons
+    // come one class later, see unlockClass, so that each of the two is news of its own.
+    RTG.PARTS_FROM = 2;
 
     RTG.upgradeCost = function (classId, upgradeId, nextLevel) {
         const factor = TUNING.costLevel[nextLevel - 1];
@@ -222,7 +228,7 @@
     RTG.repairCost = function (classId, damage) {
         const share = Math.max(0, Math.min(1, Number(damage) || 0));
         if (!share) return 0;
-        return Math.max(10, roundMoney(RTG.CLASSES[classId].prize[3] * TUNING.repairShare * share));
+        return Math.max(10, roundMoney(RTG.CLASSES[classId].prize[3] * TUNING.repairShare[classId] * share));
     };
 
     // ------------------------------------------------------------------ WEAPONS
@@ -347,6 +353,13 @@
         for (let y = 0; y < H; y++) rows.push(grid.slice(y * W, y * W + W).join(''));
         return { w: W, h: H, colors: colors, rows: rows };
     }
+
+    // The country a player starts with: where the browser says it is at home, or Sweden.
+    RTG.homeCountry = function () {
+        const region = /[-_]([a-z]{2})\b/i.exec(typeof navigator === 'undefined' ? '' : String(navigator.language));
+        const code = region ? region[1].toUpperCase() : '';
+        return Object.prototype.hasOwnProperty.call(RTG.COUNTRIES, code) ? code : 'SE';
+    };
 
     function country(name, steps) { return { name: name, flag: drawFlag(steps) }; }
 
@@ -1036,7 +1049,7 @@
         const tail = TUNING.tailSkill[classId];
         // A career asks with paces. Nobody on that grid has parts while the player cannot buy any.
         const career = !!(options && options.paces), stock = career && classId < (RTG.PARTS_FROM || 0);
-        const aceLevels = TUNING.aceLevels[classId][raceIndex % 3] + (career && classId === RTG.PARTS_FROM ? TUNING.shopLift[raceIndex % 3] : 0);
+        const aceLevels = TUNING.aceLevels[classId][raceIndex % 3];
         const level = TUNING.difficulty[options && options.difficulty] || TUNING.difficulty[1];
         const mercy = RTG.cleanEase(options && options.ease) * level.ease, ease = TUNING.ease;
         const shown = level.hard ? 0 : expectedPace(options && options.paces, classId);

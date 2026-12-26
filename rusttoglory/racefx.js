@@ -214,7 +214,7 @@ vec3 show(vec3 c) { return uLinear > .5 ? c : pow(max(c, 0.), vec3(.4545)); }`;
 in vec2 vUv; out vec4 o;
 uniform sampler2D uC, uM, uFog, uRoad;
 uniform vec4 uView, uWorld;             // uWorld: 1 / track width, 1 / track height, time, amount of fog
-uniform vec3 uAmb, uSun, uFogCol, uSunDir; uniform vec2 uCap; uniform vec4 uCars[10]; uniform int uCarCount; uniform vec4 uWind; uniform int uTaps;
+uniform vec3 uAmb, uSun, uFogCol, uSunDir; uniform vec2 uCap; uniform vec4 uCars[10]; uniform int uCarCount; uniform vec4 uWind; uniform int uTaps; uniform float uShade;
 float lum(vec3 c) { return dot(c, vec3(.35, .45, .2)); }
 vec3 fire(float h) {                    // from dead ash to white hot
     return vec3(4.2, .95, .07) * pow(h, 1.8) + vec3(1.2, 2.2, .75) * pow(h, 5.);
@@ -272,7 +272,7 @@ void main() {
     vec3 fogLit = uFogCol * (uAmb * 1.1 + uSun * .3 + L * .5);
     // Shadow of the cloud on the ground beside it
     float sh = texture(uC, vUv + sunUv * 2.4).a * .5 + texture(uC, vUv + sunUv * 3.6).a * .5;
-    sh *= (1. - .7 * beam) * .42 * bare;
+    sh *= (1. - .7 * beam) * uShade * bare;
     vec3 rgb = fogLit * fog + shaft; float A = 1. - (1. - fog) * (1. - sh); rgb *= 1. - sh * .5;
     rgb = rgb * (1. - cover) + col * cover; A = 1. - (1. - A) * (1. - cover);
     // Stored as display values, so that eight bits are enough where there is no float buffer
@@ -1638,7 +1638,7 @@ void main() {
         sky = {
             ambient: rgb(s.ambient, night ? [0.05, 0.065, 0.1] : [0.13, 0.14, 0.17]),
             sun: rgb(s.sunRgb || s.sunColor || s.sun, night ? [0.1, 0.14, 0.22] : [0.5, 0.4, 0.29]),
-            dir: [sx, sy, sz], fog: rgb(s.fogRgb || s.fogColor || (typeof s.fog === 'object' ? s.fog : null), air.fog)
+            day: s.day || 0, dir: [sx, sy, sz], fog: rgb(s.fogRgb || s.fogColor || (typeof s.fog === 'object' ? s.fog : null), air.fog)
         };
     }
 
@@ -1694,6 +1694,7 @@ void main() {
         const kind = WEATHER_KIND[track.weather] || 4;
         let count = Math.round(budget.weather * (kind === 4 ? 0.3 : kind === 3 ? 0.45 : kind === 1 ? 0.5 : 1) * clamp(view.w * view.h / 52000, 0.35, 1.3));
         if (calm) count = Math.round(count * 0.5);
+        if (kind === 4) count = Math.round(count * Math.max(0, 1 - 1.3 * sky.day)); // motes shine in the beams of lamps, not by day
         use(gpu.sky, view);
         lightUniforms(gpu.sky);
         const u = gpu.sky.u, dust = kind === 3 || track.theme === 'desert' || track.theme === 'quarry' ? [0.5, 0.33, 0.19] : [0.42, 0.4, 0.38];
@@ -1765,7 +1766,7 @@ void main() {
         }
 
         // 3: light it
-        const fog = air.amount * (track.weather === 'rain' ? 1.25 : track.weather === 'dust' ? 1.7 : track.weather === 'snow' ? 1.3 : 1);
+        const fog = air.amount * (track.weather === 'rain' ? 1.25 : track.weather === 'dust' ? 1.7 : track.weather === 'snow' ? 1.3 : 1) * (1 - 0.88 * sky.day);
         if (n || fog) {
             gl.bindFramebuffer(gl.FRAMEBUFFER, small.done);
             gl.disable(gl.BLEND);
@@ -1780,6 +1781,7 @@ void main() {
             gl.uniform4f(u.uWind, drift % 1, -drift * 0.3 % 1, drift * 2.1 % 1, drift * 0.5 % 1);
             gl.uniform3f(u.uFogCol, sky.fog[0], sky.fog[1], sky.fog[2]);
             gl.uniform2f(u.uCap, 0.94, 0.72);
+            gl.uniform1f(u.uShade, 0.42 - 0.2 * sky.day);
             gl.uniform1i(u.uTaps, budget.taps);
             gl.uniform1i(u.uCarCount, carsInFog(view));
             gl.uniform4fv(u['uCars[0]'], fogCars);

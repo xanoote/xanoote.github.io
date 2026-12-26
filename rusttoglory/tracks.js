@@ -174,9 +174,9 @@
         // 8 Alpine Rally Tour: alpine villages at night
         { name: 'Midnight Col', laps: 5, night: true,
             main: 'a W3 N2 n W3[2$++] S9[3-7T,2$++] i E6[2$--,4P+] N3 n E3[1$++] S3 E3 a N5[2O+,4$++] W2 N2 W4' },
-        { name: 'Avalanche Alley', laps: 4, night: true, weather: 'snow',
+        { name: 'Avalanche Alley', laps: 4, weather: 'snow',
             main: 'n E8[3J,6$--] S3 i W2 n S7[1$++,4P-] E5[2$--] N3 W2 N2 a W12[2U,3B,4D,6-9T,10$++] n N5[2J,3$--] E3' },
-        { name: 'Lantern Peak', laps: 5, night: true,
+        { name: 'Lantern Peak', laps: 5,
             main: 'a E3 S6[1$++,4P+] n E4[2$--] N6[1$--,2O-] i E4[2$++] S3 a W14[3U,4-8B,9D,6$++,11R+] n N3 E3' },
 
         // 9 Desert Raid: long, fast and rough
@@ -773,7 +773,8 @@
             grid, crossings, roadHalf: R,
             start: { index: 0, angle },
             slots, props: [], hazards, cash,
-            night: !!layout.night || look.theme === 'alpine',
+            night: !!layout.night, time: null, // filled in by RTG.getTrack(raceIndex, seed); time: a daylight of TIMES in racelight.js
+            darkNight: !!layout.night || look.theme === 'alpine', // which night it is when it is night: the darkest one, or dusk and moon
             weather: layout.weather || null,
             careful: layout.careful || []
         };
@@ -781,11 +782,45 @@
         return track;
     }
 
-    const cache = [];
+    // ------------------------------------------------------------------ day or night
+
+    // Only the look, never the rules. The same seed always gives the same answer. Classes 0-3: one or two nights in
+    // each championship, and the very first race by day. Later about 77 % by day, at most one night that is not in
+    // the name of the track. `night: true` in a layout means always.
+    const EARLY = 4, NIGHTS = 4.1, SUNNY = ['day', 'longday', 'gold'], CLOUDY = 0.2, WET = { rain: 'rainday', snow: 'snowday', dust: 'dustday' };
+    RTG.dayPlan = function (raceIndex, seed) {
+        const classId = Math.floor(raceIndex / 3), first = classId * 3;
+        const rnd = seeded(((seed | 0) * 7919 + classId * 104729 + 17) >>> 0);
+        for (let i = 0; i < 5; i++) rnd(); // neighbouring seeds start alike
+        const shuffled = function (list) {
+            list = list.slice();
+            for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; }
+            return list;
+        };
+        const always = i => !!LAYOUTS[i].night, nights = [0, 1, 2].filter(i => always(first + i)), free = [0, 1, 2].filter(i => !always(first + i) && first + i > 0);
+        let wanted = rnd() < 0.5 ? 1 : 2;
+        if (classId >= EARLY) {
+            const late = LAYOUTS.slice(EARLY * 3).map((l, i) => i + EARLY * 3).filter(always), open = LAYOUTS.length / 3 - EARLY - new Set(late.map(i => Math.floor(i / 3))).size;
+            wanted = !nights.length && rnd() < (NIGHTS - late.length) / open ? 1 : 0;
+        }
+        nights.push(...shuffled(free).slice(0, Math.max(0, wanted - nights.length)));
+        const sky = shuffled(SUNNY); // mostly sun; with the rain, snow and dust of the layouts about a third of the days is grey
+        if (rnd() < CLOUDY) sky[Math.floor(rnd() * 3)] = 'overcast';
+        const light = sky[raceIndex - first], night = nights.includes(raceIndex - first);
+        return { night, time: night ? null : WET[LAYOUTS[raceIndex].weather] || light };
+    };
+
+    const cache = [], lit = {};
 
     RTG.TRACK_COUNT = LAYOUTS.length;
     RTG.tileCenter = function (c, r) { return { x: (c + 0.5) * T, y: (r + 0.5) * T }; };
-    RTG.getTrack = function (raceIndex) { return cache[raceIndex] || (cache[raceIndex] = build(raceIndex)); };
+    // With a seed: the track in the light of RTG.dayPlan. Every light has an object of its own, so nothing leaks into another race.
+    RTG.getTrack = function (raceIndex, seed) {
+        const track = cache[raceIndex] || (cache[raceIndex] = build(raceIndex));
+        if (seed === undefined) return track;
+        const plan = RTG.dayPlan(raceIndex, seed), key = raceIndex + (plan.time || 'night');
+        return lit[key] || (lit[key] = Object.assign({}, track, plan));
+    };
     RTG.surfaceAt = surfaceAt;
     RTG.roadDistance = roadDistance;
     RTG.track = { tileAt, heightAt, levelAt, nodeLevel, meets };

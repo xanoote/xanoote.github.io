@@ -116,6 +116,7 @@
             media: RTG.cleanMedia ? RTG.cleanMedia(raw.media) : null,
             badge: (RTG.SPONSORS || []).some(q => q.id === raw.badge) ? raw.badge : null,
             starts: isInt(raw.starts, 0, 1e6) ? raw.starts : 0,
+            light: isInt(raw.light, 0, 1e6) ? raw.light : 0,
             racing: raw.racing === true && !over && stage !== 'finale',
             attempts, seen: { disk: Boolean(raw.seen && raw.seen.disk === true) },
             mode: 'career', humans: 1, raceIndex: raw.raceIndex, stage, players: [player], cup,
@@ -205,6 +206,8 @@
         outlook,
         goal,
         promise,
+        feud,
+        rivalTalk,
         movesUp,
         startRace,
         warmUp: () => warmUp(null),
@@ -214,8 +217,9 @@
         quitToTitle,
         quitRace,
         standings,
+        startPlace,
         rivals: () => opponents(G.session.raceIndex),
-        track: () => RTG.getTrack(G.session.raceIndex),
+        track: () => RTG.getTrack(G.session.raceIndex, G.session.light * 31 + G.session.attempt), // by day or by night
         classId: () => classOf(G.session.raceIndex),
         playerName: i => G.session.players[i].team.driverName,
         applyOptions,
@@ -269,6 +273,7 @@
         G.hots = [];
         G.focus = null;
         G.pressed = null;
+        downOn = null;
         fade = 1;
         since = G.time;
         fresh = true;
@@ -320,6 +325,7 @@
             media: null,
             badge: null,
             starts: 0,
+            light: Math.floor(Math.random() * 1e6), // seed for RTG.dayPlan: which races are by day
             racing: false,
             retries: 0,
             difficulty: 1,  // 0 easy, 1 normal, 2 hard; only the career can change it
@@ -493,7 +499,7 @@
         return { ok: true, cost, count: have + 1 };
     }
 
-    // Every championship starts in the garage, with the sponsors' offers on the table.
+    // Every championship starts in the garage, from class 3 on with the sponsors' offers on the table.
     function startCup() {
         G.session.badge = null;
         setStage('garage');
@@ -502,7 +508,7 @@
 
     function needsSponsor() {
         const { session } = G;
-        return hasPress() && Boolean(RTG.sponsorOffers) && session.raceIndex % RACES_PER_CLASS === 0 && !session.media.sponsors.length;
+        return hasPress() && Boolean(RTG.sponsorOffers) && RTG.sponsorSlots(G.classId()) > 0 && session.raceIndex % RACES_PER_CLASS === 0 && !session.media.sponsors.length;
     }
 
     function signSponsors(offers) {
@@ -535,6 +541,16 @@
         // Seconds to another car, or null when one of the two has no time to compare.
         const gapTo = row => row && row !== me && !row.retired && !me.retired && row.time > 0 && me.time > 0 ? Math.round(Math.abs(row.time - me.time) * 10) / 10 : null;
         const { aim } = lastRace;
+        // Who changed places with the player on the last lap; seconds added by the judges do not count as passing.
+        const ahead = other(me.position - 1);
+        const behind = other(me.position + 1);
+        const fair = row => row && !row.penalty && !row.cutPenalty;
+        const wasBehind = row => diary.lastLap[row.car] > diary.lastLap[me.car];
+        const swapped = diary.lastLap.length > 0 && !me.retired;
+        const most = who => Object.keys(who).sort((a, b) => who[b] - who[a])[0] || '';
+        // The player's neighbour in the table: the one above, or the second if the player leads.
+        const mine = table.findIndex(r => r.human);
+        const next = table[mine === 0 ? 1 : mine - 1];
         // The line itself is the last lap; a race that was left has no such place.
         const lapPositions = me.retired ? diary.laps.slice() : diary.laps.slice(0, race.laps - 1).concat(me.position);
         return {
@@ -554,6 +570,12 @@
             fastestLap: car.bestLap > 0 && rows.every(r => !(r.bestLap > 0) || r.bestLap >= car.bestLap),
             cuts: car.cuts || 0, cutPenalty: me.cutPenalty,
             goalPlace: aim ? aim.place : null, goalReached: aim ? Boolean(me.goalPaid) : null,
+            crasherName: diary.crasher.name, hitByName: most(diary.hitBy), hitByTimes: diary.hitBy[most(diary.hitBy)] || 0,
+            victimName: most(diary.victims), victimTimes: diary.victims[most(diary.victims)] || 0,
+            lostToName: swapped && ahead && fair(me) && wasBehind(ahead) ? nameOf(ahead) : '',
+            passedName: swapped && behind && fair(behind) && !behind.retired && !wasBehind(behind) ? nameOf(behind) : '',
+            tableRivalName: next ? next.name : '', tableGap: next ? Math.abs(next.points - table[mine].points) : 0,
+            tablePlaces: Object.fromEntries(table.map((r, i) => [r.name, i + 1]).filter((row, i) => !table[i].human)),
             places: Object.fromEntries(rows.filter(r => !r.entry.human).map(r => [r.entry.name, r.position]))
         };
     }
@@ -572,6 +594,12 @@
         session.media = RTG.fansAfterRace(session.media, context);
         news.newLevel = newLevel();
         settlePromise(news);
+        const done = RTG.settleFeud(session.media, context);
+        session.media = done.media;
+        if (done.feud) {
+            news.feud = { name: done.feud.rivalName, won: done.won, fansChange: done.fansChange };
+            news.newLevel = newLevel() || news.newLevel;
+        }
         const settled = RTG.settleSponsors(session.media, context);
         session.media = settled.media;
         news.fansNow = session.media.fans;
@@ -610,6 +638,16 @@
     function promise() {
         const { session } = G;
         return session && session.mode === 'career' && !G.testing && session.media && session.media.promise || null;
+    }
+
+    // The feud that the table of this championship will decide, or null.
+    function feud() {
+        return hasPress() ? RTG.feudOf(G.session.media, G.classId()) : null;
+    }
+
+    // What a rival or a friend on the grid calls over before the start, or null.
+    function rivalTalk() {
+        return hasPress() && G.race ? RTG.rivalTalk(G.session.media, G.race.cars.map(car => car.entry.name), G.session.starts) : null;
     }
 
     // The answer to the journalist's question, by number. Returns the headline and what it did to the fans.
@@ -743,8 +781,8 @@
     // Cup table for the class of `raceIndex`: this race's eight drivers, best first.
     function standings(raceIndex) {
         const session = G.session;
-        const rows = session.players.map((p, i) => ({ key: 'p' + (i + 1), human: i + 1, name: G.playerName(i), colorId: p.colorId }))
-            .concat(opponents(raceIndex).map(o => ({ key: String(o.driverId), human: 0, driverId: o.driverId, name: o.name, colorId: o.colorId })));
+        const rows = session.players.map((p, i) => ({ key: 'p' + (i + 1), human: i + 1, name: G.playerName(i), colorId: p.colorId, country: p.team.country }))
+            .concat(opponents(raceIndex).map(o => ({ key: String(o.driverId), human: 0, driverId: o.driverId, name: o.name, colorId: o.colorId, country: o.country })));
         for (const row of rows) {
             const saved = session.cup[row.key];
             row.rounds = saved ? saved.rounds : [];
@@ -754,16 +792,17 @@
         return rows.sort(byStanding);
     }
 
+    // The order in `gridEntries` is the order on the grid, pole first. A championship starts with the humans at the back; from
+    // its second race on everybody stands as in the table. Versus always has the humans at the back.
     function gridEntries() {
         const session = G.session;
         const classId = G.classId();
         const humans = session.players.map((p, i) => ({
-            name: G.playerName(i), classId, upgrades: { ...p.upgrades }, weapons: { ...p.ammo }, colorId: p.colorId, human: i + 1, number: p.team.number, damage: p.damage,
+            name: G.playerName(i), classId, upgrades: { ...p.upgrades }, weapons: { ...p.ammo }, colorId: p.colorId, country: p.team.country, human: i + 1, number: p.team.number, damage: p.damage,
             driverId: null, skill: debug.skill, aggression: 0.5, consistency: 0.95
         }));
-        const behindOf = i => session.mode === 'versus' ? session.wins[i] : (session.cup['p' + (i + 1)] || { points: 0 }).points;
-        // Humans start from the back; the one who is behind on points or wins starts ahead of the other.
-        if (humans.length === 2 && behindOf(0) > behindOf(1)) humans.reverse();
+        // The one who is behind on wins starts ahead of the other.
+        if (humans.length === 2 && session.mode === 'versus' && session.wins[0] > session.wins[1]) humans.reverse();
         // Every rival has a start number of its own, the same all career long.
         const taken = humans.map(h => h.number);
         const numberOf = id => {
@@ -774,9 +813,24 @@
         };
         // Everything data.js says about a rival goes along: the driver in ai.js may need it.
         const rivals = G.rivals().map(o => ({ ...o, classId, weapons: o.weapons || {}, human: 0, number: numberOf(o.driverId) }));
-        return rivals.concat(humans);
+        const grid = rivals.concat(humans);
+        if (!tableOnGrid()) return grid;
+        const keyOf = e => e.human ? 'p' + e.human : String(e.driverId);
+        const order = standings(session.raceIndex).map(row => row.key);
+        return grid.sort((a, b) => order.indexOf(keyOf(a)) - order.indexOf(keyOf(b)));
     }
     G.gridEntries = gridEntries;
+
+    // Has this championship a table that the grid of the next race can follow?
+    function tableOnGrid() {
+        const session = G.session;
+        return session.mode !== 'versus' && session.raceIndex % RACES_PER_CLASS > 0 && Object.keys(session.cup).length > 0;
+    }
+
+    // Where a player starts the next race, 1 = pole.
+    function startPlace(playerIndex) {
+        return gridEntries().findIndex(e => e.human === playerIndex + 1) + 1;
+    }
 
     function finishRace(retired, forced) {
         const race = G.race;
@@ -808,7 +862,7 @@
             cup.rounds.push(row.points);
             cup.points += row.points;
             cup.last = row.position;
-            row.prize = RTG.CLASSES[classId].prize[row.position - 1];
+            row.prize = RTG.CLASSES[classId][session.mode === 'career' ? 'prize' : 'cupPrize'][row.position - 1];
             if (row.entry.human) {
                 const player = session.players[row.entry.human - 1];
                 const total = Math.round(row.prize + (row.cashWon || 0));
@@ -950,7 +1004,8 @@
     // What player 1 went through, for the questions afterwards. Places count from the end of the first lap.
     let diary = newDiary();
     function newDiary(start = 0) {
-        return { start, laps: [], worst: 0, crashes: 0, carCrashes: 0, things: {}, rescues: 0, calm: 0 };
+        return { start, laps: [], worst: 0, crashes: 0, carCrashes: 0, things: {}, rescues: 0, calm: 0,
+            lastLap: [], crasher: { name: '', force: 0 }, hitBy: {}, victims: {} };
     }
     let slowed = 0;     // seconds of slow motion left: the moment a race is won
     let runs = 0;
@@ -959,11 +1014,11 @@
     // call this ahead of time, so that the lights can start without a hitch.
     // Weapon hits by and on each human, for the press.
     let tally = [{ given: 0, taken: 0 }, { given: 0, taken: 0 }];
-    let warmFor = -1;
+    let warmFor = null;
     function warmUp(race) {
-        const raceIndex = G.session.raceIndex;
-        if (!race && warmFor === raceIndex) return;
-        warmFor = raceIndex;
+        const track = G.track();
+        if (!race && warmFor === track) return;
+        warmFor = track;
         renderer = renderer || RTG.createRenderer();
         if (renderer.setTube) renderer.setTube(G.save.options.tube);
         const level = fanLevel();
@@ -974,6 +1029,7 @@
 
     function newRace(seed) {
         const race = RTG.createRace({ track: G.track(), entries: gridEntries(), weapons: weapons().length > 0, seed });
+        if (G.session.mode === 'career' && G.classId() < RTG.BRAKE_FROM) race.driftOnly = true;
         // The very first race shows the way: the new view paints arrows on the road before the bends.
         if (G.session.mode === 'career' && G.session.raceIndex === 0) race.guide = true;
         return race;
@@ -1090,14 +1146,25 @@
         diary.calm = Math.max(0, diary.calm - STEP);
         if (me.lap >= 1 && !me.finished) diary.worst = Math.max(diary.worst, me.position);
         for (const e of race.events) {
-            if (e.type === 'lap' && e.car === me.index) diary.laps.push(me.position);
+            if (e.type === 'lap' && e.car === me.index) {
+                diary.laps.push(me.position);
+                // The order in which everybody goes into the player's last lap.
+                if (diary.laps.length === race.laps - 1) diary.lastLap = race.cars.map(car => car.position);
+            } else if (e.type === 'hit' && e.by >= 0 && e.by !== e.car && (e.car === me.index || e.by === me.index)) {
+                const who = e.car === me.index ? diary.hitBy : diary.victims;
+                const { name } = race.cars[e.car === me.index ? e.by : e.car].entry;
+                who[name] = (who[name] || 0) + 1;
+            }
             else if (e.type === 'reset' && e.car === me.index) diary.rescues += 1;
             else if (e.type === 'bump' && e.force > 0.55 && !me.finished && diary.calm === 0 && (e.car === me.index || e.other === me.index)) {
                 // One pile-up is one crash, however often the cars touch in it.
                 diary.crashes += 1;
                 diary.calm = 1;
                 const what = e.other >= 0 ? '' : thingAt(race, e.x, e.y);
-                if (e.other >= 0) diary.carCrashes += 1;
+                if (e.other >= 0) {
+                    diary.carCrashes += 1;
+                    if (e.force > diary.crasher.force) diary.crasher = { name: race.cars[e.car === me.index ? e.other : e.car].entry.name, force: e.force };
+                }
                 else if (what) diary.things[what] = (diary.things[what] || 0) + 1;
             }
         }
@@ -1473,6 +1540,26 @@
         redraw();
         downOn = hotAt(e);
         if (downOn) G.focus = downOn.id;
+        heldAt = performance.now() + 450;
+        heldX = (e.clientX - box.left) / box.scale;
+        ranOn = false;
+    }
+
+    // A button for a long list (hot.repeat) goes on while the mouse or a finger stays down on it.
+    let heldAt = 0;
+    let heldX = 0;
+    let ranOn = false;
+    function holdPointer() {
+        if (!downOn || !downOn.repeat || performance.now() < heldAt) return;
+        heldAt = performance.now() + 110;
+        ranOn = true;
+        pressAt(downOn.id, heldX);
+    }
+
+    function pressAt(id, x) {
+        G.pointerX = x;
+        press(id);
+        G.pointerX = null;
     }
 
     function onPointerUp(e) {
@@ -1480,10 +1567,8 @@
         const hot = hotAt(e);
         const id = downOn && hot && hot.id === downOn.id ? hot.id : null;
         downOn = null;
-        if (id === null || G.state === 'race' || locked()) return;
-        G.pointerX = (e.clientX - box.left) / box.scale;
-        press(id);
-        G.pointerX = null;
+        if (id === null || ranOn || G.state === 'race' || locked()) return;
+        pressAt(id, (e.clientX - box.left) / box.scale);
     }
 
     const touchHeld = new Set();
@@ -1582,6 +1667,8 @@
         const car = G.race.cars[humanCars[0]];
         const kinds = Object.values(car.ammo || {}).filter(n => n > 0).length;
         const bottles = car.stats.nitro > 0;
+        const simple = Boolean(G.race.driftOnly);
+        if (touchPads.classList.contains('driftonly') !== simple) { touchPads.classList.toggle('driftonly', simple); measurePads(); }
         if (nitroPad.hidden === bottles) nitroPad.hidden = !bottles;
         [car.front, car.rear, kinds > 1].forEach((there, i) => { if (weaponPads[i].hidden === Boolean(there)) weaponPads[i].hidden = !there; });
     }
@@ -1797,6 +1884,7 @@
             if (eased < Infinity) setEased(Infinity);
         }
         pollPads(dt);
+        holdPointer();
         slowed = Math.max(0, slowed - dt);
         // The new race view decides how slow a won race ends; the old one gets a plain slow motion.
         const racing = G.state === 'race' && !G.paused;
@@ -1865,7 +1953,7 @@
         // Jumps straight into a race with a throwaway career, leaving any real save alone.
         startRace(raceIndex, humans = 1, upgrades = null, ammo = null) {
             G.testing = true;
-            G.session = makeSession('career', [{ colorId: 0 }, { colorId: 1 }].slice(0, humans), raceIndex, 0);
+            G.session = makeSession('career', [{ colorId: 0 }, { colorId: 1 }].slice(0, humans), raceIndex, 0, { light: 0 });
             for (const player of G.session.players) {
                 player.upgrades = cleanUpgrades(upgrades);
                 player.ammo = ammo ? cleanAmmo(ammo, classOf(raceIndex)) : freeAmmo();
@@ -1911,6 +1999,7 @@
         canvas.addEventListener('pointermove', onPointerMove);
         canvas.addEventListener('pointerdown', onPointerDown);
         canvas.addEventListener('pointerup', onPointerUp);
+        canvas.addEventListener('pointercancel', () => { downOn = null; });
         canvas.addEventListener('contextmenu', e => e.preventDefault());
         layout();
         canvas.focus({ preventScroll: true });

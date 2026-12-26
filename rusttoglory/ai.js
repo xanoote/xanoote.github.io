@@ -549,7 +549,7 @@
                 const name = route.ground[i], climbing = g.ramp || track.theme === 'mountain', key = name + climbing;
                 if (known[key] === undefined) known[key] = TALENT.pace * edge(function (t) {
                     const surface = t.surface || {}, weather = t.weather || {};
-                    return over1(surface[name]) + over1(weather[track.weather]) + (track.night ? over1(weather.night) : 0) +
+                    return over1(surface[name]) + over1(weather[track.weather]) + (track.darkNight ? over1(weather.night) : 0) +
                         (climbing ? over1(t.climb) : 0);
                 });
                 return known[key];
@@ -886,7 +886,7 @@
                 input.steer = reverseSteer;
                 return input;
             }
-            slow = speed < 14 ? slow + DT : 0;
+            slow = speed < 14 && !(car.whirl > 0) ? slow + DT : 0;     // knocked out by a missile is not stuck
             if (slow > 0.7) {
                 slow = 0;
                 reverse = 0.7 + 0.5 * random();
