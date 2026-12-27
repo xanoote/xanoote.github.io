@@ -345,6 +345,10 @@
     OWN.runway = { tent: ['cont', 'gen'], bush: ['bush1', 'bush2'], barrel: ['drum0', 'drum1', 'drum2'], tree: ['dead0'] };
     OWN.hedge = { tent: ['kiosk', 'camp'], bush: ['bush0', 'bush1', 'fern0'], tree: ['spruce1', 'spruce0', 'dead1'], house: ['house1', 'house0'], barn: ['barn1', 'barn0'] };
     OWN.drizzle = { tent: ['cont', 'kiosk'], bush: ['bush0', 'fern0', 'bush1'], tree: ['dead0', 'spruce1', 'dead2'], house: ['house0', 'house1'] };
+    OWN.royal = { tent: ['kiosk', 'camp'], bush: ['bush0', 'bush1'], tree: ['spruce0', 'spruce1'], house: ['house1', 'house0'] };
+    OWN.seaside = { tent: ['kiosk', 'camp', 'cont'], bush: ['bush1', 'bush2'], house: ['house1'], barn: ['barn1'] };
+    OWN.strip = { tent: ['kiosk', 'camp'], bush: ['bush1', 'bush2'] };
+    OWN.lake = { tent: ['kiosk', 'camp'], bush: ['bush0', 'fern0', 'bush1'], tree: ['spruce1', 'dead0', 'spruce0'], house: ['house0', 'house1'] };
     // Go-kart tracks: straw and tyres, nothing that burns or glows
     const DRY = { tyres: ['tyres0', 'tyres1', 'tyres1', 'tyres2'], barrel: ['drum0', 'drum1', 'drum2'], bale: ['straw0', 'straw1'], bush: ['bush0', 'bush1', 'bush2'], wreck: ['wreck0', 'wreck1', 'wreck2', 'wreck3'], tree: ['dead0', 'spruce1', 'dead1'] };
     const KART_BEND = ['straw0', 'straw1', 'tyres0', 'straw0', 'tyres1', 'straw1', 'straw0', 'tyres2'];
@@ -365,8 +369,8 @@
     };
     SOFT.kartfarm = [['litter0', 1], ['bush1', 3], ['bush2', 3], ['fern1', 1]]; SOFT.kartair = [['litter0', 1], ['bush1', 3], ['bush0', 2]];
     SOFT.kartscrap = SOFT.kartfactory = [['litter0', 2], ['litter1', 3], ['bush1', 3]]; SOFT.kartpit = [['litter1', 2], ['bush1', 3]];
-    SOFT.runway = SOFT.circuit; SOFT.hedge = SOFT.drizzle = SOFT.mill;
-    const SOFT_DENSITY = { runway: 0.6, hedge: 1.2, drizzle: 1, kartfarm: 1.8, kartair: 1.4, kartscrap: 1.8, kartfactory: 1.5, kartpit: 1.2, circuit: 0.35, mill: 0.7, boiler: 0.8, forest: 7.5, mountain: 3.4, farm: 2.2, field: 2.6, club: 2.2, quarry: 2, desert: 2, stadium: 1.1, winter: 2.2, alpine: 1.6 };
+    SOFT.runway = SOFT.circuit; SOFT.royal = SOFT.lake = SOFT.mill; SOFT.seaside = SOFT.strip = SOFT.circuit; SOFT.hedge = SOFT.drizzle = SOFT.mill;
+    const SOFT_DENSITY = { strip: 0.3, royal: 0.9, seaside: 0.7, lake: 1.1, runway: 0.6, hedge: 1.2, drizzle: 1, kartfarm: 1.8, kartair: 1.4, kartscrap: 1.8, kartfactory: 1.5, kartpit: 1.2, circuit: 0.35, mill: 0.7, boiler: 0.8, forest: 7.5, mountain: 3.4, farm: 2.2, field: 2.6, club: 2.2, quarry: 2, desert: 2, stadium: 1.1, winter: 2.2, alpine: 1.6 };
 
     const PINK = [1, 0.12, 0.42], FIRE = [1, 0.42, 0.1], AMBER = [1, 0.6, 0.18], WARM = [1, 0.82, 0.55], CYAN = [0.15, 0.75, 1], ACID = [0.45, 1, 0.15], RED = [1, 0.1, 0.06];
     // Lights in the thing's own axes: x, y, z, colour, radius, strength, kind (steady, fire, neon, blink)

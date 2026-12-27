@@ -28,6 +28,7 @@
             ['up-derby', c => c.classId === 1, 'YOU MOVED UP. HERE THEY HIT BACK. LEAVE ROOM, AND KEEP DRIVING.', thumb],
             ['up-british', c => c.classId === 5, 'LONG STRAIGHTS NOW. BRAKE EARLY, GO EARLY. AND THEY WILL LEAN ON YOUR DOOR.', thumb],
             ['up-rally', c => c.classId === 6, 'BACK TO THE MUD. SLIDE BEFORE THE BEND, NOT IN IT. LIFT WHEN THE ROAD ENDS IN SKY.', thumb],
+            ['up-formula', c => c.classId === 7, 'NO ROOF AND NO WEAPONS. NOW ONLY DRIVING COUNTS. BRAKE EARLIER THAN YOU THINK.', thumb],
             ['up-clean', c => c.classId > 2 && !c.rough, 'NO HOLES AND NO MUD HERE. NOW EVERY SMALL MISTAKE COUNTS.', crossed],
             ['up-third', c => c.cupPlace === 3, 'THIRD PLACE MOVES UP, TOO. YOU FOUGHT FOR IT.', clap],
             ['up-far', c => c.classId > 4, 'I REMEMBER YOU IN THE MUD. LOOK WHERE YOU ARE NOW.', clap],
@@ -53,8 +54,8 @@
         hard: [
             ['hard-train', c => c.track.train, 'A FREIGHT TRAIN CROSSES THIS TRACK. WHEN THE LAMPS BLINK, WAIT. THE TRAIN WILL NOT.', crossed],
             ['hard-win', c => c.above && c.last && c.sure === 1, 'WIN THIS RACE, AND YOU MOVE UP. YOU CAN DO THAT.', thumb],
-            ['hard-place', c => c.above && c.last && c.sure > 1 && c.sure < 8 && K.NTH[c.sure], 'FINISH {n} OR BETTER, AND YOU MOVE UP. YOU CAN DO THAT.', thumb], // game.js: outlook
-            ['hard-safe', c => c.last && c.sure === 8, 'YOU MOVE UP TODAY, WHATEVER HAPPENS. SO DRIVE FOR FUN.', thumb],
+            ['hard-place', c => c.above && c.last && c.sure > 1 && c.sure < RTG.fieldSize(c.classId) && K.NTH[c.sure], 'FINISH {n} OR BETTER, AND YOU MOVE UP. YOU CAN DO THAT.', thumb], // game.js: outlook
+            ['hard-safe', c => c.above && c.last && c.sure === RTG.fieldSize(c.classId), 'YOU MOVE UP TODAY, WHATEVER HAPPENS. SO DRIVE FOR FUN.', thumb],
             ['hard-tyres', c => c.tyres, 'YOU HAVE MONEY AND OLD TYRES. NEW TYRES HELP IN EVERY CORNER.', crossed],
             ['hard-joker', c => c.track.joker, 'STUCK BEHIND SOMEBODY? THAT IS THE TIME FOR THE JOKER LAP.', crossed],
             ['hard-night', c => c.track.night, 'IT IS DARK OUT THERE. THE MAP SHOWS THE CORNER BEFORE YOUR LIGHTS DO.', crossed],
@@ -70,7 +71,7 @@
         again: [
             ['again-tracks', () => true, 'SAME TRACKS, SAME CORNERS. BUT NOW YOU KNOW THEM.', thumb],
             ['again-back', () => true, 'YOU CAME BACK. THAT IS HALF OF RACING.', clap],
-            ['again-top', () => true, 'YOU DO NOT HAVE TO WIN HERE. THE TOP THREE MOVE UP.', crossed]
+            ['again-top', c => c.above, 'YOU DO NOT HAVE TO WIN HERE. THE TOP THREE MOVE UP.', crossed]
         ],
         good: [
             ['good-first', c => c.firstWin, 'YOUR FIRST WIN IN THIS CLASS. SIMPLY DECENT.', clap],
@@ -81,9 +82,16 @@
     const HELLO = ['kart-hello', 'HELLO. I STARTED IN KARTS, TOO. LEARN THE CORNERS. THE SPEED COMES LATER.', thumb];
     const FIRST = ['first', 'I SAW YOUR FOLKRACE. TOO MUCH MUD. GOOD HANDS.', 'WE KNOW EACH OTHER FROM THE KARTS. NOW IT IS FOLKRACE. TOO MUCH MUD. GOOD HANDS.'];
 
+    // The top class, where they race each other: the garage next door, the night before Vegas, and the first hand after the final. Once in a career each.
+    const SCENES = {
+        box: { id: 'scene-box', words: 'BOLL AND I SHARE A GARAGE. NOT A PACE.', scene: 'vax3' },
+        night: { id: 'scene-night', words: 'TOMORROW I AM NOT YOUR FRIEND. AFTER THE RACE, YES.', scene: 'vax2' },
+        glory: { id: 'scene-glory', words: 'GOOD. NOW DO IT AGAIN.', scene: 'vax4' }
+    };
+
     // ------------------------------------------------------------------ when he comes
 
-    const known = () => ['kart-hello', 'first'].concat(...Object.values(LINES).map(list => list.map(l => l[0])));
+    const known = () => ['kart-hello', 'first'].concat(Object.values(SCENES).map(s => s.id), ...Object.values(LINES).map(list => list.map(l => l[0])));
     // last = the race count (session.starts) at which he was here; cup and n = how often in the running championship.
     const fresh = () => ({ met: false, last: -9, cup: '', n: 0, said: [] });
     function clean(raw) {
@@ -132,11 +140,14 @@
     /** Is he standing there when the garage opens? What he says, or null. Changes nothing. */
     function due(G) {
         const { session } = G;
-        if (!session || session.mode !== 'career' || G.testing || session.stage !== 'garage' || !him()) return null;
+        if (!session || session.mode !== 'career' || G.testing || !['garage', 'finale'].includes(session.stage) || !him()) return null;
+        if (session.stage === 'finale') return (session.vax || (session.vax = fresh())).said.includes(SCENES.glory.id) ? null : SCENES.glory;
         const vax = session.vax || (session.vax = fresh()), classId = G.classId(), race = RTG.raceInCup(session.raceIndex);
         if (RTG.isKart(classId)) return race > 0 && !vax.met && !vax.said.length ? { id: HELLO[0], words: HELLO[1], pic: HELLO[2] } : null;
         const firstCars = RTG.classBelow(classId) === null || RTG.isKart(RTG.classBelow(classId));
         if (!vax.met) return firstCars && !race && session.attempt < 2 ? null : { id: FIRST[0], words: FIRST[vax.said.includes(HELLO[0]) ? 2 : 1], scene: 'vax1' };
+        const big = classId === RTG.TEAMS.classId && (race === 1 ? SCENES.box : race === 2 ? SCENES.night : null);
+        if (big && !vax.said.includes(big.id)) return big;
         if (session.starts - vax.last < 2 || vax.cup === cupOf(session) && vax.n > 1) return null;
         const c = facts(G), { said } = vax;
         return c.up && pick('up', c, said) || c.position >= 6 && race > 0 && pick('bad', c, said) || !race && session.attempt > 1 && pick('again', c, said)
@@ -183,7 +194,7 @@
             if (G.params.t < 0.6) return;
             G.sfx('select');
             said(G);
-            G.go('garage');
+            G.go(G.session.stage === 'finale' ? 'finale' : 'garage', G.session.stage === 'finale' ? {} : undefined);
         }
     };
 
@@ -210,7 +221,7 @@
         ctx.translate(-G.W * 0.62, -92);
         K.backdrop(G, name);
         const pic = RTG.art.picture(name);
-        if (pic && !calm) {
+        if (pic && !calm && name === 'vax1') {
             const k = Math.max(256 / pic.height, G.W / pic.width), ox = (G.W - pic.width * k) / 2, oy = (256 - pic.height * k) / 2;
             // Rain outside, on both sides of him; the bulb is not quite steady.
             ctx.save();

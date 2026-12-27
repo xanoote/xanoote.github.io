@@ -63,9 +63,9 @@
     }
 
     function cleanPlayer(raw, raceIndex) {
-        if (!raw || !isInt(raw.colorId, 0, RTG.COLORS.length - 1)) return null;
+        if (!raw || !isInt(raw.colorId, 0, RTG.PAINTS - 1)) return null;
         if (!Number.isFinite(raw.money) || raw.money < 0) return null;
-        const places = Array.isArray(raw.places) ? raw.places.slice(0, RTG.TRACK_COUNT).map(p => isInt(p, 1, 8) ? p : 8) : [];
+        const places = Array.isArray(raw.places) ? raw.places.slice(0, RTG.TRACK_COUNT).map(p => isInt(p, 1, 11) ? p : 8) : [];
         const metals = Array.isArray(raw.trophies) ? raw.trophies : [];
         return {
             colorId: raw.colorId,
@@ -115,7 +115,7 @@
             if (!known.has(key) || !row || !Array.isArray(row.rounds)) continue;
             // Points are always worked out from the rounds, so the two can never disagree.
             const rounds = row.rounds.slice(0, run).map(n => RTG.POINTS.includes(n) ? n : 0);
-            cup[key] = { rounds, points: rounds.reduce((a, b) => a + b, 0), last: isInt(row.last, 1, 8) ? row.last : 8 };
+            cup[key] = { rounds, points: rounds.reduce((a, b) => a + b, 0), last: isInt(row.last, 1, 11) ? row.last : 8 };
         }
         // Older saves only knew the try number of the running cup.
         const attempts = Array.from({ length: RTG.CLASSES.length }, (_, i) => isInt(raw.attempts && raw.attempts[i], 0, 9999) ? raw.attempts[i] : 0);
@@ -135,7 +135,8 @@
             retries: isInt(raw.retries, 0, 99999) ? raw.retries : 0,
             difficulty: isInt(raw.difficulty, 0, 2) ? raw.difficulty : 1,
             ease: RTG.cleanEase ? RTG.cleanEase(raw.ease) : 0,
-            paces: RTG.cleanPaces ? RTG.cleanPaces(raw.paces) : []
+            paces: RTG.cleanPaces ? RTG.cleanPaces(raw.paces) : [],
+            mate: RTG.TEAMS.mates.includes(raw.mate) ? raw.mate : null // who drives the second car of the team in the top class
         };
     }
 
@@ -278,7 +279,8 @@
 
     function go(state, params) {
         // Now and then somebody is standing in the garage already (vax.js).
-        if (state === 'garage' && !params && RTG.vax) state = RTG.vax.door(G) || state;
+        if (state === 'garage' && !params && RTG.topClass && RTG.topClass.asks(G)) state = 'mate';
+        else if ((state === 'garage' || state === 'finale') && !params && RTG.vax) state = RTG.vax.door(G) || state;
         const fromRace = G.state === 'race' && state !== 'pause';
         const kart = G.session && isKart(G.classId());
         if (state !== 'race' && state !== 'pause' && !(params && params.keepRace)) dropRace();
@@ -314,7 +316,7 @@
         if (['title', 'options', 'controls', 'slot'].includes(state)) return 'title';
         if (['podium', 'cheers', 'finale'].includes(state)) return 'podium';
         const { session } = G;
-        if (!session || session.mode !== 'career' || !['garage', 'years', 'promo', 'retry', 'demote', 'disk', 'vax'].includes(state)) return state !== 'garage' ? 'lobby' : isKart(G.classId()) ? 'kartbay' : 'garage' + G.classId();
+        if (!session || session.mode !== 'career' || !['garage', 'years', 'promo', 'retry', 'demote', 'disk', 'vax', 'mate'].includes(state)) return state !== 'garage' ? 'lobby' : isKart(G.classId()) ? 'kartbay' : 'garage' + G.classId();
         const to = state === 'promo' ? RTG.classAbove(G.classId()) : state === 'demote' ? RTG.classBelow(G.classId()) : G.classId();
         return isKart(to) ? 'kartbay' : 'garage' + to;
     }
@@ -451,7 +453,7 @@
     function opponents(raceIndex) {
         const session = G.session;
         const field = RTG.opponents(raceIndex, session.humans, session.players.map(p => p.colorId), session.attempt, session.world,
-            { difficulty: session.mode === 'versus' ? session.config.strength : session.difficulty, ease: session.ease, weather: RTG.getTrack(raceIndex).weather, old: RTG.oldField(session.cup), ...(session.mode === 'career' ? { paces: session.paces } : {}) });
+            { difficulty: session.mode === 'versus' ? session.config.strength : session.difficulty, ease: session.ease, weather: RTG.getTrack(raceIndex, session.light * 31 + session.attempt).weather, old: RTG.oldField(session.cup), grid: RTG.fieldSize(classOf(raceIndex)), mate: session.mate, ...(session.mode === 'career' ? { paces: session.paces } : {}) });
         if (session.mode !== 'versus') return field;
         const { rivals, tuning } = session.config;
         const count = Math.min(rivals, field.length);
@@ -725,7 +727,7 @@
         return canDrop(classId) && table.indexOf(row) >= safePlaces() ? 'demoted' : 'stay';
     }
     function safePlaces() {
-        return (RTG.DEMOTE_PLACE || 7) - 1;
+        return (RTG.DEMOTE_PLACE || 7) - 1 + RTG.fieldSize(G.classId()) - 8;
     }
 
     const wins = rounds => rounds.filter(n => n === RTG.POINTS[0]).length;
@@ -770,7 +772,7 @@
         const racesRun = me.rounds.length;
         const rival = table[inside ? limit : limit - 1];
         return {
-            place, inside, racesRun, racesLeft: cupLength() - racesRun, points: me.points, limit,
+            place, inside, racesRun, racesLeft: cupLength() - racesRun, points: me.points, limit, field: table.length,
             gap: inside && place > limit ? 0 : Math.abs(me.points - rival.points),
             ...(racesRun < cupLength() ? withPodiums(chances(table, me, limit), me, limit) : { sure: 0, maybe: 0 }),
             ...danger(table, me, racesRun)
@@ -789,7 +791,7 @@
         const last = first ? 0 : player.places[session.raceIndex - 1] || 8;
         const place = first ? 6 : last - 1;
         const hopeless = o.racesLeft === 1 && !o.sure && !o.maybe && !(o.risk && (o.risk.sure || o.risk.maybe));
-        if (first ? classId > 2 : last <= 4 && !hopeless || classId > 2 && !hopeless || o.sure === 8) return null;
+        if (first ? classId > 2 : last <= 4 && !hopeless || classId > 2 && !hopeless || o.sure === o.field) return null;
         return { place: Math.max(1, place), first, pay: Math.max(10, Math.round(RTG.CLASSES[classId].prize[0] * 0.01) * 10) };
     }
 
@@ -879,7 +881,7 @@
         if (forced) {
             const humanRows = rows.filter(r => r.entry.human);
             rows = rows.filter(r => !r.entry.human);
-            humanRows.map(r => ({ r, place: forced[r.entry.human - 1] || 8 })).sort((a, b) => a.place - b.place)
+            humanRows.map(r => ({ r, place: forced[r.entry.human - 1] || race.cars.length })).sort((a, b) => a.place - b.place)
                 .forEach(({ r, place }) => rows.splice(place - 1, 0, r));
             rows.forEach((r, i) => { r.position = i + 1; r.points = RTG.POINTS[i]; });
         }
@@ -900,6 +902,12 @@
                 player.earned += total;
                 player.places[raceIndex] = row.position;
                 if (row.position === 1) player.wins = (player.wins || 0) + 1;
+                const second = RTG.topClass && RTG.topClass.matePay(session, rows, RTG.CLASSES[classId].prize);
+                if (second) {
+                    row.mate = second;
+                    player.money = Math.min(MAX_MONEY, player.money + second.pay);
+                    player.earned += second.pay;
+                }
                 if (aim && !row.retired && row.position <= aim.place) {
                     row.goalPaid = aim.pay;
                     player.money = Math.min(MAX_MONEY, player.money + aim.pay);
@@ -972,6 +980,7 @@
         const session = G.session;
         session.raceIndex = RTG.firstRace(classId);
         session.cup = {};
+        session.mate = null;
         countAttempt(classId);
         for (const player of session.players) {
             player.upgrades = cleanUpgrades(null);
@@ -1000,6 +1009,7 @@
         session.raceIndex = RTG.firstRace(G.classId());
         session.cup = {};
         countAttempt(G.classId());
+        session.mate = null; // another try, another choice
         session.retries += 1;
         startCup();
     }

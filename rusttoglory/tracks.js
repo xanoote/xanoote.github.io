@@ -114,6 +114,14 @@
         runway: { theme: 'circuit', rough: 'grass', roadHalf: 45, corner: 'tyres', scene: 'runway', density: 1.6, row: ['barn', 'truck', 'tank', 'barn', 'tent', 'barn'], circuit: true, scatter: [['bush', 6], ['barrel', 2], ['tree', 1], ['wreck', 1]] },
         hedge: { theme: 'circuit', rough: 'grass', roadHalf: 45, corner: 'tyres', scene: 'hedge', density: 7, row: ['house', 'barn', 'house', 'truck', 'barn'], circuit: true, scatter: [['bush', 9], ['tree', 6], ['pine', 1]] },
         drizzle: { theme: 'circuit', rough: 'grass', roadHalf: 45, corner: 'tyres', scene: 'drizzle', density: 4, row: ['house', 'mill', 'house', 'stack', 'house', 'barn'], circuit: true, scatter: [['tree', 6], ['bush', 5], ['barrel', 1]] },
+        // Formula B: a park with a big house, white sheds by the sea, wet meadows round a lake
+        royal: { theme: 'circuit', rough: 'grass', roadHalf: 45, corner: 'tyres', scene: 'royal', density: 8, row: ['house', 'tent', 'house', 'tent', 'truck'], circuit: true, scatter: [['tree', 9], ['bush', 5], ['pine', 3]] },
+        seaside: { theme: 'circuit', rough: 'grass', roadHalf: 45, corner: 'tyres', scene: 'seaside', density: 2.4, row: ['barn', 'tent', 'house', 'truck', 'tent', 'tank'], circuit: true, scatter: [['bush', 7], ['rock', 4], ['pine', 1]] },
+        lake: { theme: 'circuit', rough: 'grass', roadHalf: 45, corner: 'tyres', scene: 'lake', density: 7, row: ['house', 'tent', 'barn', 'tent', 'truck'], circuit: true, scatter: [['pine', 8], ['bush', 5], ['tree', 3]] },
+        // Formula A: a city park by the water, a wet green park full of umbrellas, and the avenue of neon
+        grand: { theme: 'circuit', rough: 'grass', roadHalf: 45, corner: 'tyres', scene: 'royal', density: 5, row: ['house', 'tent', 'stand', 'house', 'tent', 'truck'], circuit: true, scatter: [['tree', 8], ['bush', 6]] },
+        umbrella: { theme: 'circuit', rough: 'grass', roadHalf: 45, corner: 'tyres', scene: 'lake', density: 9, row: ['tent', 'stand', 'house', 'tent', 'barn'], circuit: true, scatter: [['tree', 6], ['pine', 7], ['bush', 5]] },
+        strip: { theme: 'circuit', rough: 'gravel', roadHalf: 45, corner: 'tyres', scene: 'strip', density: 2, row: [], circuit: true, scatter: [['bush', 4]] },
         // Rally: people who walked far into the woods to see it
         pines: { theme: 'forest', scene: 'pines', rough: 'grass', roadHalf: 45, corner: 'bale', crowd: 14, woods: true, density: 8, clump: 0.85, spread: 90,
             big: [['house', 2], ['tent', 4], ['truck', 3]], scatter: [['pine', 9], ['tree', 2], ['bush', 2], ['rock', 2]] },
@@ -200,13 +208,13 @@
         { name: 'Cold Coffee Pass', laps: 3, wide: 2, place: 'pass', weather: 'snow',
             main: 'a E7[3Z] n N5[2R+] W4 N4[2J] a E9[3-6T,8$--] n S6[3R-] E4 S8[3J,5R-] a W10[3U,4-6B,7D] n N2 W9[3Z,6J] i N3 a E3' },
 
-        // 7 National Rally: snowy forest roads
-        { name: 'Frozen Fist', laps: 5, wide: 2, weather: 'snow', careful: [6, 12, 27, 28, 46],
-            main: 'n W3 S6[3$++,2Z+] E9[2$--,3U,4-5B,6D,8O-] N3 E3 g S6[3R+,4$--] W8[2J,4$++,4Z] i N6[1$--,2Z-] n E3 N3 W4' },
-        { name: 'Wolf Hollow', laps: 5, wide: 2, careful: [7, 29, 38],
-            main: 'n E3 S3 g E4[2J] N3 E3[3$!] S7[3$--,5R+,2Z-] n W10[3-7T,8$++] N3 W3[1P+] i N4[2$--,2Z] n E3' },
-        { name: 'Whiteout Woods', laps: 5, wide: 2, weather: 'snow', careful: [5, 15, 16, 46],
-            main: 'g S3[1$--] E3 n N4[2$++] E3 S6[3J,5$++] E3 i N4[2O-] n E3 N4[2Z+] g W6[4$--,2Z] N3 W6[4R-,2Z] S6' },
+        // 7 Formula B: long, clean and very fast. A royal park, the seaside and a lake where the thunder lives
+        { name: 'Polished Shoes Park', laps: 4, place: 'royal', wide: 3, margin: 2, time: 'day', tight: { 2: 2, 3: 2, 7: 1, 8: 1, 9: 1, 10: 1 },
+            main: 'a E10[6$++] S5 W7[4$--] S5 E12[6$++] S6 W9[4$--] N3 W8[4$++] S3 W6 N16[6$--,11$++] E8' },
+        { name: 'Sugar Harbour', laps: 4, place: 'seaside', wide: 3, margin: 2, time: 'day', tight: { 2: 2, 5: 1, 6: 1, 8: 1, 9: 1 },
+            main: 'a W8[5$++] S6 W5 S7[4$--] E9[5$++] S4 E11[6$--] N5 W4 N5 E9[5$++] N7[4$--] W12' },
+        { name: 'Thunder Lake', laps: 4, place: 'lake', wide: 3, margin: 2, weather: 'rain', tight: { 1: 1, 2: 1, 5: 1, 6: 1, 7: 2, 10: 1, 11: 1 },
+            main: 'a E12[7$++] S4 E6 S8[4$--] W8[4$++] N4 W6 S6 W13[4$--,9$++] N8[4$--] E4 N6 E5' },
 
         // 8 Alpine Rally Tour: alpine villages at night
         { name: 'High Noon Col', laps: 5, wide: 2,
@@ -216,16 +224,13 @@
         { name: 'Lantern Peak', laps: 5, wide: 2,
             main: 'a E3 S6[1$++,4P+,2Z-] n E4[2$--,2Z] N6[1$--,2O-,4J] i E4[2$++,2Z] S3 a W14[3U,4-8B,9D,6$++,11R+] n N3 E3' },
 
-        // 9 Desert Raid: long, fast and rough
-        { name: 'Scorpion Flats', laps: 4, wide: 2, weather: 'dust',
-            extras: 'wreck 40,376 rock 768,40 wreck 1312,1112',
-            main: 'r E8[2J,5$--,4Z] S3 s W3 S3[2$++] E5[3R-] S3 r W7[2O+,4$++,3Z+] N5[2J] s W3 S4[2$--] W4[2Z] r N8[3R-,5J,7$++] E4' },
-        { name: 'Bonebreaker Canyon', laps: 4, wide: 2,
-            extras: 'rock 600,40 wreck 616,240',
-            main: 's W4[2$++] S7[1$++,2R-,3Z+] r E4[2Z] N3 s W7[3U,4B,5D] S6[2J,4$--,4Z-] r E10[3-7T,8$--] N5[2R+] E3 s N5[1$++,3J] W6' },
-        { name: 'Road to Glory', laps: 3, wide: 2, night: true, weather: 'dust',
-            extras: 'wreck 1024,40 rock 1688,560 wreck 672,40',
-            main: 'r E4[2$--] S9[1$++,4J,7R-,2Z-] s E5[2$--] N6[1$++,4O-] W8[4U,5B,6D,2Z] S3 r E11[2U,3-8B,9D,5$--] N9[1$++,3J,5R-] W15[2$++,5-9T,12O+,3Z+] s S3 E3' },
+        // 9 Formula A: the three grandest. Room for eleven cars before the line. It rains on the second one in about one championship of three (dry: the chance that it does not), and the last one is the night in Vegas
+        { name: 'Millionaire Mile', laps: 4, place: 'grand', wide: 3, margin: 2, time: 'day', tight: { 2: 2, 3: 2, 7: 1, 8: 1, 10: 1, 11: 1 },
+            main: 'a E12[8$++] S5 W6[3$--] S6 E12[7$++] S5 W12[6$--] S4 W10[5$++] N8 E5 N5 W9[4$--] N7 E8' },
+        { name: 'Thousand Umbrellas', laps: 4, place: 'umbrella', wide: 3, margin: 2, weather: 'rain', dry: 0.66, tight: { 2: 1, 3: 1, 5: 1, 6: 1, 8: 1, 9: 1 },
+            main: 'a W12[8$++] S6 W6 S8[4$--] E10[5$++] S5 E16[9$++] N7 W6 N5 E8[4$--] N7 W10' },
+        { name: 'Road to Glory', laps: 4, place: 'strip', wide: 3, margin: 2, night: true, tight: { 2: 1, 3: 1, 7: 1, 8: 1, 9: 1, 10: 1 },
+            main: 'a E14[9$++] S5 W5 S5 E9[5$--] S6 W26[8$--,17$++] N5 E5 N5 W7 N6 E10' },
 
         // 10 Not in the career any more. The layouts stay, so that the numbers of the races below do not move.
         { name: 'Harvest Ring', laps: 2, place: 'kartfarm', wide: 3,
@@ -888,6 +893,7 @@
             const q = line[i], a = line[(i + m - 11) % m], b = line[(i + 11) % m];
             if (q.turn || a.turn || b.turn || i % 4) continue;
             for (const s of [-1, 1]) {
+                if (!look.row.length) break;    // the neon avenue: topclass.js puts its hotels here
                 const type = look.row[next % look.row.length], kind = PROPS[type], out = s * (R + 38 + (DEEP[type] || kind.r)), x = q.x - Math.sin(q.a) * out, y = q.y + Math.cos(q.a) * out;
                 if (RTG.roadDistance(track, x, y) < Math.abs(out) - R - 3 || props.some(function (p) { return Math.hypot(p.x - x, p.y - y) < (PROPS[p.type].r > 6 ? kind.size + PROPS[p.type].size : kind.r + 8); })) continue;
                 if (put(type, x, y, s > 0 ? q.a + Math.PI : q.a, 0, 20)) next++;
@@ -1047,7 +1053,7 @@
         const fx = route[1].c - route[0].c, fy = route[1].r - route[0].r;
         const angle = Math.atan2(fy, fx);
         const slots = [];
-        for (let i = 0; i < 8; i++) {
+        for (let i = 0; i < RTG.fieldSize(classId); i++) {
             const back = 28 + i * 24;
             const across = (i % 2 ? 1 : -1) * R * 0.45;
             slots.push({
@@ -1122,7 +1128,8 @@
         const sky = shuffled(SUNNY); // mostly sun; with the rain, snow and dust of the layouts about a third of the days is grey
         if (rnd() < CLOUDY) sky[Math.floor(rnd() * 3)] = 'overcast';
         const light = sky[raceIndex - first], night = nights.includes(raceIndex - first);
-        return { night, time: night ? null : WET[LAYOUTS[raceIndex].weather] || light };
+        const layout = LAYOUTS[raceIndex], weather = layout.dry && rnd() < layout.dry ? null : layout.weather || null;
+        return { night, time: night ? null : WET[weather] || light, weather };
     };
 
     const cache = [], lit = {};
@@ -1133,7 +1140,7 @@
     RTG.getTrack = function (raceIndex, seed) {
         const track = cache[raceIndex] || (cache[raceIndex] = build(raceIndex));
         if (seed === undefined) return track;
-        const plan = RTG.dayPlan(raceIndex, seed), key = raceIndex + (plan.time || 'night');
+        const plan = RTG.dayPlan(raceIndex, seed), key = raceIndex + (plan.time || 'night') + (plan.weather || '');
         return lit[key] || (lit[key] = Object.assign({}, track, plan));
     };
     RTG.surfaceAt = surfaceAt;

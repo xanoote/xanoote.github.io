@@ -11,7 +11,7 @@
     const GOOD = '#66dd55';
     const BAD = '#ff6655';
     const RUST = '#ff8833';
-    const NTH = ['', '1ST', '2ND', '3RD', '4TH', '5TH', '6TH', '7TH', '8TH'];
+    const NTH = ['', '1ST', '2ND', '3RD', '4TH', '5TH', '6TH', '7TH', '8TH', '9TH', '10TH', '11TH'];
     const METALS = { gold: '#ffcc33', silver: '#ccccdd', bronze: '#cc8844' };
 
     const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -86,14 +86,14 @@
             'YOUR OLD CAR WAS SOLD IN PARTS BEFORE THE ENGINE WAS COLD.',
             'THE INSURANCE MAN SAW YOUR OLD CAR AND CHANGED HIS JOB.',
             'YOUR OLD CAR IS STILL ON THE MOUNTAIN. IT LIKES THE VIEW.',
-            'YOUR OLD CAR FELL THROUGH THE ICE. THE FISH LIVE IN IT NOW.',
+            'YOUR OLD CAR HANGS UNDER THE ROOF NOW. THE GUESTS LOVE IT.',
             'YOUR OLD CAR BURNED AT THE PARTY. IT WAS A GOOD PARTY.'
         ],
         stay: ['It was not enough this time. You will get there.', 'The car was too slow today. You were not.', 'You get another chance now. Use it.', 'Trying again? Good. It is boring without you.'],
         fall: ['You lost your place up here. Come and take it back.', 'Come back soon. It is boring up here without you.', 'I dropped a class once, too. You can come back from this.'],
         taunts: ['You can look at the back of my car again next time.', 'I brake very late. My mechanic closes his eyes.', 'Thank you for the race. I enjoyed first place.', 'I won, but it was hard work.', 'I was nervous the whole race. Do not tell my sponsor.'],
         grumbles: ['Enjoy it today. Next time I will win.', 'That was really fast. I did not expect it.', 'My brakes stopped working, but I did not.', 'Next time I will bring my good engine.', 'That was only luck. I say that every time I lose.'],
-        credits: ['IT ALL STARTED WITH A CAR THAT NOBODY WANTED TO STEAL.', 'IT ENDED IN THE DESERT WITH A TROPHY.', 'NO RIVALS WERE HURT. THEIR CARS WERE.', 'THE SPONSORS SAY THEY KNOW NOTHING ABOUT IT.', 'THIS GAME WAS BUILT WITH OLD PARTS AND BORROWED TOOLS.',
+        credits: ['IT ALL STARTED WITH A CAR THAT NOBODY WANTED TO STEAL.', 'IT ENDED IN VEGAS, WITH OUR NAME IN LIGHTS.', 'NO RIVALS WERE HURT. THEIR CARS WERE.', 'THE SPONSORS SAY THEY KNOW NOTHING ABOUT IT.', 'THIS GAME WAS BUILT WITH OLD PARTS AND BORROWED TOOLS.',
             'ORIGINAL GAME MUSIC. INSPIRED BY LITHIUM WAVES.', 'STAY LOUD, BRAKE LATE AND ALWAYS CHECK THE PRICE.', 'RUST TO GLORY', 'THANK YOU FOR PLAYING!'],
         disk: ['PLEASE INSERT DISK 2 OF 11', 'ONLY A JOKE. YOU DO NOT NEED A DISK.'],
         teams: ['RUSTY RAZORS', 'BLACK EXHAUST', 'CHAIN REACTION', 'GRAVEL PUNKS', 'NO BRAKES INC.', 'SCRAP CARTEL', 'OIL AND THUNDER', 'THE LAST GASKET', 'SIDEWAYS MOB', 'RIVET RIOT', 'DEAD BATTERIES',
@@ -2197,7 +2197,7 @@
             const names = looks()[look].pic ? TALK.drivers.filter(name => HER_NAMES.includes(name) === HER_FACES.includes(look)) : TALK.drivers;
             const numbers = Array.from({ length: 99 }, (_, i) => i + 1).filter(n => !teamKit.avoided.includes(n));
             return {
-                teamName: anyOf(TALK.teams), driverName: anyOf(names), colorId: Math.floor(Math.random() * RTG.COLORS.length),
+                teamName: anyOf(TALK.teams), driverName: anyOf(names), colorId: Math.floor(Math.random() * RTG.PAINTS),
                 number: anyOf(numbers), emblem: Math.floor(Math.random() * 8), look, country: RTG.homeCountry()
             };
         },
@@ -2206,7 +2206,7 @@
             return {
                 teamName: cleanName(raw.teamName, teamKit.TEAM_MAX, TALK.teams[playerIndex]),
                 driverName: cleanName(raw.driverName, teamKit.DRIVER_MAX, 'PLAYER ' + (playerIndex + 1)),
-                colorId: intIn(raw.colorId, 0, RTG.COLORS.length - 1, playerIndex),
+                colorId: intIn(raw.colorId, 0, RTG.PAINTS - 1, playerIndex),
                 number: intIn(raw.number, 1, 99, playerIndex + 1),
                 emblem: intIn(raw.emblem, 0, 7, playerIndex),
                 look: intIn(raw.look, 0, 99, playerIndex) % looks().length,
@@ -2328,14 +2328,14 @@
 
     // ------------------------------------------------------------------ the championship: who moves up
 
-    const goalWord = G => isCareer(G) ? 'MOVES YOU UP' : 'WINS A TROPHY';
+    const goalWord = G => isCareer(G) ? RTG.classAbove(G.classId()) === null ? 'MAKES YOU A LEGEND' : 'MOVES YOU UP' : 'WINS A TROPHY';
 
     // Said instead of the way up when the class itself is at stake: in the last two places, or before the last race
     // when a bad finish could still end there and the top is out of reach.
     function dangerLine(o) {
         const risk = o.risk;
         if (!risk || !o.racesLeft) return null;
-        if (!risk.low && !(o.racesLeft === 1 && risk.sure < 8 && !o.sure)) return null;
+        if (!risk.low && !(o.racesLeft === 1 && risk.sure < o.field && !o.sure)) return null;
         if (o.racesLeft > 1) return risk.sure ? 'DANGER ZONE! ' + (risk.sure === 1 ? 'A WIN' : NTH[risk.sure] + ' OR BETTER') + ' GETS YOU OUT' : 'DANGER ZONE! TWO RACES TO GET OUT';
         if (risk.sure) return (risk.sure === 1 ? 'ONLY A WIN' : NTH[risk.sure] + ' OR BETTER') + ' KEEPS YOU UP';
         if (risk.maybe) return (risk.maybe === 1 ? 'A WIN' : NTH[risk.maybe] + ' OR BETTER') + ' COULD STILL KEEP YOU UP';
@@ -2344,20 +2344,20 @@
 
     // What the next race must bring. `sure` holds whatever the rivals do, so it is a promise; `maybe` is only a hope.
     function needLine(G, o) {
-        if (o.racesLeft === 0) return o.inside ? (isCareer(G) ? o.place > o.limit ? 'ALL PODIUMS: YOU MOVE UP!' : 'YOU MOVE UP!' : 'ON THE PODIUM!') : o.risk && o.risk.low ? 'YOU DROP ONE CLASS' : isCareer(G) ? 'YOU STAY IN THIS CLASS' : 'OUTSIDE THE TOP ' + o.limit;
+        if (o.racesLeft === 0) return o.inside ? (isCareer(G) ? o.place > o.limit ? 'ALL PODIUMS: YOU MOVE UP!' : RTG.classAbove(G.classId()) === null ? 'YOU ARE A LEGEND!' : 'YOU MOVE UP!' : 'ON THE PODIUM!') : o.risk && o.risk.low ? 'YOU DROP ONE CLASS' : isCareer(G) ? 'YOU STAY IN THIS CLASS' : 'OUTSIDE THE TOP ' + o.limit;
         const warning = dangerLine(o);
         if (warning) return warning;
         const kart = RTG.isKart(G.classId());
         const count = n => ['NO', 'ONE', 'TWO', 'THREE', 'FOUR', 'FIVE'][n] || String(n);
         if (o.racesLeft === 1) {
-            if (o.sure === 8) return 'TOP ' + o.limit + ' IS SAFE! ' + (kart ? 'ENJOY THE LAST ONE' : 'RACE FOR THE MONEY');
+            if (o.sure === o.field) return 'TOP ' + o.limit + ' IS SAFE! ' + (kart ? 'ENJOY THE LAST ONE' : 'RACE FOR THE MONEY');
             if (o.sure === 1) return 'A WIN ' + goalWord(G) + ' FOR SURE';
             if (o.sure > 1) return NTH[o.sure] + ' OR BETTER ' + goalWord(G) + ' FOR SURE';
             if (o.maybe > 0) return (o.maybe === 1 ? 'A WIN' : NTH[o.maybe] + ' OR BETTER') + ' WILL DO IF THE RIVALS SLIP';
             return kart ? 'DRIVE YOUR BEST LINE' : 'EVERY PLACE PAYS: GO AND GET ONE';
         }
-        if (!o.racesRun) return 'TOP ' + o.limit + ' AFTER ' + o.racesLeft + (isCareer(G) ? ' RACES MOVES UP' : ' RACES: THE PODIUM');
-        if (o.sure === 8) return 'ANY FINISH KEEPS YOU IN THE TOP ' + o.limit;
+        if (!o.racesRun) return 'TOP ' + o.limit + ' AFTER ' + o.racesLeft + (isCareer(G) ? RTG.classAbove(G.classId()) === null ? ' RACES: LEGENDS' : ' RACES MOVES UP' : ' RACES: THE PODIUM');
+        if (o.sure === o.field) return 'ANY FINISH KEEPS YOU IN THE TOP ' + o.limit;
         const verb = o.racesRun && o.inside ? ' KEEPS' : ' PUTS';
         if (o.sure > 0) return (o.sure === 1 ? 'A WIN' : NTH[o.sure] + ' OR BETTER') + verb + ' YOU IN THE TOP ' + o.limit;
         return 'CLOSE THE GAP - ' + count(o.racesLeft) + ' RACES LEFT';
@@ -2366,7 +2366,7 @@
     function needColor(o) {
         if (o.racesLeft === 0) return o.inside ? GOOD : o.risk && o.risk.low ? BAD : GOLD;
         if (dangerLine(o)) return BAD;
-        return o.sure === 8 ? GOOD : o.sure ? GOLD : o.maybe || o.racesLeft > 1 ? BAD : DIM;
+        return o.sure === o.field ? GOOD : o.sure ? GOLD : o.maybe || o.racesLeft > 1 ? BAD : DIM;
     }
 
     // Place and goal in one line, with the gap when there is room for it.
@@ -2970,7 +2970,7 @@
             else if (id === 'karts') G.params.karts = !G.params.karts;
             else if (id === 'number') t.number = cycle(t.number - 1, dir, 99) + 1;
             else if (id === 'country') t.country = landFrom(t.country, dir);
-            else t[id] = cycle(t[id], dir, id === 'colorId' ? RTG.COLORS.length : id === 'emblem' ? 8 : looks().length);
+            else t[id] = cycle(t[id], dir, id === 'colorId' ? RTG.PAINTS : id === 'emblem' ? 8 : looks().length);
             G.sfx('move');
         },
         edit(G, id) {
@@ -3148,14 +3148,14 @@
             const { career } = G.save;
             lastLands[0] = lastLands[0] || (career ? career.players[0].team.country : RTG.homeCountry());
             lastLands[1] = lastLands[1] || RTG.homeCountry();
-            if (p.humans === 2 && lastColors[0] === lastColors[1]) lastColors[1] = cycle(lastColors[1], 1, RTG.COLORS.length);
+            if (p.humans === 2 && lastColors[0] === lastColors[1]) lastColors[1] = cycle(lastColors[1], 1, RTG.PAINTS);
         },
         say: () => 'Choose colours with left and right, change the name with up, go to the country with down, then confirm.',
         change(G, i, dir) {
             const p = G.params;
             if (p.ready[i]) return;
             if (p.row[i]) lastLands[i] = landFrom(lastLands[i], dir);
-            else do lastColors[i] = cycle(lastColors[i], dir, RTG.COLORS.length);
+            else do lastColors[i] = cycle(lastColors[i], dir, RTG.PAINTS);
             while (p.humans === 2 && lastColors[0] === lastColors[1]);
             G.sfx('move');
         },
@@ -5234,10 +5234,17 @@
         header(G, c) {
             plate(G.ctx, c.x, 34, c.w, 12);
         },
-        row(G, i, human, colorId, y, zone) {
+        row(G, i, human, colorId, y, zone, tall = 13) {
             const ctx = G.ctx;
             const c = column(G);
-            listRow(ctx, c.x, y, c.w, Boolean(human), i & 1, color(colorId).main, zone);
+            if (tall < 13) { // cut off at the foot, so that eleven of them fit
+                ctx.save();
+                ctx.beginPath();
+                ctx.rect(c.x - 4, y, c.w + 8, tall);
+                ctx.clip();
+            }
+            listRow(ctx, c.x, y, c.w, Boolean(human), i & 1, colorId === 8 ? color(8).light : color(colorId).main, zone); // black on black says nothing
+            if (tall < 13) ctx.restore();
             text(ctx, NTH[i + 1], c.x + 5, y + 3, { color: i < 3 ? METALS[['gold', 'silver', 'bronze'][i]] : DIM });
         },
         draw(G, ctx) {
@@ -5312,11 +5319,12 @@
             if (last.rows.some(r => r.time > 0)) text(ctx, 'TIME', at.time, 36, { align: 'right', color: INK });
             text(ctx, 'TOTAL', at.total, 36, { align: 'right', color: INK });
             const falls = isCareer(G) && G.canDrop(last.classId);
-            const low = (RTG.DEMOTE_PLACE || 7) - 1;
+            const large = last.table.length > 8, tall = large ? 10 : 13;
+            const low = (RTG.DEMOTE_PLACE || 7) - 1 + (large ? last.table.length - 8 : 0);
             last.table.forEach((r, i) => {
-                const y = 46 + i * 13 + (i >= 3 ? 11 : 0) + (falls && i >= low ? 11 : 0);
+                const y = 46 + i * tall + (i >= 3 ? 11 : 0) + (falls && i >= low ? 11 : 0) - (large ? 1 : 0);
                 const run = last.rows.find(q => q.key === r.key);
-                results.row(G, i, r.human, r.colorId, y, i < 3 || last.outcome === 'promoted' && r.human ? 'up' : falls && i >= low ? 'down' : null);
+                results.row(G, i, r.human, r.colorId, y, i < 3 || last.outcome === 'promoted' && r.human ? 'up' : falls && i >= low ? 'down' : null, tall);
                 const pole = flag(ctx, r.country, c.x + 38, y + 2);
                 const name = fit(r.name.toUpperCase(), at.race - 26 - c.x - 38 - pole);
                 text(ctx, name, c.x + 38 + pole, y + 3, { color: r.human ? '#ffffff' : INK });
@@ -5335,17 +5343,17 @@
                     ctx.fill();
                 }
             });
-            zoneBand(ctx, c.x, 46 + 3 * 13, c.w, 'up', isCareer(G) ? 'TOP 3 MOVE UP' : 'TOP 3 TAKE A TROPHY');
-            if (falls) zoneBand(ctx, c.x, 46 + low * 13 + 11, c.w, 'down', '7TH AND 8TH DROP A CLASS');
+            zoneBand(ctx, c.x, 46 + 3 * tall - (large ? 1 : 0), c.w, 'up', isCareer(G) && RTG.classAbove(last.classId) !== null ? 'TOP 3 MOVE UP' : isCareer(G) ? 'TOP 3 BECOME LEGENDS' : 'TOP 3 TAKE A TROPHY');
+            if (falls) zoneBand(ctx, c.x, 46 + low * tall + 11 - (large ? 1 : 0), c.w, 'down', NTH[low + 1] + ' AND ' + NTH[low + 2] + ' DROP A CLASS');
 
             // The money of the day in one line, counting up into the bank.
-            let y = falls ? 175 : 166;
+            let y = large ? falls ? 178 : 168 : falls ? 175 : 166;
             const kart = RTG.isKart(last.classId); // no money there
             if (!kart) panel(ctx, c.x, y, c.w, humans.length * 12 + 3 + (news ? 16 : 0));
             const f = G.reducedMotion() ? 1 : clamp((t - 0.4) / 0.9, 0, 1);
             if (!kart) humans.forEach((r, i) => {
                 const player = G.session.players[r.entry.human - 1];
-                const total = r.prize + (r.cashWon || 0) + (r.goalPaid || 0) + (news ? news.total : 0);
+                const total = r.prize + (r.cashWon || 0) + (r.goalPaid || 0) + (r.mate ? r.mate.pay : 0) + (news ? news.total : 0);
                 const bank = 'BANK ' + money(player.money - total * (1 - f));
                 text(ctx, bank, c.r - 6, y + 4 + i * 12, { align: 'right', color: GOLD });
                 const label = (humans.length === 2 ? 'P' + (i + 1) + ' ' : '') + 'PRIZE ' + money(r.prize + (r.cashWon || 0)) + (news && news.total ? ' + SPONSORS ' + money(news.total) : '') + (r.goalPaid ? ' + GOAL ' + money(r.goalPaid) : '');
@@ -5371,6 +5379,7 @@
                 const why = [];
                 if (r.penalty) why.push(['MISSED THE JOKER ROAD: +' + r.penalty + ' SECONDS', RUST]);
                 if (r.goalPaid) why.push(['GOAL REACHED: +' + money(r.goalPaid), GOOD]);
+                if (r.mate) why.push([r.mate.name.toUpperCase() + ' ' + NTH[r.mate.place] + ': +' + money(r.mate.pay) + ' FOR THE TEAM', GOOD]);
                 // Seconds in the table are explained at once, beside the goal: a red or orange time must not stand alone.
                 if (r.cutPenalty > 0 && !r.retired) why.push(['CUT CORNERS: ' + cutLabel(r) + (r.cutPenalty === 1 ? ' SECOND' : ' SECONDS'), BAD]);
                 const kept = news && news.promise;
@@ -5402,7 +5411,7 @@
                 y += 12;
             });
             if (news) {
-                if (news.newLevel && t > 0.7) stamp(G, 'NEW FAN LEVEL: ' + news.newLevel.name.toUpperCase(), c.mid, y - 1, t - 0.7);
+                if (news.newLevel && t > 0.7) stamp(G, 'NEW FAN LEVEL: ' + news.newLevel.name.toUpperCase(), c.mid, large ? y - 5 : y - 1, t - 0.7);
                 else fanMeter(G, c.x, y - 1, c.w, news.fansNow);
             }
             button(G, 'next', news && news.question ? news.question.who ? 'SOMEBODY IS WAITING' : 'MEET THE PRESS' : last.lastOfCup ? 'GO ON' : kart ? 'NEXT RACE' : 'GARAGE', c.mid - 84, 235, 168, 17, { main: true });
@@ -5959,7 +5968,7 @@
             p.t = 0;
             bits = [];
         },
-        say: () => 'You are a desert legend. Career complete.',
+        say: () => 'You are a Formula legend. Career complete.',
         update(G, dt) {
             const p = G.params;
             p.t += dt;
@@ -5975,7 +5984,7 @@
             const career = G.session;
             backdrop(G, 'finale');
             drawBits(ctx);
-            headline(ctx, 'DESERT LEGEND', c.mid, 8, c.w);
+            headline(ctx, 'FORMULA LEGEND', c.mid, 8, c.w);
             const names = G.playerName(0) + ' AND ' + career.players[0].team.teamName;
             const pole = flag(ctx, career.players[0].team.country, c.mid - ((width(names) + 16) >> 1), 41);
             text(ctx, names, c.mid + (pole >> 1), 42, { align: 'center' });

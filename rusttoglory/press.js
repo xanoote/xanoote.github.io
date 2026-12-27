@@ -355,7 +355,7 @@
         favourite: { uses: ['favouriteName'], score: function (c) { return SITUATIONS.giant.test(c) ? 70 : 0; } },
         fastestLap: { uses: ['fastestLap'], score: function (c) { return c.fastestLap && c.position > 1 && !c.retired ? 66 : 0; } },
         stay: { uses: ['outcome'], score: function (c) { return c.outcome === 'stay' ? 78 : 0; } },
-        last: { uses: ['position'], score: function (c) { return c.position === 8 && !c.retired ? 62 : 0; } },
+        last: { uses: ['position'], score: function (c) { return c.position === RTG.fieldSize(c.classId) && !c.retired ? 62 : 0; } },
         rescues: { uses: ['rescues'], score: function (c) { return c.rescues >= 2 && !c.retired ? 61 : 0; } },
         comeback: { uses: ['position', 'previousPosition'], score: function (c) { return SITUATIONS.comeback.test(c) ? 60 : 0; } },
         slump: { uses: ['position', 'previousPosition'], score: function (c) { return !c.retired && c.previousPosition !== null && c.position - c.previousPosition >= 3 ? 59 : 0; } },
@@ -407,7 +407,7 @@
     // Where the rival of the feud is in the table, or null.
     function feudPlace(c, m) {
         const rival = driverWith(m.feud);
-        return rival && own(c.tablePlaces, rival.name) ? whole(c.tablePlaces[rival.name], 1, 8, null) : null;
+        return rival && own(c.tablePlaces, rival.name) ? whole(c.tablePlaces[rival.name], 1, 11, null) : null;
     }
 
     // ------------------------------------------------------------------ FACTS
@@ -565,7 +565,7 @@
     // Vance Boll has more to say than the others.
     function bollLine(c, full, ahead) {
         const driver = driverNamed(full);
-        return driver && driver.id === RTG.BOLL.id ? RTG.bollSays(c.wet && whole(own(c.places, driver.name) && c.places[driver.name], 1, 8, 8) <= 4 ? 'wet' : ahead ? 'ahead' : 'last', raceOf(c) + c.attempt, c.cars) : null;
+        return driver && driver.id === RTG.BOLL.id ? RTG.bollSays(c.wet && whole(own(c.places, driver.name) && c.places[driver.name], 1, 11, 8) <= 4 ? 'wet' : ahead ? 'ahead' : 'last', raceOf(c) + c.attempt, c.cars) : null;
     }
 
     function talkOf(full, ahead) {
@@ -601,14 +601,14 @@
         low: function (c) { return c.position >= 6; },
         titleWon: function (c) { return c.cupPlace === 1; },
         titleLost: function (c) { return c.cupPlace > 1; },
-        notLast: function (c) { return c.position < 8; },
+        notLast: function (c) { return c.position < RTG.fieldSize(c.classId); },
         secondOrThird: function (c) { return c.position === 2 || c.position === 3; },
         surprise: function (c) { return c.previousPosition === null || c.previousPosition > 3; },
         noCrash: function (c) { return c.crashes === 0 && c.damage < 0.1; },
         crashy: function (c) { return c.crashes >= 3; },
         otherPlace: function (c) { return c.previousPosition !== null && Math.abs(c.previousPosition - c.position) >= 2; },
-        promisedAhead: function (c, m) { return Boolean(m.settled) && whole(c.places[m.settled.rivalName], 1, 8, 9) < c.position; },
-        behindWinner: function (c) { return c.position > 1 && c.position < 8; },
+        promisedAhead: function (c, m) { return Boolean(m.settled) && whole(c.places[m.settled.rivalName], 1, 11, 9) < c.position; },
+        behindWinner: function (c) { return c.position > 1 && c.position < RTG.fieldSize(c.classId); },
         jokerClass: function (c) { return (RTG.getTrack ? Boolean(RTG.getTrack(raceOf(c)).joker) : c.classId === 3 || c.classId === 5) && !c.jokerPenalty; },
         factsAgain: function (c, m) { return m.fools.facts >= 1; },
         factsOld: function (c, m) { return m.fools.facts >= 2; },
@@ -2101,7 +2101,7 @@
     function cleanContext(ctx) {
         const c = ctx && typeof ctx === 'object' ? ctx : {};
         const classId = whole(c.classId, 0, 9, 0);
-        const position = whole(c.position, 1, 8, 5);
+        const position = whole(c.position, 1, 11, 5);
         // Without word from the game, only a win over one of the great names counts as beating a favourite.
         const second = position === 1 && RTG.DRIVERS.find(function (row) { return row.name === c.rivalName; });
         return {
@@ -2110,8 +2110,8 @@
             position: position,
             worstPosition: whole(c.worstPosition, position, 8, position),
             favouriteName: name(c.favouriteName, 24, second && second.skill >= 0.8 ? second.name : ''),
-            previousPosition: c.previousPosition > 0 ? whole(c.previousPosition, 1, 8, null) : null,
-            cupPlace: whole(c.cupPlace, 1, 8, 5),
+            previousPosition: c.previousPosition > 0 ? whole(c.previousPosition, 1, 11, null) : null,
+            cupPlace: whole(c.cupPlace, 1, 11, 5),
             hitsGiven: whole(c.hitsGiven, 0, 999, 0),
             hitsTaken: whole(c.hitsTaken, 0, 999, 0),
             damage: Number.isFinite(c.damage) ? Math.max(0, Math.min(1, c.damage)) : 0,
@@ -2125,18 +2125,18 @@
             rivalName: name(c.rivalName, 24, 'The Neighbour'),
             trackName: name(c.trackName, 18, ''),
             // Everything below may be missing: null, '' or an empty list then, and no question speaks of it.
-            lapPositions: Array.isArray(c.lapPositions) && c.lapPositions.every(function (n) { return whole(n, 1, 8, 0) === n; }) ?
+            lapPositions: Array.isArray(c.lapPositions) && c.lapPositions.every(function (n) { return whole(n, 1, 11, 0) === n; }) ?
                 c.lapPositions.slice() : [],
             gapAhead: position > 1 ? seconds(c.gapAhead) : null,
-            gapBehind: position < 8 ? seconds(c.gapBehind) : null,
+            gapBehind: position < RTG.fieldSize(classId) ? seconds(c.gapBehind) : null,
             gapWinner: position > 1 ? seconds(c.gapWinner) : null,
             aheadName: position > 1 ? name(c.aheadName, 24, '') : '',
-            behindName: position < 8 ? name(c.behindName, 24, '') : '',
+            behindName: position < RTG.fieldSize(classId) ? name(c.behindName, 24, '') : '',
             winnerName: position > 1 ? name(c.winnerName, 24, '') : '',
             crashes: whole(c.crashes, 0, 999, null),
             carCrashes: whole(c.carCrashes, 0, 999, null),
             rescues: whole(c.rescues, 0, 999, null),
-            fastestLap: c.fastestLap === true, startPosition: whole(c.startPosition, 1, 8, null),
+            fastestLap: c.fastestLap === true, startPosition: whole(c.startPosition, 1, 11, null),
             cutPenalty: whole(c.cutPenalty, 0, 999, 0),
             crasherName: name(c.crasherName, 24, ''),
             hitByName: name(c.hitByName, 24, ''), hitByTimes: whole(c.hitByTimes, 0, 999, 0),
@@ -2237,7 +2237,7 @@
         const source = x.said && typeof x.said === 'object' && knownId(QUESTION, x.said.id) ? QUESTION[x.said.id] : null;
         const words = source && source.answers[whole(x.said.key, 0, 2, 0)];
         if (words && words.quotable) {
-            media.said = { id: source.id, key: source.answers.indexOf(words), text: words.text, trait: words.trait, place: whole(x.said.place, 1, 8, 5) };
+            media.said = { id: source.id, key: source.answers.indexOf(words), text: words.text, trait: words.trait, place: whole(x.said.place, 1, 11, 5) };
         }
         return media;
     };
@@ -2354,7 +2354,7 @@
         const promise = media.promise;
         media.promise = null;
         media.settled = null;
-        const rivalPlace = promise && promise.type === 'beat' && own(c.places, promise.rivalName) ? whole(c.places[promise.rivalName], 1, 8, null) : null;
+        const rivalPlace = promise && promise.type === 'beat' && own(c.places, promise.rivalName) ? whole(c.places[promise.rivalName], 1, 11, null) : null;
         if (!promise || (promise.type === 'beat' && rivalPlace === null)) return { media: media, promise: null, kept: null, fansChange: 0 };
 
         const kept = !c.retired && c.position <= (promise.type === 'beat' ? rivalPlace - 1 : promise.place);

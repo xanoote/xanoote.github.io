@@ -50,6 +50,10 @@
         runway: { land: ['grass', 'grass', 'gravel'], verge: 'gravel', tint: [1.02, 0.97, 0.76], leaves: 0, blades: 0.75, stones: 0.2, damp: 0.08, pools: 0, kerb: 2.2 },
         hedge: { land: ['grass', 'grass', 'grass'], verge: 'gravel', tint: [0.9, 1.0, 0.76], leaves: 0.05, blades: 0.8, stones: 0.1, damp: 0.15, pools: 0, kerb: 2 },
         drizzle: { land: ['grass', 'mud', 'grass'], verge: 'gravel', tint: [0.86, 0.94, 0.86], leaves: 0.12, blades: 0.7, stones: 0.2, damp: 0.6, pools: 0.3, kerb: 2 },
+        royal: { land: ['grass', 'grass', 'grass'], verge: 'gravel', tint: [0.92, 1.04, 0.74], leaves: 0.06, blades: 0.7, stones: 0.05, damp: 0.1, pools: 0, kerb: 2 },
+        seaside: { land: ['grass', 'grass', 'sand'], verge: 'gravel', tint: [0.94, 0.98, 0.82], leaves: 0, blades: 0.7, stones: 0.2, damp: 0.08, pools: 0, kerb: 2.2 },
+        lake: { land: ['grass', 'grass', 'mud'], verge: 'gravel', tint: [0.86, 0.98, 0.84], leaves: 0.1, blades: 0.75, stones: 0.15, damp: 0.6, pools: 0.3, kerb: 2 },
+        strip: { land: ['gravel', 'sand', 'gravel'], verge: 'gravel', tint: [0.86, 0.76, 0.8], leaves: 0, blades: 0.1, stones: 0.3, damp: 0.3, pools: 0.12, kerb: 2 }, // an avenue in the desert
         // the go-kart tracks: dry, sunny, and kerbs to aim at
         kartfarm: { land: ['grass', 'grass', 'mud'], verge: 'mud', tint: [1.02, 0.98, 0.78], leaves: 0.02, blades: 0.9, stones: 0.15, damp: 0.05, pools: 0, kerb: 2 },
         kartscrap: { land: ['mud', 'gravel', 'grass'], verge: 'gravel', tint: [1.0, 0.92, 0.8], leaves: 0, blades: 0.35, stones: 0.5, damp: 0.08, pools: 0, kerb: 2 },

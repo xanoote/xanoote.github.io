@@ -25,7 +25,7 @@
     RTG.rankOf = function (classId) { return RTG.LADDER.indexOf(classId) + 1; };
     RTG.classAbove = function (classId) { const id = RTG.LADDER[RTG.LADDER.indexOf(classId) + 1]; return id === undefined ? null : id; };
     RTG.classBelow = function (classId) { const at = RTG.LADDER.indexOf(classId); return at > 0 ? RTG.LADDER[at - 1] : null; };
-    RTG.POINTS = [10, 8, 6, 5, 4, 3, 2, 1];
+    RTG.POINTS = [10, 8, 6, 5, 4, 3, 2, 1, 0, 0, 0]; // the last three places only exist in the top class
     // Place needed in the table of a 3-race championship to move up a class.
     RTG.QUALIFY_PLACE = 3;
     RTG.JOKER_PENALTY = 8;
@@ -45,7 +45,7 @@
         // Prize in units for a win, per class. Rises a little because later classes demand more upgrades.
         winUnits: [5.0, 5.2, 5.4, 5.6, 5.8, 6.1, 6.4, 6.8, 7.3, 7.8],
         // Share of the win prize by finishing position. The tail is generous so that nobody gets stuck.
-        prizeShare: [1, 0.84, 0.71, 0.60, 0.50, 0.44, 0.39, 0.35],
+        prizeShare: [1, 0.84, 0.71, 0.60, 0.50, 0.44, 0.39, 0.35, 0.35, 0.35, 0.35],
         // Career only: the part of the prize that is really paid, and of the money on the road, in every mode. Until the shop
         // opens there is nothing to buy but repairs, so the first pay is small and a driver arrives there with one or two parts.
         earlyPay: [0.2, 0.26, 0.48],
@@ -99,8 +99,8 @@
         // computer drivers: a beginner needs 1.4 times as long as an expert, so the first classes must leave room for that.
         // pace: share of the car's speed the ace and the slowest driver dare to use. clumsy: chance per bend that the slowest
         // one runs wide or spins; the ace has a quarter of it. band: tempo a rival gives up when far ahead of the best human.
-        acePace: [1, 1, 1, 0.97, 0.97, 0.97, 0.97, 0.91, 0.92, 0.95],
-        tailPace: [0.95, 0.95, 0.90, 0.80, 0.80, 0.80, 0.80, 0.61, 0.61, 0.67],
+        acePace: [1, 1, 1, 0.97, 0.97, 0.97, 0.97, 0.97, 0.92, 0.97],
+        tailPace: [0.95, 0.95, 0.90, 0.80, 0.80, 0.80, 0.80, 0.80, 0.61, 0.80],
         // How pace lies between the two, strong to weak. The third one is already beatable, so a place on the podium is open.
         paceSpread: [0, 0.2, 0.55, 0.65, 0.75, 0.87, 1],
         cupPace: [0, 0, 0.01],      // added in race 2 and 3 of a cup, when the player's first upgrades are on
@@ -110,7 +110,7 @@
         // best human (never above its own pace from the tables above), strong to weak. Accidents do not count, see MATCH in
         // ai.js. floor and limit: laps ahead of the player where a rival begins to give up tempo, and how much at most. The
         // front three hardly do, so whoever throws away ten seconds has lost the podium; the rest can be caught.
-        match: [[1.02, 1, 0.975, 0.955, 0.935, 0.915, 0.88], [1.02, 1, 0.985, 0.97, 0.955, 0.94, 0.91], [1.03, 1.005, 0.985, 0.965, 0.945, 0.92, 0.88], [1.035, 1.01, 0.98, 0.955, 0.925, 0.885, 0.81], [1.04, 1.015, 0.985, 0.96, 0.93, 0.89, 0.82], [1.07, 1.045, 1.025, 1.0, 0.965, 0.915, 0.84], [1.085, 1.045, 1.015, 0.99, 0.95, 0.9, 0.83]],
+        match: [[1.02, 1, 0.975, 0.955, 0.935, 0.915, 0.88], [1.02, 1, 0.985, 0.97, 0.955, 0.94, 0.91], [1.03, 1.005, 0.985, 0.965, 0.945, 0.92, 0.88], [1.035, 1.01, 0.98, 0.955, 0.925, 0.885, 0.81], [1.04, 1.015, 0.985, 0.96, 0.93, 0.89, 0.82], [1.07, 1.045, 1.025, 1.0, 0.965, 0.915, 0.84], [1.085, 1.045, 1.015, 0.99, 0.95, 0.9, 0.83], [1.04, 1.0, 0.975, 0.955, 0.93, 0.89, 0.825], null, [1.045, 1.0, 0.97, 0.95, 0.925, 0.89, 0.825]],
         // The same for somebody slow or new, class 0 to 2: a wider field. keen: the shown pace where it is all this one, and all match.
         gentle: [[1.02, 0.99, 0.94, 0.92, 0.89, 0.86, 0.79], [1.02, 0.995, 0.96, 0.935, 0.91, 0.87, 0.80], [1.025, 0.994, 0.965, 0.94, 0.913, 0.873, 0.80]],
         keen: [0.7, 0.88],
@@ -123,7 +123,7 @@
         aceLift: [[3, 3, 3], [3, 3, 3], [1, 2, 2]],
         // The player's pace as a share of an expert's lap (par, s, stock car). first: what is expected of somebody new. trust:
         // weight of the newest race. fade: pace a player loses when the car gets faster. tempo: a rival's tempo for a share of 1 (power 1.1).
-        learn: { par: [16.8, 19.6, 21.1, 13.1, 13.4, 15.6, 17.8, 21.5, 22.5, 16.6, 17.8, 19.1, 20.5, 18.8, 23.5, 25, 24.3, 23.6, 20.5, 20.6, 21.5], first: 0.72, trust: 0.6, fade: 0.03, tempo: 1.08 },
+        learn: { par: [16.8, 19.6, 21.1, 13.1, 13.4, 15.6, 17.8, 21.5, 22.5, 16.6, 17.8, 19.1, 20.5, 18.8, 23.5, 25, 24.3, 23.6, 20.5, 20.6, 21.5, 21.5, 20.8, 20.6, 21, 21, 21, 21.7, 19.5, 18.9], first: 0.72, trust: 0.6, fade: 0.03, tempo: 1.08 },
         // EASY, NORMAL and HARD: added to pace, factor on clumsy and band, how much of the ease counts, added to match.
         // HARD promises no mercy, so nothing there may depend on how the player is doing.
         difficulty: [
@@ -182,9 +182,9 @@
             base: { accel: 300, top: 285, grip: 820, brake: 420, turn: 4.1, mass: 1.0 }
         },
         {
-            id: 7, name: 'National Rally', short: 'NATIONAL', carName: 'Black Ice', theme: 'winter', drive: 'awd', len: 24, wid: 13, hit: [29, 14],
-            blurb: 'Studs, steel and no feeling in your fingers.',
-            base: { accel: 252, top: 290, grip: 860, brake: 385, turn: 4.1, mass: 1.0 }
+            id: 7, name: 'Formula B', short: 'FORMULA B', carName: 'Paper Plane', theme: 'circuit', drive: 'rwd', len: 27, wid: 14, hit: [36, 16], soft: 0.6,
+            blurb: 'Two wings, four wheels and nothing to hide behind.',
+            base: { accel: 400, top: 385, grip: 1080, brake: 640, turn: 3.9, mass: 0.9 }
         },
         {
             id: 8, name: 'Alpine Rally Tour', short: 'ALPINE', carName: 'Night Shift', theme: 'alpine', drive: 'awd', len: 24, wid: 14, hit: [29, 14],
@@ -192,9 +192,9 @@
             base: { accel: 270, top: 310, grip: 900, brake: 415, turn: 4.2, mass: 1.0 }
         },
         {
-            id: 9, name: 'Desert Raid', short: 'RAID', carName: 'Dune Tyrant', theme: 'desert', drive: 'awd', len: 28, wid: 16, hit: [35, 16.5],
-            blurb: 'Two tons of bad temper, built to flatten the horizon.',
-            base: { accel: 280, top: 330, grip: 920, brake: 440, turn: 4.2, mass: 1.5 }
+            id: 9, name: 'Formula A', short: 'FORMULA A', carName: 'Black Diamond', theme: 'circuit', drive: 'rwd', len: 30, wid: 14, hit: [38, 16], soft: 0.38,
+            blurb: 'The fastest car in the world. Somebody gave you the keys.',
+            base: { accel: 520, top: 470, grip: 1400, brake: 820, turn: 4.0, mass: 0.9 }
         },
         {
             id: 10, name: 'Junior Karts', short: 'JUNIOR KART', carName: 'Pipe Dream', theme: 'farm', drive: 'rwd', len: 18, wid: 12, hit: [24, 16],
@@ -215,7 +215,7 @@
     }
 
     function unit(classId) {
-        return TUNING.unit * Math.pow(TUNING.unitGrowth, RTG.isKart(classId) ? 0 : classId);
+        return TUNING.unit * Math.pow(TUNING.unitGrowth, RTG.isKart(classId) ? 0 : classId > 8 ? classId - 1 : classId); // class 8 is not on the ladder, so its step in the prices is left out
     }
 
     function earlyPay(classId) { return TUNING.earlyPay[classId] || 1; }
@@ -339,8 +339,21 @@
         { id: 4, name: 'White', main: '#dddddd', dark: '#888899', light: '#ffffff' },
         { id: 5, name: 'Orange', main: '#ff7711', dark: '#aa4400', light: '#ffbb66' },
         { id: 6, name: 'Purple', main: '#9933cc', dark: '#551177', light: '#cc88ff' },
-        { id: 7, name: 'Black', main: '#444455', dark: '#222233', light: '#8888aa' }
+        { id: 7, name: 'Black', main: '#444455', dark: '#222233', light: '#8888aa' },
+        // Not for the player to choose: the teams of the top class, the car without a team, and the mate's car in a lighter shade of the player's own colour.
+        { id: 8, name: 'Obsidian', main: '#15161c', dark: '#08080c', light: '#d6e6f4' },
+        { id: 9, name: 'Voltara', main: '#c4e010', dark: '#6a7a08', light: '#eeff88' },
+        { id: 10, name: 'Copperhead', main: '#b8602c', dark: '#5c2c10', light: '#f0a878' },
+        { id: 11, name: 'Velvet Hammer', main: '#5a2a94', dark: '#2c1450', light: '#b898e8' },
+        { id: 12, name: 'Silver', main: '#a8b0bc', dark: '#585e68', light: '#e8eef6' }
     ];
+    RTG.PAINTS = 8; // so many of them can be chosen
+    RTG.MATE_COLOR = 13; // + the player's own
+    RTG.COLORS.slice(0, RTG.PAINTS).forEach(function (own) {
+        const part = function (hex, to, k) { return '#' + [1, 3, 5].map(function (at) { return Math.round(parseInt(hex.substr(at, 2), 16) * (1 - k) + to * k).toString(16).padStart(2, '0'); }).join(''); };
+        const pale = own.id === 4; // white gets darker
+        RTG.COLORS.push({ id: RTG.MATE_COLOR + own.id, name: own.name + ' 2', main: part(own.main, pale ? 90 : 255, 0.42), dark: part(own.dark, 60, 0.3), light: part(own.light, 255, 0.4) });
+    });
 
     // ------------------------------------------------------------------ COUNTRIES
     // flag = { w: 12, h: 8, colors: { letter: '#rrggbb' }, rows: [8 strings of 12 letters] }, ready to draw pixel by pixel.
@@ -1097,6 +1110,7 @@
     // The top class. teams: two drivers each. mates: one of them is chosen by the player. wildcards: one more car, another driver every
     // championship; the mates who were not chosen are wildcards, too.
     // RTG.opponents(..., { grid: 11, mate: id }) gives ten rivals: the four teams, the mate and a wildcard. Without grid it stays at seven.
+    RTG.fieldSize = function (classId) { return classId === RTG.TEAMS.classId ? RTG.TEAMS.grid : 8; };
     RTG.TEAMS = {
         classId: 9, grid: 11,
         list: [
@@ -1106,6 +1120,13 @@
             { id: 'velvet', name: 'Velvet Hammer', drivers: ['reorge', 'larles'], colors: ['#4c2278', '#c4cad4'] }
         ],
         mates: ['baltteri', 'sarlos', 'percio'],
+        // What the player reads, and what is behind it: aggression against others, pay = times the normal share, form = speed on the day.
+        mateInfo: {
+            baltteri: { words: ['STEADY', 'LEAVES YOU ROOM IN EVERY CORNER.'], aggression: 0.05 },
+            sarlos: { words: ['CLEVER', 'EARNS DOUBLE MONEY FOR THE TEAM.'], pay: 2 },
+            percio: { words: ['FAST', 'THE QUICKEST OF THE THREE. RACES YOU, TOO.'], form: 0.18, aggression: 0.7 }
+        },
+        mateShare: 0.15,    // of the prize for the place of the second car
         wildcards: ['gierre', 'alexander', 'boliver', 'hico', 'arvid', 'kandrea', 'hisack', 'canco', 'liam', 'babriel', 'osteban']
     };
 
@@ -1299,7 +1320,7 @@
         cast.forEach(function (driver) {
             if (result[driver.id] !== undefined) return;
             // More cars than colours: they come round again. The cars of a team have its paint anyway, see RTG.TEAMS.
-            const free = RTG.COLORS.find(function (color) { return !used[color.id]; }) || RTG.COLORS[cast.indexOf(driver) % RTG.COLORS.length];
+            const free = RTG.COLORS.slice(0, RTG.PAINTS).find(function (color) { return !used[color.id]; }) || RTG.COLORS[cast.indexOf(driver) % RTG.PAINTS];
             used[free.id] = true;
             result[driver.id] = free.id;
         });
@@ -1359,11 +1380,15 @@
         const dropped = humans === 2 && !large ? byStanding[4] : null;
         const field = byStanding.filter(function (driver) { return driver !== dropped; });
         const colors = castColors(field, (humanColors || [0, 1]).slice(0, humans));
+        if (large) field.forEach(function (driver) {
+            const team = RTG.TEAMS.list.findIndex(function (t) { return t.drivers.indexOf(driver.id) >= 0; });
+            colors[driver.id] = team >= 0 ? 8 + team : RTG.TEAMS.mates.indexOf(driver.id) >= 0 && humans === 1 && driver.id === (options.mate || RTG.TEAMS.mates[0]) ? RTG.MATE_COLOR + ((humanColors || [0])[0] || 0) : 12;
+        });
 
         const form = {};
         field.forEach(function (driver) {
             const swing = noise(raceIndex, RTG.DRIVERS.indexOf(world ? driver : DRIVER_BY_ID[driver.seat] || driver)) * 2 - 1;
-            form[driver.id] = driver.skill + swing * (kart ? 0.02 : TUNING.form) + (homeGround(driver, classId) - 1) * TUNING.homeForm;
+            form[driver.id] = driver.skill + swing * (kart ? 0.02 : TUNING.form) + (homeGround(driver, classId) - 1) * TUNING.homeForm + (large && driver.id === options.mate && RTG.TEAMS.mateInfo[driver.id].form || 0);
         });
         field.sort(function (a, b) { return form[b.id] - form[a.id]; });
 
@@ -1409,7 +1434,7 @@
                 limit: match ? at(TUNING.limit, slot) : 0,
                 hold: match && slot < 3 ? TUNING.hold : 0,
                 slow: slow ? slow.late : 0,
-                aggression: driver.aggression,
+                aggression: large && driver.id === options.mate && RTG.TEAMS.mateInfo[driver.id].aggression || driver.aggression,
                 consistency: wet && driver.slow ? 0.95 : driver.consistency,
                 upgrades: rivalUpgrades(driver, classId, slot, levels),
                 weapons: rivalWeapons(driver, classId, shots),

@@ -987,7 +987,7 @@
             ctx.beginPath();
             ctx.arc(x + p[0], y + p[1], r + 0.8, 0, TAU);
             ctx.fill();
-            ctx.fillStyle = (color && color.main) || '#fff';
+            ctx.fillStyle = (color && (color.id === 8 ? color.light : color.main)) || '#fff';
             ctx.beginPath();
             ctx.arc(x + p[0], y + p[1], r, 0, TAU);
             ctx.fill();
@@ -1304,6 +1304,8 @@
         ctx.lineJoin = 'round';
         const race = f.race;
         const car = f.car;
+        if (f.race.track.scene === 'strip' && RTG.topClass) RTG.topClass.neon(ctx, v, f.race, f.car, function (x, y) { return seenAt(f, x, y); }, f.place.scale, f.race.time, f.calm);
+        if (f.race.phase === 'countdown' && f.race.track.weather === 'rain' && RTG.TEAMS && f.race.cars.length >= RTG.TEAMS.grid) write(ctx, RTG.BOLL.grid, v.w / 2, v.h * 0.72, 12, PAINT, 'center', 0.3);
         drawNames(ctx, v, f);
         drawLock(ctx, v, f);
         drawPlace(ctx, v, f);
