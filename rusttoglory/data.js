@@ -110,10 +110,11 @@
         // best human (never above its own pace from the tables above), strong to weak. Accidents do not count, see MATCH in
         // ai.js. floor and limit: laps ahead of the player where a rival begins to give up tempo, and how much at most. The
         // front three hardly do, so whoever throws away ten seconds has lost the podium; the rest can be caught.
-        match: [[1.02, 1, 0.975, 0.955, 0.935, 0.915, 0.88], [1.02, 1, 0.985, 0.97, 0.955, 0.94, 0.91], [1.03, 1.005, 0.985, 0.965, 0.945, 0.92, 0.88], [1.035, 1.01, 0.98, 0.955, 0.925, 0.885, 0.81], [1.04, 1.015, 0.985, 0.96, 0.93, 0.89, 0.82], [1.07, 1.045, 1.025, 1.0, 0.965, 0.915, 0.84], [1.085, 1.045, 1.015, 0.99, 0.95, 0.9, 0.83], [1.04, 1.0, 0.975, 0.955, 0.93, 0.89, 0.825], null, [1.045, 1.0, 0.97, 0.95, 0.925, 0.89, 0.825]],
+        match: [[1.02, 1, 0.975, 0.955, 0.94, 0.925, 0.895], [1.02, 1, 0.985, 0.97, 0.955, 0.94, 0.91], [1.03, 1.005, 0.985, 0.965, 0.945, 0.92, 0.88], [1.035, 1.01, 0.98, 0.955, 0.925, 0.885, 0.81], [1.04, 1.015, 0.985, 0.96, 0.93, 0.89, 0.82], [1.07, 1.045, 1.025, 1.0, 0.965, 0.915, 0.84], [1.085, 1.045, 1.015, 0.99, 0.95, 0.9, 0.83], [1.04, 1.0, 0.975, 0.955, 0.93, 0.89, 0.825], null, [1.045, 1.0, 0.97, 0.95, 0.925, 0.89, 0.825]],
         // The same for somebody slow or new, class 0 to 2: a wider field. keen: the shown pace where it is all this one, and all match.
-        gentle: [[1.02, 0.99, 0.94, 0.92, 0.89, 0.86, 0.79], [1.02, 0.995, 0.96, 0.935, 0.91, 0.87, 0.80], [1.025, 0.994, 0.965, 0.94, 0.913, 0.873, 0.80]],
+        gentle: [[1.02, 0.99, 0.95, 0.93, 0.91, 0.89, 0.86], [1.02, 0.995, 0.96, 0.935, 0.91, 0.87, 0.80], [1.025, 0.994, 0.965, 0.94, 0.913, 0.873, 0.80]],
         keen: [0.7, 0.88],
+        opener: -0.015,     // added to match in the very first car race
         floor: [0.05, 0.05, 0.05, 0.15, 0, -0.1, -0.2],
         limit: [0, 0, 0, 0.18, 0.18, 0.18, 0.18],
         // hold: what the front three come down to when a third of a lap further ahead, times the player's clean pace: enough for
@@ -133,9 +134,9 @@
         // Go-karts: no money, no parts, no shots, and rivals who drive a clean, calm race. The numbers mean the same as in the
         // tables above; the lists hold one value per slot, strong to weak, or per race.
         karts: {
-            10: { aceSkill: 0.62, tailSkill: 0.24, acePace: 1, tailPace: 0.86, clumsy: 0.05, band: 0.2, pace: 7,
+            10: { aceSkill: 0.62, tailSkill: 0.24, acePace: 1, tailPace: 0.86, clumsy: 0.05, band: 0.2, pace: 10,
                 match: [1.0, 0.99, 0.985, 0.975, 0.945, 0.9, 0.8], race: [-0.005, 0, 0, 0.01, 0.01], first: 0.86, par: [36.1, 37.2, 39.2, 37.6, 40] },
-            11: { aceSkill: 0.66, tailSkill: 0.26, acePace: 1, tailPace: 0.86, clumsy: 0.05, band: 0.18, pace: 8,
+            11: { aceSkill: 0.66, tailSkill: 0.26, acePace: 1, tailPace: 0.86, clumsy: 0.05, band: 0.18, pace: 11,
                 match: [1.005, 1.0, 0.99, 0.975, 0.94, 0.89, 0.8], race: [0, -0.02], first: 0.815, par: [28.7, 31.9] }
         },
         ease: { max: 6, pace: 0.025, band: 0.02, match: 0.015, levels: 0.6, shots: 0.3, step: [-1, -0.6, -0.3, 0.4, 0.9, 1, 1.1, 1.2] }
@@ -1342,6 +1343,13 @@
             return value > 0 ? Math.max(0.3, Math.min(1.2, value)) : 0;
         });
     };
+    // Careers saved before 28 December 2026 kept the karts' pace in the places of classes 7 and 8. Before those classes it can only be that.
+    RTG.oldPaces = function (paces, raceIndex) {
+        const list = RTG.cleanPaces(paces), classId = RTG.classOf(raceIndex);
+        if ((classId < 7 || TUNING.karts[classId]) && !list[CAR_PACES] && !list[CAR_PACES + 1]) list.splice(CAR_PACES, 2, list[7], list[8]);
+        if (classId < 7 || TUNING.karts[classId]) list[7] = list[8] = 0;
+        return list;
+    };
     RTG.learnPace = function (paces, raceIndex, laps) {
         const list = RTG.cleanPaces(paces), kart = TUNING.karts[RTG.classOf(raceIndex)];
         const classId = kart ? kart.pace : RTG.classOf(raceIndex), par = kart ? kart.par[RTG.raceInCup(raceIndex)] : TUNING.learn.par[raceIndex];
@@ -1415,7 +1423,7 @@
             const share = at(TUNING.slotSpread, slot);
             const levels = stock || kart ? 0 : Math.max(0, Math.round((aceLevels + (!hard && TUNING.aceLift[classId] ? TUNING.aceLift[classId][race] : 0)) * at(TUNING.slotLevels, slot) - ease.levels * mercy));
             const shots = kart ? 0 : Math.max(0, Math.round(driver.aggression * TUNING.rivalShots[classId] - ease.shots * mercy));
-            const match = hard ? 0 : kart ? at(kart.match, slot) + kart.race[race] + level.match - ease.match * mercy : TUNING.match[classId] ? mix(at(TUNING.gentle[classId] || TUNING.match[classId], slot), at(TUNING.match[classId], slot), keen) + level.match - ease.match * mercy : 0;
+            const match = hard ? 0 : kart ? at(kart.match, slot) + kart.race[race] + level.match - ease.match * mercy : TUNING.match[classId] ? mix(at(TUNING.gentle[classId] || TUNING.match[classId], slot), at(TUNING.match[classId], slot), keen) + (raceIndex === 0 ? TUNING.opener : 0) + level.match - ease.match * mercy : 0;
             const pace = kart ? mix(kart.acePace, kart.tailPace, at(TUNING.paceSpread, slot)) + level.pace : hard ? (stock ? TUNING.hardStock[classId] : 1) : mix(TUNING.acePace[classId], TUNING.tailPace[classId], at(TUNING.paceSpread, slot)) + TUNING.cupPace[race] + level.pace;
             const clumsy = hard ? 0 : (kart ? kart.clumsy : TUNING.clumsy[classId]) * mix(0.25, 1, share) * level.clumsy;
             const band = hard ? 0 : (kart ? kart.band : TUNING.band[classId]) * level.band;

@@ -135,7 +135,7 @@
             retries: isInt(raw.retries, 0, 99999) ? raw.retries : 0,
             difficulty: isInt(raw.difficulty, 0, 2) ? raw.difficulty : 1,
             ease: RTG.cleanEase ? RTG.cleanEase(raw.ease) : 0,
-            paces: RTG.cleanPaces ? RTG.cleanPaces(raw.paces) : [],
+            paces: RTG.oldPaces ? RTG.oldPaces(raw.paces, raw.raceIndex) : [],
             mate: RTG.TEAMS.mates.includes(raw.mate) ? raw.mate : null // who drives the second car of the team in the top class
         };
     }
