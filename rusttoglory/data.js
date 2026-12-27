@@ -122,6 +122,15 @@
         hold: 0.85,
         // Levels on the rivals' cars there, for the ace in race 1, 2 and 3 (not on HARD).
         aceLift: [[3, 3, 3], [3, 3, 3], [1, 2, 2]],
+        // Against somebody quick the rivals' own best is not enough to follow `match`. From a shown pace of `from` to `to` these are added
+        // bit by bit, per class: skill and pace of the ace and the slowest, and levels on the ace's car in race 1, 2 and 3.
+        // Not on HARD, which never looks at the player.
+        quick: {
+            3: { from: 0.9, to: 1, ace: 0.22, tail: 0.14, acePace: 0.03, tailPace: 0.1, levels: [1, 4, 4] },
+            4: { from: 1, to: 1.06, ace: 0.25, tail: 0.14, acePace: 0.03, tailPace: 0.1, levels: [1, 4, 4] },
+            5: { from: 1, to: 1.06, ace: 0.16, tail: 0.1, acePace: 0.02, tailPace: 0.05, levels: [1, 2, 3] },
+            6: { from: 1, to: 1.06, ace: 0.2, tail: 0.1, acePace: 0.02, tailPace: 0.05, levels: [1, 3, 3] }
+        },
         // The player's pace as a share of an expert's lap (par, s, stock car). first: what is expected of somebody new. trust:
         // weight of the newest race. fade: pace a player loses when the car gets faster. tempo: a rival's tempo for a share of 1 (power 1.1).
         learn: { par: [16.8, 19.6, 21.1, 13.1, 13.4, 15.6, 17.8, 21.5, 22.5, 16.6, 17.8, 19.1, 20.5, 18.8, 23.5, 25, 24.3, 23.6, 20.5, 20.6, 21.5, 21.5, 20.8, 20.6, 21, 21, 21, 21.7, 19.5, 18.9], first: 0.72, trust: 0.6, fade: 0.03, tempo: 1.08 },
@@ -174,7 +183,7 @@
         },
         {
             id: 5, name: 'British Touring', short: 'BRITISH', carName: 'Elbow Room', theme: 'circuit', drive: 'rwd', len: 24, wid: 14, hit: [32, 18], soft: 0.72, // soft: share of the damage a hit does; built for banging doors
-            blurb: 'Short, round and wide. Nobody here is shy of a door.',
+            blurb: 'Low, wide and winged. Nobody here is shy of a door.',
             base: { accel: 262, top: 280, grip: 590, brake: 385, turn: 3.7, mass: 1.0 }
         },
         {
@@ -1401,15 +1410,18 @@
         field.sort(function (a, b) { return form[b.id] - form[a.id]; });
 
         const level = TUNING.difficulty[options && options.difficulty] || TUNING.difficulty[1];
-        const ace = kart ? kart.aceSkill + (level.skill || 0) : TUNING.aceSkill[classId];
-        const tail = kart ? kart.tailSkill + (level.skill || 0) : TUNING.tailSkill[classId];
+        let ace = kart ? kart.aceSkill + (level.skill || 0) : TUNING.aceSkill[classId];
+        let tail = kart ? kart.tailSkill + (level.skill || 0) : TUNING.tailSkill[classId];
         // A career asks with paces. Nobody on that grid has parts while the player cannot buy any.
         const career = !!(options && options.paces), stock = career && classId < (RTG.PARTS_FROM || 0);
-        const aceLevels = kart ? 0 : TUNING.aceLevels[classId][race];
+        let aceLevels = kart ? 0 : TUNING.aceLevels[classId][race];
         const hard = level.hard && !kart; // the karts follow the player's own pace on every level, on hard they are just quicker
         const mercy = RTG.cleanEase(options && options.ease) * level.ease, ease = TUNING.ease;
         const shown = hard ? 0 : expectedPace(options && options.paces, classId);
         const mix = function (from, to, share) { return from + (to - from) * share; };
+        const more = career && !kart && TUNING.quick[classId] || null;
+        const speedy = !more || hard ? 0 : Math.max(0, Math.min(1, (shown - more.from) / (more.to - more.from)));
+        if (more) { ace += more.ace * speedy; tail += more.tail * speedy; aceLevels += more.levels[race] * speedy; }
         const keen = Math.max(0, Math.min(1, ((shown || TUNING.learn.first) - TUNING.keen[0]) / (TUNING.keen[1] - TUNING.keen[0])));
         const round3 = function (value) { return Math.round(value * 1000) / 1000; };
         // Whoever is slow by nature has the last place of the list, whatever the day's form says. In rain it is the first one, with all
@@ -1424,7 +1436,7 @@
             const levels = stock || kart ? 0 : Math.max(0, Math.round((aceLevels + (!hard && TUNING.aceLift[classId] ? TUNING.aceLift[classId][race] : 0)) * at(TUNING.slotLevels, slot) - ease.levels * mercy));
             const shots = kart ? 0 : Math.max(0, Math.round(driver.aggression * TUNING.rivalShots[classId] - ease.shots * mercy));
             const match = hard ? 0 : kart ? at(kart.match, slot) + kart.race[race] + level.match - ease.match * mercy : TUNING.match[classId] ? mix(at(TUNING.gentle[classId] || TUNING.match[classId], slot), at(TUNING.match[classId], slot), keen) + (raceIndex === 0 ? TUNING.opener : 0) + level.match - ease.match * mercy : 0;
-            const pace = kart ? mix(kart.acePace, kart.tailPace, at(TUNING.paceSpread, slot)) + level.pace : hard ? (stock ? TUNING.hardStock[classId] : 1) : mix(TUNING.acePace[classId], TUNING.tailPace[classId], at(TUNING.paceSpread, slot)) + TUNING.cupPace[race] + level.pace;
+            const pace = kart ? mix(kart.acePace, kart.tailPace, at(TUNING.paceSpread, slot)) + level.pace : hard ? (stock ? TUNING.hardStock[classId] : 1) : mix(TUNING.acePace[classId] + (more ? more.acePace * speedy : 0), TUNING.tailPace[classId] + (more ? more.tailPace * speedy : 0), at(TUNING.paceSpread, slot)) + TUNING.cupPace[race] + level.pace;
             const clumsy = hard ? 0 : (kart ? kart.clumsy : TUNING.clumsy[classId]) * mix(0.25, 1, share) * level.clumsy;
             const band = hard ? 0 : (kart ? kart.band : TUNING.band[classId]) * level.band;
             return {

@@ -23,6 +23,7 @@
     const ZOOM_NEAR = 1.6;      // standing still, compared with the old view
     const ZOOM_FAR = 1.28;      // at the top speed of the first cars (170)
     const ZOOM_FAST = 1.1;      // for the fastest cars of the late classes (330)
+    const ZOOM_CLASS = { 3: 0.88, 4: 0.85 }; // Rallycross and Swedish touring: cars look large there, so the camera hangs higher
     const BUILD_MS = 5;         // time per frame for loading that is left over
     const SLOW_MS = 21;         // frames longer than this for a while lower the quality
     const SHARPNESS = [0.66, 0.8, 1]; // share of the full resolution, by quality
@@ -990,7 +991,7 @@
                 dy += (car.vy / speed - dy) * k;
             }
             // Fast cars see further: the picture steps back with speed
-            const zoomGoal = (ZOOM_NEAR + (ZOOM_FAR - ZOOM_NEAR) * clamp(speed / 170, 0, 1) + (ZOOM_FAST - ZOOM_FAR) * clamp((speed - 170) / 160, 0, 1));
+            const zoomGoal = (ZOOM_NEAR + (ZOOM_FAR - ZOOM_NEAR) * clamp(speed / 170, 0, 1) + (ZOOM_FAST - ZOOM_FAR) * clamp((speed - 170) / 160, 0, 1)) * (ZOOM_CLASS[car.entry.classId] || 1);
             // Race circuits: up and down the picture is short, so it steps back further there, and the car sits closer to the edge behind it
             const rush = track.theme === 'circuit' ? clamp((speed - 180) / 90, 0, 1) * clamp((Math.abs(dy) - 0.5) / 0.4, 0, 1) : 0;
             if (cam.car !== view.car || cam.w !== view.w || cam.h !== view.h || cam.race !== race) {
