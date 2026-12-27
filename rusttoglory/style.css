@@ -122,6 +122,11 @@ canvas {
 .driftonly .pad.brake { display: none; }
 .driftonly .pad.hand { right: var(--edge); bottom: var(--floor); width: var(--steer); height: var(--steer); }
 
+/* Go-karts: steer and gas. */
+.pad.gas { display: none; right: var(--edge); bottom: var(--floor); width: var(--steer); height: var(--steer); --edge-hi: #9fd86a; }
+.kart .pad.gas { display: block; }
+.kart .pad.brake, .kart .pad.hand { display: none; }
+
 /* Things for quiet moments: small, and away from where the thumbs rest. */
 .pad.small { width: 48px; height: 40px; font-size: 11px; bottom: calc(var(--floor) + 2 * var(--size) + 28px); }
 .pad.map { left: calc(var(--edge) + var(--size) + 16px); }

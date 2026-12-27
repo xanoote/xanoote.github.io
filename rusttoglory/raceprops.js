@@ -110,9 +110,17 @@
         trunk0: [6, 1654, 48, 48, 6, 6, 60.43, 0, 2.3],
         trunk1: [60, 1654, 48, 48, 6, 6, 60.43, 0, 2.3],
         trunk2: [114, 1654, 48, 48, 6, 6, 60.43, 0, 2.3],
-        rail: [168, 1654, 182, 42, 26, 6, 6.95, 0, 12.6]
+        rail: [168, 1654, 182, 42, 26, 6, 6.95, 0, 12.6],
+        // drawn in code by circuitArt() below the baked picture
+        pits0: [6, 1734, 370, 230, 74, 46, 22, 0, 0], pits1: [382, 1734, 370, 230, 74, 46, 22, 0, 0], stand0: [758, 1734, 370, 230, 74, 46, 27, 0, 0], stand1: [1134, 1734, 370, 230, 74, 46, 27, 0, 0],
+        post0: [1510, 1734, 168, 168, 24, 24, 18, 0, 0], armco0: [1684, 1734, 120, 40, 15, 5, 7.5, 0, 0], tyrewall0: [1684, 1780, 104, 96, 13, 12, 9, 0, 0], tyrewall1: [1794, 1780, 104, 96, 13, 12, 9, 0, 0],
+        pitwall0: [1810, 1734, 120, 40, 15, 5, 8, 0, 0], gantry0: [6, 1970, 660, 80, 132, 16, 9, 0, 0],
+        steam0: [672, 1970, 260, 80, 65, 20, 15, 0, 0], stack0: [938, 1970, 80, 80, 26, 26, 46, 0, 0], heap0: [1024, 1970, 152, 80, 38, 20, 11, 0, 0], millstone0: [1904, 1780, 110, 110, 22, 22, 6, 0, 0],
+        pits2: [6, 2056, 370, 230, 74, 46, 22, 0, 0], pits3: [382, 2056, 370, 230, 74, 46, 22, 0, 0], pits4: [758, 2056, 370, 230, 74, 46, 22, 0, 0],
+        mill0: [1134, 2056, 340, 224, 100, 66, 30, 0, 0], power0: [1480, 2056, 340, 224, 100, 66, 34, 0, 0], tank0: [1826, 2056, 216, 216, 54, 54, 20, 0, 0]
+, straw0: [1184, 1972, 144, 76, 22, 11.6, 7, 0, 0], straw1: [1334, 1972, 144, 76, 22, 11.6, 7, 0, 0]
     }; // name: [x, y, w, h, width and depth in world px, height, tree]
-    const TAU = Math.PI * 2;
+    const TAU = Math.PI * 2, EXTRA = 566; // rows added below the baked picture
     const FLOATS = 24;
     const MAX = 1400;             // things drawn in one layer of one view
     const MAX_LIGHTS = 12;
@@ -315,7 +323,8 @@
         tree: ['dead0', 'dead1', 'dead2', 'spruce1'], pine: ['spruce0', 'oldpine0', 'spruce2', 'oldpine1', 'spruce1', 'oldpine0'], snowpine: ['spruce0', 'spruce2', 'oldpine1', 'spruce1'],
         sapling: ['sapling'], palm: ['palm0', 'palm1'], cactus: ['cactus0', 'cactus1'], bush: ['fern0', 'bush0', 'fern1', 'bush1', 'fern0', 'bush2'],
         bale: ['crib0', 'tyres1', 'crib1', 'crib4', 'tyres2', 'crib2', 'drum2', 'tyrefire'], truck: ['truck0', 'truck1'], wreck: ['wreck0', 'wreck1', 'wreck2', 'wreck3'],
-        barn: ['barn0', 'barn1'], house: ['house0', 'house1'], tent: ['gen', 'boiler', 'cont', 'camp', 'kiosk'], crowd: ['crowd']
+        barn: ['barn0', 'barn1'], house: ['house0', 'house1'], tent: ['gen', 'boiler', 'cont', 'camp', 'kiosk'], crowd: ['crowd'],
+        pits: ['pits0', 'pits1', 'pits2', 'pits3', 'pits4'], mill: ['mill0'], power: ['power0'], tank: ['tank0'], steam: ['steam0'], stack: ['stack0'], heap: ['heap0'], millstone: ['millstone0'], stand: ['stand0', 'stand1'], post: ['post0'], armco: ['armco0'], tyrewall: ['tyrewall0', 'tyrewall0', 'tyrewall1'], pitwall: ['pitwall0'], gantry: ['gantry0']
     };
     const OWN = {
         forest: { house: ['trailer'], tent: ['kiosk'], tree: ['dead0', 'dead1', 'spruce1', 'dead2'] },
@@ -329,19 +338,41 @@
         alpine: { house: ['house0', 'house1', 'trailer'], tent: ['boiler'], tyres: ['tyres0', 'tyres1', 'tyres2'] },
         desert: { rock: ['sandrock0', 'sandrock1', 'sandrock2'], tent: ['camp', 'gen', 'cont', 'boiler'], bush: ['bush1', 'bush2'] },
     };
+    // Race circuits: track.scene says where they lie
+    OWN.park = { tent: ['cont', 'gen', 'kiosk'], bush: ['bush1', 'bush0'], tree: ['spruce1', 'spruce0'] };
+    OWN.mill = { tent: ['kiosk', 'cont', 'gen'], bush: ['bush0', 'bush1', 'fern0'], tree: ['dead0', 'spruce1', 'dead1', 'dead2'], house: ['house1', 'house0'], barn: ['barn1', 'barn0'] };
+    OWN.boiler = { tent: ['boiler', 'gen', 'cont'], bush: ['bush1', 'bush2'], barrel: ['drum0', 'pipes', 'drum1', 'engine', 'drum2'], house: ['house0'] };
+    OWN.runway = { tent: ['cont', 'gen'], bush: ['bush1', 'bush2'], barrel: ['drum0', 'drum1', 'drum2'], tree: ['dead0'] };
+    OWN.hedge = { tent: ['kiosk', 'camp'], bush: ['bush0', 'bush1', 'fern0'], tree: ['spruce1', 'spruce0', 'dead1'], house: ['house1', 'house0'], barn: ['barn1', 'barn0'] };
+    OWN.drizzle = { tent: ['cont', 'kiosk'], bush: ['bush0', 'fern0', 'bush1'], tree: ['dead0', 'spruce1', 'dead2'], house: ['house0', 'house1'] };
+    // Go-kart tracks: straw and tyres, nothing that burns or glows
+    const DRY = { tyres: ['tyres0', 'tyres1', 'tyres1', 'tyres2'], barrel: ['drum0', 'drum1', 'drum2'], bale: ['straw0', 'straw1'], bush: ['bush0', 'bush1', 'bush2'], wreck: ['wreck0', 'wreck1', 'wreck2', 'wreck3'], tree: ['dead0', 'spruce1', 'dead1'] };
+    const KART_BEND = ['straw0', 'straw1', 'tyres0', 'straw0', 'tyres1', 'straw1', 'straw0', 'tyres2'];
+    OWN.kartfarm = Object.assign({}, DRY, { house: ['trailer', 'house1'], tent: ['kiosk'] });
+    OWN.kartscrap = Object.assign({}, DRY, { house: ['trailer'], tent: ['kiosk', 'cont'] });
+    OWN.kartfactory = Object.assign({}, DRY, { tent: ['cont', 'gen', 'kiosk'] });
+    OWN.kartpit = Object.assign({}, DRY, { tent: ['kiosk', 'cont'], rock: ['rock0', 'rock1', 'rock2'] });
+    OWN.kartair = Object.assign({}, DRY, { tent: ['kiosk', 'cont', 'camp'] });
+    const BIG = { pits: 1, stand: 1, post: 1, gantry: 1, mill: 1, power: 1, tank: 1, steam: 1, stack: 1, heap: 1, millstone: 1 };
+    const ROW = { armco: 1, tyrewall: 1, pitwall: 1 };
     OWN.quarry.rock = ['rock0', 'sandrock1', 'rock1', 'rock2'];
     // The outside of a bend: one tube, one fire, the rest dead tyres and scrap
     const BEND = ['neon0', 'tyres1', 'crib0', 'tyrefire', 'tyres2', 'neon0', 'crib4', 'tyres0', 'neon1', 'tyres1', 'crib1', 'tyrefire', 'drum2'];
     const SOFT = {
         forest: [['fern0', 4], ['fern1', 3], ['sapling', 14], ['litter0', 1], ['litter1', 1], ['bush0', 1]], farm: [['litter0', 1], ['litter1', 2], ['bush1', 4], ['bush2', 3]], field: [['litter0', 1], ['litter1', 2], ['bush0', 3], ['bush1', 3], ['fern1', 2]],
-        club: [['litter0', 2], ['litter1', 3], ['bush0', 3], ['bush1', 2]], quarry: [['litter0', 2], ['litter1', 3], ['bush1', 3]], stadium: [['litter0', 2], ['litter1', 3], ['bush1', 1]], mountain: [['fern1', 2], ['sapling', 4], ['bush0', 3], ['bush1', 2], ['litter0', 1]],
+        circuit: [['litter0', 1], ['litter1', 1], ['bush1', 3]], mill: [['litter0', 1], ['litter1', 1], ['bush0', 3], ['fern0', 3], ['bush1', 3]], boiler: [['litter0', 3], ['litter1', 4], ['bush1', 2]], club: [['litter0', 2], ['litter1', 3], ['bush0', 3], ['bush1', 2]], quarry: [['litter0', 2], ['litter1', 3], ['bush1', 3]], stadium: [['litter0', 2], ['litter1', 3], ['bush1', 1]], mountain: [['fern1', 2], ['sapling', 4], ['bush0', 3], ['bush1', 2], ['litter0', 1]],
         winter: [['bush1', 2], ['sapling', 5], ['litter0', 1]], alpine: [['bush1', 2], ['sapling', 3], ['litter1', 1]], desert: [['bush1', 5], ['bush2', 2], ['litter0', 1], ['litter1', 2]]
     };
-    const SOFT_DENSITY = { forest: 7.5, mountain: 3.4, farm: 2.2, field: 2.6, club: 2.2, quarry: 2, desert: 2, stadium: 1.1, winter: 2.2, alpine: 1.6 };
+    SOFT.kartfarm = [['litter0', 1], ['bush1', 3], ['bush2', 3], ['fern1', 1]]; SOFT.kartair = [['litter0', 1], ['bush1', 3], ['bush0', 2]];
+    SOFT.kartscrap = SOFT.kartfactory = [['litter0', 2], ['litter1', 3], ['bush1', 3]]; SOFT.kartpit = [['litter1', 2], ['bush1', 3]];
+    SOFT.runway = SOFT.circuit; SOFT.hedge = SOFT.drizzle = SOFT.mill;
+    const SOFT_DENSITY = { runway: 0.6, hedge: 1.2, drizzle: 1, kartfarm: 1.8, kartair: 1.4, kartscrap: 1.8, kartfactory: 1.5, kartpit: 1.2, circuit: 0.35, mill: 0.7, boiler: 0.8, forest: 7.5, mountain: 3.4, farm: 2.2, field: 2.6, club: 2.2, quarry: 2, desert: 2, stadium: 1.1, winter: 2.2, alpine: 1.6 };
 
     const PINK = [1, 0.12, 0.42], FIRE = [1, 0.42, 0.1], AMBER = [1, 0.6, 0.18], WARM = [1, 0.82, 0.55], CYAN = [0.15, 0.75, 1], ACID = [0.45, 1, 0.15], RED = [1, 0.1, 0.06];
     // Lights in the thing's own axes: x, y, z, colour, radius, strength, kind (steady, fire, neon, blink)
     const LAMPS = {
+        gantry0: [[-14, 5, 27, RED, 70, 0.8, 'start'], [14, 5, 27, RED, 70, 0.8, 'start']], pits0: [[-12, 25, 9, WARM, 60, 0.7, 'steady']], pits1: [[14, 25, 9, WARM, 60, 0.7, 'steady']], pits3: [[14, 25, 9, WARM, 60, 0.7, 'steady']],
+        mill0: [[-20, 34, 12, WARM, 90, 1, 'steady'], [30, 35, 12, AMBER, 70, 0.9, 'neon']], power0: [[-30, 35, 14, FIRE, 95, 1.3, 'fire'], [26, 35, 14, WARM, 80, 0.9, 'steady']], tank0: [[0, 27, 14, RED, 50, 0.7, 'blink']], steam0: [[-31, 4, 6, FIRE, 70, 1.1, 'fire']],
         fire: [[0, 0, 15, FIRE, 95, 1.5, 'fire']], tyrefire: [[0, 0, 12, FIRE, 120, 1.9, 'fire']], trailer: [[0, 12, 12, PINK, 95, 1.7, 'neon']], kiosk: [[0, 11, 12, PINK, 85, 1.6, 'neon']],
         barn0: [[-15, 27, 18, PINK, 100, 1.5, 'neon']], barn1: [[-22, 26, 15, AMBER, 80, 1.1, 'steady']], house0: [[-6, 24, 15, AMBER, 95, 1.3, 'neon'], [28, -12, 15, WARM, 80, 1.1, 'steady']],
         house1: [[-11, 19, 13, CYAN, 100, 1.5, 'neon'], [27, -16, 12, AMBER, 60, 0.8, 'steady']], cont: [[-6, 12, 11, ACID, 85, 1.2, 'neon'], [12, 11, 11, WARM, 50, 0.6, 'steady']],
@@ -353,20 +384,20 @@
     const VENTS = {
         jfire: [[0, -4, 11, 'fire', 0.6]], jboiler: [[2, -9, 12, 'steam', 0.8]], jgen: [[-2, -9, 12, 'smoke', 0.8]],
         fire: [[0, 0, 11, 'fire', 0.8]], tyrefire: [[0, 0, 5, 'fire', 1.2], [-3, -3, 7, 'smoke', 1]], barn0: [[19, -12, 38, 'smoke', 1], [25, -12, 34, 'steam', 0.5]], house0: [[14, -10, 42, 'smoke', 1], [14, -3, 38, 'steam', 0.8], [-26, 12, 8, 'steam', 0.7]],
-        house1: [[17, -1, 36, 'smoke', 0.6]], gen: [[11, 6, 16, 'smoke', 1]], boiler: [[5.6, 0, 26, 'smoke', 0.8], [14, -4, 3, 'steam', 0.9]], pipes: [[-11, -2, 5, 'steam', 0.5]], engine: [[0, 0, 9, 'steam', 0.3]]
+        house1: [[17, -1, 36, 'smoke', 0.6]], stack0: [[0, 0, 48, 'smoke', 1.2]], steam0: [[20, 0, 17, 'steam', 0.8]], power0: [[-28, -12, 38, 'smoke', 0.9], [4, -12, 38, 'steam', 0.9]], heap0: [[4, 0, 11, 'smoke', 0.35]], gen: [[11, 6, 16, 'smoke', 1]], boiler: [[5.6, 0, 26, 'smoke', 0.8], [14, -4, 3, 'steam', 0.9]], pipes: [[-11, -2, 5, 'steam', 0.5]], engine: [[0, 0, 9, 'steam', 0.3]]
     };
     // Shadows: box half sizes and height, or [radius, top, underside]
     const BLOCKS = {
         barn0: [31, 23, 26], barn1: [30, 23, 20], house0: [23, 18, 24], house1: [23, 16, 22], trailer: [24, 11, 16], kiosk: [12.5, 9, 15], gen: [12, 7, 10], boiler: [12, 7, 15], cont: [16, 6.7, 14], camp: [12, 9, 13], truck0: [21, 8.6, 15],
         truck1: [21, 7.6, 16], wreck0: [13, 5.6, 9], wreck1: [13, 5.6, 9], wreck2: [13, 5.6, 9], wreck3: [13, 5.6, 9], crib0: [3, 8.4, 8.6], crib4: [3, 8.4, 8.6], neon0: [3, 9, 8.6], neon1: [3, 9, 8.6], crib1: [6.7, 6, 9.5], crib2: [2.6, 8.5, 8], fence0: [11, 0.6, 10], fence1: [11, 0.6, 10],
-        board: [20, 7, 17], arrow: [10, 6, 9, 5], pipes: [10, 6, 6], engine: [4.5, 3.4, 8], rail: [12, 0.4, 6.5], flag0: [11, 0.7, 31, 27], flag1: [11, 0.7, 31, 27]
+        pits0: [35, 21, 20], pits1: [35, 21, 20], pits2: [35, 21, 20], pits3: [35, 21, 20], pits4: [35, 21, 20], mill0: [47, 30, 26], power0: [47, 30, 32], steam0: [30, 8, 14], stand0: [35, 21, 24], stand1: [35, 21, 24], post0: [8, 8, 16], gantry0: [60, 4, 33, 26], board: [20, 7, 17], arrow: [10, 6, 9, 5], pipes: [10, 6, 6], engine: [4.5, 3.4, 8], rail: [12, 0.4, 6.5], flag0: [11, 0.7, 31, 27], flag1: [11, 0.7, 31, 27]
     };
     const HEAPS = ['neon0', 'tyres1', 'jfire', 'jpipes', 'tyres2', 'crib0', 'jscrap', 'neon0', 'tyres0', 'tyrefire', 'drum2', 'jscrap', 'neon1', 'crib1', 'jfire', 'engine', 'crib4', 'jpipes'];
     const PAINTED = { jtyre: 1, jtyre2: 1, jfire: 1, jgen: 1, jboiler: 1, jscrap: 1, jpipes: 1, jspool: 1, jcube: 1 };
     const ROUNDS = {
         jtyre: [6.4, 10], jtyre2: [6.4, 10], jfire: [5.2, 11], jgen: [9.5, 10], jboiler: [9, 11], jscrap: [9.5, 6], jpipes: [9.5, 6], jspool: [8, 10], jcube: [8.5, 7],
         fire: [4.8, 11], tyrefire: [7.5, 5], tyres0: [6.6, 12], tyres1: [6.6, 12], tyres2: [6, 9], drum0: [4.7, 11], drum1: [4.7, 11], drum2: [7, 10.5], crib3: [7.4, 8], cone: [1.6, 6], cactus0: [4.4, 20], cactus1: [6, 7],
-        rock0: [7.6, 7], rock1: [6.6, 8], rock2: [7.8, 6], sandrock0: [7.6, 6], sandrock1: [6.4, 8], sandrock2: [7.4, 7], bush0: [6, 5], bush2: [5.4, 5], fern0: [8, 4], fern1: [8, 4], pole: [0.7, 30]
+        tank0: [24, 19], stack0: [9, 42], heap0: [11, 8], millstone0: [9.5, 6], rock0: [7.6, 7], rock1: [6.6, 8], rock2: [7.8, 6], sandrock0: [7.6, 6], sandrock1: [6.4, 8], sandrock2: [7.4, 7], bush0: [6, 5], bush2: [5.4, 5], fern0: [8, 4], fern1: [8, 4], pole: [0.7, 30]
     };
 
     function hashOf(x, y, s) {
@@ -401,9 +432,12 @@
 
     function layout(track) {
         const things = [], lamps = [], vents = [], casters = [], shades = [], byProp = new Map();
-        const theme = track.theme, own = OWN[theme] || {}, snow = SNOWY[theme] || 0;
-        const rnd = seeded(4001 * (track.index + 1));
+        const theme = track.theme, own = OWN[track.scene] || OWN[theme] || {}, snow = SNOWY[theme] || 0;
+        const rnd = seeded(4001 * (track.index + 1)), kart = RTG.isKart(track.classId);
         const width = track.w * RTG.TILE, height = track.h * RTG.TILE;
+
+        // Nothing grows or stands on the railway
+        const onRails = function (x, reach) { return !!track.train && Math.abs(x - track.train.x) < reach; };
 
         function thing(name, x, y, a, o) {
             const s = SHEET[name];
@@ -436,6 +470,8 @@
 
         let heaps = track.index, signs = 0, bends = track.index * 3, bendAngle = null, bendAt = null;
         const crowds = [];
+        let rowLength = 0;
+        const startLamps = [];
         const fires = [];
         track.props.forEach(function (p, i) {
             const list = own[p.type] || COMMON[p.type] || ['junk'];
@@ -447,7 +483,7 @@
             const bend = p.a && (p.type === 'bale' || p.type === 'tyres' || p.type === 'barrel' || p.type === 'rock');
             if (bend) {
                 if (p.a !== bendAngle || Math.hypot(p.x - bendAt.x, p.y - bendAt.y) > 90) { bendAngle = p.a; bendAt = p; bends += 2; }
-                if (p.type !== 'rock' || bends % 3 === 0) name = BEND[bends++ % BEND.length];
+                if (p.type !== 'rock' || bends % 3 === 0) name = kart ? KART_BEND[bends++ % KART_BEND.length] : BEND[bends++ % BEND.length];
                 body.rolls = name === 'drum2';
             }
             const road = RTG.roadDistance(track, p.x, p.y), face = towardsRoad(track, p.x, p.y);
@@ -456,7 +492,7 @@
                 return;
             }
             let wood = p.type === 'tree' || p.type === 'pine' || p.type === 'snowpine' || p.type === 'palm';
-            if (wood && road < 54 && theme !== 'desert' && hashOf(p.x, p.y, 61) < 0.38) { // heaps of the same size between the trunks nearest the road
+            if (wood && !kart && road < 54 && theme !== 'desert' && hashOf(p.x, p.y, 61) < 0.38) { // heaps of the same size between the trunks nearest the road
                 wood = false;
                 name = HEAPS[heaps++ % HEAPS.length];
                 body.rolls = name === 'drum2';
@@ -500,6 +536,22 @@
                 return;
             }
             const extra = { body: body, kind: body.rolls ? 'roll' : p.type };
+            if (ROW[p.type] || BIG[p.type]) {
+                body.rolls = false;
+                extra.kind = p.type;
+                if (p.type === 'gantry') { extra.z = 27; extra.high = true; }
+                if (p.type === 'pits') name = list[(p.v || 0) % list.length];
+                const made = thing(name, p.x, p.y, p.a, extra);
+                if (p.type === 'gantry') startLamps.push(made);
+                if (p.type === 'stack') Object.assign(made, { high: true, thin: 7 });
+                if (!ROW[p.type]) dress(name, p.x, p.y, p.a, body);
+                else {
+                    shades.push([p.x, p.y, 0, p.a, 6.5, p.type === 'tyrewall' ? 5 : 1.6, 0.6, 0]);
+                    if (rowLength++ % 3 === 0) casters.push({ x: p.x, y: p.y, angle: p.a, hw: 7, hh: p.type === 'tyrewall' ? 4.5 : 1, z: 7, z0: 0 });
+                }
+                if (p.type === 'gantry') for (const s of [-1, 1]) for (let z = 0; z < 27; z += 3.4) thing('mastring', p.x + Math.cos(p.a) * 62 * s, p.y + Math.sin(p.a) * 62 * s, p.a, { z: z, high: true, scale: 0.95, snow: 0 });
+                return;
+            }
             if (p.type === 'billboard') {
                 a = upright(face - Math.PI / 2) * 0.5; // half turned to the road, still easy to read
                 if (Math.abs(a) > 0.5) a = Math.sign(a) * 0.5;
@@ -511,11 +563,11 @@
             } else if (p.type === 'fence') {
                 a = p.a;
             } else if (p.type === 'house' || p.type === 'barn' || p.type === 'tent') {
-                a = face - Math.PI / 2 + (h2 - 0.5) * 0.5; // the lit side towards the road
+                a = p.a || face - Math.PI / 2 + (h2 - 0.5) * 0.5; // the lit side towards the road
             } else if (HEAPS.indexOf(name) >= 0 && a !== h2 * TAU) {
                 // turned to the road above
             } else if (bend) {
-                a = p.a + (h2 - 0.5) * 0.4;
+                a = p.a + (h2 - 0.5) * (kart ? 0.2 : 0.4) + (name.slice(0, 5) === 'straw' ? Math.PI / 2 : 0);
             }
             if (PAINTED[name]) { // painted at an angle: always upright, never rolling
                 a = 0;
@@ -560,16 +612,17 @@
         }
 
         // Soft things without collision between the solid ones
-        const soft = SOFT[theme] || [];
+        const place = SOFT[track.scene] ? track.scene : theme, soft = SOFT[place] || [];
         let sum = 0;
         for (const s of soft) sum += s[1];
-        const want = track.w * track.h * (SOFT_DENSITY[theme] || 0.8);
+        const want = track.w * track.h * (SOFT_DENSITY[place] || 0.8);
         for (let i = 0; i < want * 3 && soft.length; i++) {
             const x = rnd() * width, y = rnd() * height, d = RTG.roadDistance(track, x, y);
             let pick = rnd() * sum, k = 0;
             while (pick >= soft[k][1]) pick -= soft[k++][1];
             const name = soft[k][0], flat = name.slice(0, 6) === 'litter';
-            if (d < (flat ? 14 : 17) || (d > 70 && rnd() < 0.3)) continue;
+            if (d < (theme === 'circuit' ? flat ? 40 : 84 : flat ? 14 : 17) || // nothing grows in the gravel traps
+                 (d > 70 && rnd() < 0.3) || onRails(x, 38)) continue;
             if (track.props.some(function (p) { return Math.hypot(p.x - x, p.y - y) < p.r + (flat ? 11 : 6); })) continue;
             const scale = flat ? 1 : name === 'sapling' ? Math.min(1.9, 0.75 + (d - 14) / 45) * (0.8 + rnd() * 0.4) : 0.62 + rnd() * 0.4, a = rnd() * TAU, dim = (0.7 + rnd() * 0.4) * (d < 45 ? 1.35 : 1.05);
             thing(name, x, y, a, { scale: scale, kind: 'soft', tint: [dim, dim, dim] });
@@ -578,7 +631,7 @@
         // Bent posts with reflectors show the edge of the road from afar. They fall when a car runs them down.
         const gives = [];
         const n = track.path.length, R = track.roadHalf + 6;
-        for (let i = 0; i < n; i++) {
+        for (let i = 0; i < n && theme !== 'circuit'; i++) {
             const p = track.path[(i + n - 1) % n], q = track.path[i], r = track.path[(i + 1) % n];
             if (q.level || q.ramp || q.rail || q.tunnel) continue;
             const ax = (q.c - p.c) * 48, ay = (q.r - p.r) * 48, bx = (r.c - q.c) * 48, by = (r.r - q.r) * 48, m = RTG.tileCenter(q.c, q.r), bent = ax !== bx || ay !== by;
@@ -591,7 +644,7 @@
                 } else { cx = m.x + ax * (2 * u - 1); cy = m.y + ay * (2 * u - 1); dx = ax / 48; dy = ay / 48; }
                 for (const s of [-1, 1]) {
                     const x = cx - dy * s * R, y = cy + dx * s * R;
-                    if (Math.abs(RTG.roadDistance(track, x, y) - 6) > 1.6 || (k === 1 && bent && s * (ax * by - ay * bx) > 0)) continue;
+                    if (onRails(x, 26) || Math.abs(RTG.roadDistance(track, x, y) - 6) > 1.6 || (k === 1 && bent && s * (ax * by - ay * bx) > 0)) continue;
                     gives.push(thing(s < 0 ? 'stake' : 'staker', x, y, Math.atan2(dy, dx) + (hashOf(x, y, 3) - 0.5) * 0.5, { kind: 'stake', snow: 0, lean: 0, lit: 0, lx: 0, ly: 0, down: false }));
                 }
             }
@@ -613,7 +666,159 @@
         // Flat things first, tall ones last
         const rank = function (t) { return (t.kind === 'soft' ? -100 : 0) + t.z + (t.kind === 'trunk' ? 20 : t.s[6]); };
         things.sort(function (a, b) { return rank(a) - rank(b); });
-        return { things: things, lamps: lamps, vents: vents, casters: casters, shades: shades, byProp: byProp, gives: gives };
+        return { things: things, lamps: lamps, vents: vents, casters: casters, shades: shades, byProp: byProp, gives: gives, startLamps: startLamps };
+    }
+
+    // ------------------------------------------------------------------ circuit things, drawn in code
+
+    // Colour (premultiplied) and form (normal x, y, height, roughness or glow) of everything in SHEET below row `base`.
+    function circuitArt(w, base) {
+        const make = function () { const c = document.createElement('canvas'); c.width = w; c.height = EXTRA; const g = c.getContext('2d', { willReadFrequently: true }); g.translate(0, -base); return [c, g]; };
+        const [pc, p] = make(), [hc, h] = make(), [gc, g] = make(), rnd = seeded(77);
+        let sx = 0, sy = 0, k = 5; // origin and texels per unit of the thing being drawn
+        const at = function (name) { const s = SHEET[name]; sx = s[0]; sy = s[1]; k = s[2] / s[4]; };
+        const grey = function (z) { const v = Math.round(Math.max(0, Math.min(1, z)) * 255); return 'rgb(' + v + ',' + v + ',' + v + ')'; };
+        /** A block: colour, height 0..1 of the thing, glow 0..1. */
+        const box = function (x, y, bw, bh, col, z, glow) {
+            const r = [sx + x * k, sy + y * k, bw * k, bh * k];
+            p.fillStyle = col; p.fillRect(r[0], r[1], r[2], r[3]);
+            h.fillStyle = grey(z); h.fillRect(r[0], r[1], r[2], r[3]);
+            g.fillStyle = glow ? grey(glow) : '#000'; g.fillRect(r[0], r[1], r[2], r[3]);
+        };
+        const disc = function (x, y, r, col, z, glow, hole) {
+            for (const [c, f] of [[p, col], [h, grey(z)], [g, glow ? grey(glow) : '#000']]) { c.fillStyle = f; c.beginPath(); c.arc(sx + x * k, sy + y * k, r * k, 0, TAU); if (hole) c.arc(sx + x * k, sy + y * k, hole * k, 0, TAU, true); c.fill(); }
+        };
+        const text = function (t, x, y, size, col, turn) { p.save(); p.translate(sx + x * k, sy + y * k); p.rotate(turn || 0); p.fillStyle = col; p.font = '900 ' + size * k + 'px Impact, "Arial Black", sans-serif'; p.textAlign = 'center'; p.textBaseline = 'middle'; p.fillText(t, 0, 0); p.restore(); };
+        const pick = function (list) { return list[Math.floor(rnd() * list.length)]; };
+        const steel = ['#5d5a58', '#6b6764', '#4d4a4a', '#75685c', '#5a4a40'];
+        for (const v of [0, 1, 2, 3, 4]) { // pits: flat roof, doors and awning towards +y
+            at('pits' + v);
+            box(1, 33, 72, 11, '#2c2a2b', 0.02);
+            box(1, 2, 72, 32, '#3b393b', 0.9);
+            for (let i = 0; i < 6; i++) for (let j = 0; j < 3; j++) box(2.4 + i * 11.7, 3.6 + j * 9.6, 11.2, 9.1, pick(['#454246', '#3d3b3e', '#4c484a', '#39383c']), 0.9 + rnd() * 0.02);
+            box(1, 2, 72, 1.5, '#7a7470', 1); box(1, 2, 1.5, 32, '#7a7470', 1); box(71.5, 2, 1.5, 32, '#6a6460', 1);
+            const col = [['#8e2420', '#b9b2a4'], ['#a8842a', '#2b2b2e'], ['#3d5a66', '#b9b2a4']][v % 3];
+            for (let i = 0; i < 24; i++) box(1 + i * 3, 31, 3, 4.2, col[i & 1], 0.78);
+            for (let i = 0; i < 3; i++) {
+                const x = 4 + i * 24;
+                if (hashOf(i, v, 9) < 0.3) { for (let s = 0; s < 5; s++) box(x, 34.8 + s * 0.8, 19, 0.5, '#6b6764', 0.3); } // this shutter is down
+                else box(x, 35.2, 19, 2.6, '#ffd9a0', 0.05, 0.42);
+                text(String(3 - i + v * 3), x + 9, 24, 10, 'rgba(190,184,172,.75)', Math.PI);
+                box(x + 1 + rnd() * 6, 39, 5, 3.4, pick(['#7a2320', '#3d5a66', '#6b6764']), 0.22);
+                for (let t = 0; t < 3; t++) disc(x + 12 + t * 3.2, 40.6, 1.6, '#141316', 0.2, 0, 0.6);
+            }
+            for (let i = 0; i < 4; i++) { const x = 6 + rnd() * 60, y = 6 + rnd() * 9; box(x, y, 5, 4, pick(steel), 1); disc(x + 2.5, y + 2, 1.4, '#1a191b', 0.96); }
+            box([20, 50, 34, 8, 58][v], 7, 8, 5, '#a9c4cc', 0.94, 0.18);
+            box(8, 17, 58, 0.9, '#26252a', 0.95);
+        }
+        for (const v of [0, 1]) { // stand: rows of people that climb away from the road (+y), a steel roof over the back
+            at('stand' + v);
+            box(1, 1, 72, 43, '#2a292b', 0.3);
+            for (let r = 0; r < 9; r++) {
+                const y = 40 - r * 3.6, z = 0.12 + r * 0.075;
+                box(1, y, 72, 3.7, r & 1 ? '#4b484a' : '#575356', z);
+                box(1, y + 3.1, 72, 0.6, '#77716c', z + 0.02);
+                for (let i = 0; i < 33; i++) {
+                    const x = 2.4 + i * 2.13 + (rnd() - 0.5) * 0.5;
+                    if (Math.abs(x - 25) < 1.4 || Math.abs(x - 49) < 1.4 || rnd() < 0.14) continue;
+                    const coat = pick(['#5c2320', '#24323f', '#3a3a34', '#6d6455', '#1f1e22', '#4e5a5e', '#7b6a2c', '#33303a', '#8a8478']);
+                    box(x - 0.85, y + 0.6, 1.7, 1.7, coat, z + 0.07);
+                    disc(x, y + 1.7, 0.62, pick(['#a77b5e', '#7a5640', '#c09a7c', '#5b3f30', '#2a2523', '#8a2d25']), z + 0.11);
+                }
+            }
+            for (let i = 0; i < 24; i++) box(1 + i * 3, 1, 3.05, 12.5, pick(['#5a5654', '#4b4a4d', '#665c54', '#54504f', '#6d5546']), 0.985 + (i & 1) * 0.015);
+            box(1, 12.6, 72, 1, '#8b847b', 1);
+            for (const x of [2, 25, 48, 71]) box(x, 13, 1, 9, '#7a746e', 0.95);
+            text(v ? 'BLOCK B' : 'BLOCK A', 37, 7, 7, 'rgba(200,192,176,.55)', 0);
+            box(1, 43.2, 72, 1, '#8e2420', 0.2);
+        }
+        at('post0'); // marshals: an open hut with a striped roof, a red bottle and a lamp
+        box(3, 3, 18, 18, '#6a655f', 0.12); box(5, 4, 14, 11, '#b4531c', 1);
+        for (let i = 0; i < 4; i++) box(6.4 + i * 3.6, 4, 1.8, 11, '#c8c0b0', 1);
+        box(4.4, 3.4, 15.2, 0.9, '#3a3736', 1); disc(7, 18.4, 1.3, '#a02018', 0.5); disc(17, 18.4, 1.1, '#ffb040', 0.75, 0.6); box(10, 17, 4, 3, '#2f2d30', 0.35);
+        at('armco0'); // two waves of steel on posts
+        box(0, 1.3, 15, 2.4, '#8d8a86', 0.92); box(0, 1.3, 15, 0.55, '#c0bcb4', 1); box(0, 2.6, 15, 0.55, '#aaa69e', 1); box(0, 2, 15, 0.5, '#55524f', 0.8); box(6.6, 0.6, 1.8, 3.6, '#5f5b57', 0.86);
+        for (const v of [0, 1]) { // tyre wall, belted; towards +y is the road
+            at('tyrewall' + v);
+            box(0, 8.8, 13, 1.5, v ? '#b9b2a4' : '#9a2a22', 0.8);
+            for (let r = 0; r < 2; r++) for (let i = 0; i < 3; i++) { const x = 2.17 + i * 4.33, y = 2.6 + r * 4.2; disc(x, y, 2.25, '#1d1c1f', 0.86 + rnd() * 0.12); disc(x, y, 1.75, '#2b2a2d', 0.97); disc(x, y, 1.05, '#0a090b', 0.4); }
+        }
+        at('pitwall0'); // concrete with a painted edge
+        box(0, 0.9, 15, 3.2, '#8f8b84', 1); box(0, 3.4, 7.5, 0.7, '#9a2a22', 1); box(7.5, 3.4, 7.5, 0.7, '#c9c2b4', 1); box(0, 0.9, 0.35, 3.2, '#3e3b39', 0.9);
+        const round = function (y0, y1, x, bw, col, z0, z1) { // a boiler lying down: its height follows a circle
+            for (let i = 0; i < 24; i++) { const t = (i + 0.5) / 12 - 1; box(x, y0 + (y1 - y0) * i / 24, bw, (y1 - y0) / 24 + 0.15, col, z0 + (z1 - z0) * Math.sqrt(1 - t * t)); }
+        };
+        const rust = function (x, y, bw, bh, n) { for (let i = 0; i < n; i++) { p.globalAlpha = 0.25 + rnd() * 0.4; p.fillStyle = pick(['#5e3a26', '#38251d', '#6e4a30', '#241d1c']); p.fillRect(sx + (x + rnd() * bw) * k, sy + (y + rnd() * bh) * k, (0.5 + rnd() * 2.2) * k, (0.8 + rnd() * 5) * k); } p.globalAlpha = 1; };
+        at('mill0'); // an old mill of brick: five saw-tooth roofs with dirty glass, a loading ramp towards +y
+        box(2, 2, 96, 59, '#5a3328', 0.62);
+        for (let i = 0; i < 5; i++) {
+            const y = 3 + i * 11.4;
+            for (let j = 0; j < 9; j++) box(3, y + j, 94, 1.1, j & 1 ? '#3f4148' : '#454750', 0.66 + j * 0.034);
+            for (let q = 0; q < 18; q++) box(4 + q * 5.2, y + 9, 4.5, 2.2, rnd() < 0.25 ? '#15161a' : pick(['#7f9aa0', '#93a9a6', '#6b858c']), 0.8, rnd() < 0.18 ? 0.35 : 0);
+            rust(4, y, 90, 7, 26);
+        }
+        box(2, 2, 96, 1.2, '#7c4a38', 1); box(2, 2, 1.2, 59, '#7c4a38', 1); box(96.8, 2, 1.2, 59, '#6a3e30', 1); box(2, 59.6, 96, 1.4, '#7c4a38', 1);
+        for (const x of [12, 36, 64]) box(x, 61, 15, 3.6, '#4a3a2c', 0.12);
+        for (const x of [14, 66]) box(x, 60.8, 9, 1.6, '#ffcf8a', 0.3, 0.4);
+        box(70, 20, 11, 9, '#0c0b0d', 0.4); p.strokeStyle = '#2a2523'; // here the roof fell in
+        at('power0'); // boiler house: a flat roof of concrete, three round vents, ducts and a ladder
+        box(2, 2, 96, 60, '#4c4a4c', 0.86);
+        for (let i = 0; i < 8; i++) for (let j = 0; j < 5; j++) box(3 + i * 11.8, 3 + j * 11.7, 11.3, 11.2, pick(['#5a5755', '#54514f', '#625e5a', '#4e4b4b', '#5f5650']), 0.86 + rnd() * 0.015);
+        box(2, 2, 96, 1.4, '#7a7470', 0.93); box(2, 60.4, 96, 1.6, '#7a7470', 0.93); box(2, 2, 1.4, 60, '#7a7470', 0.93); box(96.6, 2, 1.4, 60, '#6a6460', 0.93);
+        for (const x of [22, 54, 82]) { disc(x, 21, 9, '#6e4a34', 0.97); disc(x, 21, 7.6, '#17161a', 0.9); for (let q = 0; q < 4; q++) { p.save(); p.translate(sx + x * k, sy + 21 * k); p.rotate(q * Math.PI / 4 + 0.2); p.fillStyle = '#5d5a58'; p.fillRect(-7.4 * k, -0.7 * k, 14.8 * k, 1.4 * k); p.restore(); } disc(x, 21, 1.6, '#8b847b', 1); }
+        round(36, 43, 8, 82, '#77604c', 0.88, 1); for (let i = 0; i < 7; i++) box(10 + i * 12.6, 35.6, 1.3, 7.8, '#3a302a', 1);
+        round(43, 60, 30, 6, '#6b5646', 0.88, 0.98); box(62, 47, 16, 10, '#3d3b3e', 0.98); box(64, 49, 5, 6, '#141316', 0.95); box(71, 49, 5, 6, '#141316', 0.95);
+        rust(4, 4, 90, 54, 70); box(12, 62, 24, 3, '#2a282b', 0.15); box(14, 61.6, 19, 1.8, '#ff8a3a', 0.2, 0.5); box(66, 61.6, 16, 1.8, '#ffcf8a', 0.3, 0.4);
+        at('tank0'); // a round tank with a walkway
+        disc(27, 27, 25.5, '#57524e', 0.75); disc(27, 27, 23.4, '#6d6259', 0.94);
+        for (let q = 0; q < 12; q++) { p.save(); p.translate(sx + 27 * k, sy + 27 * k); p.rotate(q * TAU / 12); p.fillStyle = '#3e3834'; p.fillRect(3 * k, -0.35 * k, 20 * k, 0.7 * k); p.restore(); }
+        for (let i = 0; i < 90; i++) { const t = rnd() * TAU, d = Math.sqrt(rnd()) * 22; p.globalAlpha = 0.35; p.fillStyle = pick(['#5e3a26', '#7a5236', '#2c2422']); p.fillRect(sx + (27 + Math.cos(t) * d) * k, sy + (27 + Math.sin(t) * d) * k, (1 + rnd() * 3) * k, (1 + rnd() * 2) * k); } p.globalAlpha = 1;
+        disc(27, 27, 4.4, '#8b7a68', 1); disc(27, 27, 3, '#2a2523', 0.97); box(26, 27, 2.6, 25, '#8b847b', 1); disc(38, 17, 2.2, '#8e2420', 1);
+        at('steam0'); // a steam boiler on its side, fire door on the left
+        round(2, 18, 5, 55, '#5f4a3e', 0.2, 0.86); for (let i = 0; i < 6; i++) round(1.8, 18.2, 8 + i * 9.6, 1.2, '#33291f', 0.25, 0.9);
+        round(4, 16, 1, 5, '#3a3432', 0.2, 0.7); box(1, 8, 3, 4, '#ff8a3a', 0.5, 0.6); round(5, 15, 60, 4, '#3a3432', 0.2, 0.7);
+        disc(24, 10, 3, '#8b7a68', 0.95); disc(46, 10, 3.6, '#4a3d34', 1); disc(46, 10, 2, '#121114', 0.95); rust(6, 3, 52, 13, 50);
+        at('stack0'); // chimney of brick, red and white bands gone grey
+        disc(13, 13, 11, '#6a3e30', 0.5); disc(13, 13, 9.6, '#8a7f74', 0.75); disc(13, 13, 8.4, '#7c3a2c', 1); disc(13, 13, 6, '#0b0a0c', 0.86);
+        for (const v of [0, 1]) { // a bale of straw, tied twice
+            at('straw' + v);
+            box(0.5, 0.5, 21, 10.6, '#5a4722', 0.8); box(1.1, 1.1, 19.8, 9.4, '#7d6532', 1);
+            for (let i = 0; i < 520; i++) { const x = 0.7 + rnd() * 18.5, y = 0.8 + rnd() * 9.8; box(x, y, 0.7 + rnd() * 2.6, 0.22, pick(['#4a3a1a', '#8a7038', '#a0854a', '#5d4a24', '#b3985a']), 0.9 + rnd() * 0.1); }
+            for (const x of [6.3 + v * 0.7, 14.6 - v * 0.5]) box(x, 0.5, 0.5, 10.6, '#241a0d', 0.9);
+        }
+        at('heap0'); // cinders in a long ridge
+        for (let i = 0; i < 260; i++) { const t = rnd() * 2 - 1, v = rnd() * 2 - 1, q = Math.max(0, 1 - Math.hypot(t, v)); if (!q) continue; box(19 + t * 17, 10 + v * 8.6, 1 + rnd() * 3, 1 + rnd() * 2.4, pick(['#2b2729', '#373133', '#443a37', '#1d1b1d', '#574a43']), Math.min(1, q * 1.15 + 0.08), rnd() < 0.02 ? 0.4 : 0); }
+        at('millstone0'); // a stone with a square hole and worn furrows
+        disc(11, 11, 10, '#76716a', 0.85); disc(11, 11, 9.2, '#8d877d', 1);
+        for (let q = 0; q < 16; q++) { for (const c of [p, h]) { c.save(); c.translate(sx + 11 * k, sy + 11 * k); c.rotate(q * TAU / 16); c.fillStyle = c === p ? '#5c574f' : grey(0.86); c.fillRect(2.4 * k, -0.28 * k, 6.6 * k, 0.56 * k); c.restore(); } }
+        box(9.4, 9.4, 3.2, 3.2, '#141214', 0.2);
+        at('gantry0'); // bridge over the start line with the lamps
+        box(0, 3, 132, 1.6, '#77726c', 1); box(0, 11, 132, 1.6, '#77726c', 1);
+        for (let i = 0; i < 22; i++) { box(i * 6, 3, 1, 9, '#5f5a56', 0.92); p.strokeStyle = '#6c6762'; h.strokeStyle = grey(0.88); g.strokeStyle = '#000'; for (const c of [p, h, g]) { c.lineWidth = 0.8 * k; c.beginPath(); c.moveTo(sx + i * 6 * k, sy + (i & 1 ? 4 : 11.5) * k); c.lineTo(sx + (i + 1) * 6 * k, sy + (i & 1 ? 11.5 : 4) * k); c.stroke(); } }
+        box(44, 2, 44, 12, '#17161a', 1);
+        for (let i = 0; i < 5; i++) for (const y of [5, 10.6]) { disc(50 + i * 8, y, 2.5, '#2a1212', 1); disc(50 + i * 8, y, 1.9, '#ff3018', 1, 0.75); }
+        for (const x of [8, 100]) { box(x, 3.6, 24, 9, x < 50 ? '#8e2420' : '#a8842a', 1); text(x < 50 ? 'START' : 'FINISH', x + 12, 8.3, 7, '#d8d0be', 0); }
+
+        // Dirt over everything, then slopes from the height
+        const P0 = p.getImageData(0, 0, w, EXTRA), H0 = h.getImageData(0, 0, w, EXTRA).data, G0 = g.getImageData(0, 0, w, EXTRA).data, form = new Uint8Array(w * EXTRA * 4), a = P0.data;
+        const tall = new Float32Array(w * EXTRA), unit = new Float32Array(w * EXTRA);
+        for (const name in SHEET) {
+            const s = SHEET[name];
+            if (s[1] < base) continue;
+            for (let y = s[1] - base; y < s[1] - base + s[3]; y++) for (let x = s[0]; x < s[0] + s[2]; x++) { const i = y * w + x; tall[i] = a[i * 4 + 3] ? H0[i * 4] / 255 * s[6] : 0; unit[i] = s[2] / s[4]; }
+        }
+        for (let y = 1; y < EXTRA - 1; y++) for (let x = 1; x < w - 1; x++) {
+            const i = y * w + x, q = i * 4;
+            if (!a[q + 3]) continue;
+            const slope = function (u, v) { return Math.max(-2, Math.min(2, (u - v) * unit[i] * 0.35)); };
+            const nx = slope(tall[i - 1], tall[i + 1]), ny = slope(tall[i - w], tall[i + w]), l = 1 / Math.sqrt(nx * nx + ny * ny + 1);
+            const n = hashOf(x >> 4, y >> 4, 3) * 0.3 + hashOf(x >> 2, y >> 2, 4) * 0.35 + hashOf(x, y, 5) * 0.35, cave = Math.max(0, Math.min(1, (Math.max(tall[i - 4] || 0, tall[i + 4] || 0, tall[i - 4 * w] || 0, tall[i + 4 * w] || 0) - tall[i]) / 6));
+            if (!G0[q]) { const d = (0.62 + 0.5 * n) * (1 - 0.55 * cave); a[q] *= d; a[q + 1] *= d * 0.985; a[q + 2] *= d * 0.96; }
+            a[q + 3] = 255;
+            form[q] = (nx * l * 0.5 + 0.5) * 255; form[q + 1] = (ny * l * 0.5 + 0.5) * 255; form[q + 2] = Math.max(4, H0[q]);
+            form[q + 3] = G0[q] ? (0.549 + 0.451 * G0[q] / 255) * 255 : (0.3 + 0.12 * n) * 255;
+        }
+        return { paint: new Uint8Array(a.buffer), form: form };
     }
 
     // ------------------------------------------------------------------ the painted signs
@@ -649,7 +854,9 @@
         canvas.height = 256 * 4;
         const g = canvas.getContext('2d');
         const all = RTG.SPONSORS || [];
-        let list = all.filter(function (s) { return s.minClass <= classId && s.maxClass >= classId; });
+        // Beside a go-kart track the boards come from the club itself, painted with whatever was left in the tin.
+        const club = RTG.isKart(classId);
+        let list = club ? ['CLUB DAY', 'HOT SOUP', 'OLD TYRES', 'SLOW DOWN', 'NO DOGS', 'EGGS', 'CAR PARK', 'WELL DONE'].map(function (name, i) { return { name: name, logo: { colors: [['#c4b999', '#7a1f16', '#a89a78'], ['#6f8c92', '#f0e9d6', '#5b777e'], ['#b98d4a', '#231a12', '#9c7539'], ['#d8d2c0', '#23415a', '#b9b2a0']][i % 4] } }; }) : all.filter(function (s) { return s.minClass <= classId && s.maxClass >= classId; });
         if (list.length < BOARDS) list = list.concat(all.filter(function (s) { return list.indexOf(s) < 0; }));
         const rnd = seeded(seed * 31 + 5);
         for (let i = 0; i < BOARDS && list.length; i++) {
@@ -694,12 +901,14 @@
             g.strokeStyle = ['rgba(255,40,130,0.85)', 'rgba(150,255,60,0.8)', 'rgba(20,20,22,0.9)'][i % 3];
             g.lineWidth = 9;
             g.lineCap = 'round';
-            if (rnd() < 0.6) {
+            if (!club && rnd() < 0.6) {
                 const x = 60 + rnd() * (W - 120), y = H - 52 + rnd() * 10;
                 g.beginPath(); for (let q = 0; q < 26; q++) g.lineTo(x + Math.cos(q * 0.62) * (3 + q), y + Math.sin(q * 0.62) * (3 + q) * 0.8); g.stroke();
             }
-            mark(g, s.logo && s.logo.mark, 58, H - 62, c[1], c[2]);
-            mark(g, s.logo && s.logo.mark, W - 58, H - 62, c[1], c[2]);
+            if (!club) {
+                mark(g, s.logo && s.logo.mark, 58, H - 62, c[1], c[2]);
+                mark(g, s.logo && s.logo.mark, W - 58, H - 62, c[1], c[2]);
+            }
             g.restore();
         }
         return canvas;
@@ -841,6 +1050,40 @@
         setTimeout(next, 30);
     }
 
+    // The four grey planes of a sheet as one texture of w x h
+    function joinPlanes(gl, planes, w, h) {
+        const target = gl.getParameter(gl.FRAMEBUFFER_BINDING), port = gl.getParameter(gl.VIEWPORT);
+        const form = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, form);
+        gl.texStorage2D(gl.TEXTURE_2D, 5, gl.RGBA8, w, h);
+        const fb = gl.createFramebuffer();
+        gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, form, 0);
+        gl.viewport(0, 0, w, h);
+        gl.disable(gl.BLEND);
+        gl.disable(gl.SCISSOR_TEST);
+        gl.useProgram(gpu.join.program);
+        gl.bindTexture(gl.TEXTURE_2D, planes);
+        gl.uniform1i(gpu.join.planes, 0);
+        gl.bindVertexArray(gpu.empty);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+        gl.bindVertexArray(null);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, target);
+        gl.viewport(port[0], port[1], port[2], port[3]);
+        gl.deleteFramebuffer(fb);
+        return form;
+    }
+
+    function smoothSheet(gl, t) {
+        gl.bindTexture(gl.TEXTURE_2D, t);
+        gl.generateMipmap(gl.TEXTURE_2D);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAX_LEVEL, 4);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    }
+
     // A picture goes up in bands of rows, so that no step takes long.
     const BAND = 256;
     function uploadStep(core) {
@@ -851,7 +1094,7 @@
             if (!gpu[name]) {
                 gpu[name] = gl.createTexture();
                 gl.bindTexture(gl.TEXTURE_2D, gpu[name]);
-                gl.texStorage2D(gl.TEXTURE_2D, gpu.stage ? 1 : 5, gl.RGBA8, w, h);
+                gl.texStorage2D(gl.TEXTURE_2D, gpu.stage ? 1 : 5, gl.RGBA8, w, gpu.stage ? h : h + EXTRA);
                 gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
                 gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
             } else gl.bindTexture(gl.TEXTURE_2D, gpu[name]);
@@ -872,7 +1115,7 @@
             const target = gl.getParameter(gl.FRAMEBUFFER_BINDING), port = gl.getParameter(gl.VIEWPORT);
             gpu.form = gl.createTexture();
             gl.bindTexture(gl.TEXTURE_2D, gpu.form);
-            gl.texStorage2D(gl.TEXTURE_2D, 5, gl.RGBA8, w, h);
+            gl.texStorage2D(gl.TEXTURE_2D, 5, gl.RGBA8, w, h + EXTRA);
             const fb = gl.createFramebuffer();
             gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
             gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, gpu.form, 0);
@@ -889,6 +1132,11 @@
             gl.viewport(port[0], port[1], port[2], port[3]);
             gl.deleteFramebuffer(fb);
             gl.deleteTexture(gpu.planes);
+            const more = circuitArt(w, h);
+            [[gpu.paint, more.paint], [gpu.form, more.form]].forEach(function (u) {
+                gl.bindTexture(gl.TEXTURE_2D, u[0]);
+                gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, h, w, EXTRA, gl.RGBA, gl.UNSIGNED_BYTE, u[1]);
+            });
             for (const t of [gpu.paint, gpu.form]) {
                 gl.bindTexture(gl.TEXTURE_2D, t);
                 gl.generateMipmap(gl.TEXTURE_2D);
@@ -959,6 +1207,10 @@
         if (!scene) return;
         clock += dt;
         dt = Math.min(dt, 0.05);
+        // The red lamps over the start line go out when the race begins
+        const waiting = !race || race.phase === 'countdown';
+        for (const t of scene.startLamps) t.glow = waiting ? 1 : 0.02;
+        for (const l of scene.lamps) if (l.kind === 'start') l.off = !waiting;
         scene.byProp.forEach(function (b) {
             if (!b.awake) return;
             const pull = b.rolls ? 9 : 90, drag = b.rolls ? 2.2 : 9;
@@ -1100,7 +1352,12 @@
             data[o + 20] = wave; data[o + 21] = p.seed; data[o + 22] = p.near; data[o + 23] = p.from;
         }
         stats.drawn = high ? stats.drawn + n : n;
-        if (!n) return;
+        if (n) flush(newCore, view, high, data, n, gpu.paint, gpu.form, t);
+    }
+
+    // Draws n things out of one sheet: 24 numbers each, see the inputs of the shader VS.
+    function flush(newCore, view, high, data, n, paint, form, t) {
+        const gl = newCore.gl, still = newCore.reducedMotion;
         const m = gpu.main, focus = view.focus;
         gl.useProgram(m.program);
         gl.uniform4f(m.view, view.x, view.y, view.w, view.h);
@@ -1113,7 +1370,7 @@
         gl.uniform1f(m.day, (newCore.sky && newCore.sky.day) || 0);
         gl.uniform2f(m.moonDir, moon[0] / ml, moon[1] / ml);
         gl.uniform1f(m.steps, newCore.quality === 0 ? 10 : newCore.quality === 1 ? 20 : 34);
-        [[m.paint, gpu.paint], [m.form, gpu.form], [m.boards, gpu.boards]].forEach(function (u, i) {
+        [[m.paint, paint], [m.form, form], [m.boards, gpu.boards]].forEach(function (u, i) {
             gl.activeTexture(gl.TEXTURE0 + i);
             gl.bindTexture(gl.TEXTURE_2D, u[1]);
             gl.uniform1i(u[0], i);
@@ -1124,6 +1381,41 @@
         gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n);
         gl.bindVertexArray(null);
         gl.activeTexture(gl.TEXTURE0);
+    }
+
+    // For racetrain.js, whose things have a sheet of their own: things of any kind drawn like those beside the road.
+    function sprites(newCore, view, sheet, data, n) {
+        if (gpu.failed || gpu.gl !== newCore.gl || !finished()) return;
+        const gl = newCore.gl;
+        gl.disable(gl.DEPTH_TEST);
+        gl.disable(gl.CULL_FACE);
+        gl.disable(gl.SCISSOR_TEST);
+        gl.disable(gl.BLEND);
+        flush(newCore, view, false, data, n, sheet.paint, sheet.form, clock);
+    }
+
+    // Two pictures (colour, four grey planes one below the other) as textures for sprites. Null while the shader is not ready.
+    function sheetOf(newCore, two) {
+        const gl = newCore.gl;
+        if (gpu.gl !== gl || !gpu.join) return null;
+        const up = function (pic, flat) {
+            const t = gl.createTexture();
+            gl.activeTexture(gl.TEXTURE0);
+            gl.bindTexture(gl.TEXTURE_2D, t);
+            gl.texStorage2D(gl.TEXTURE_2D, flat ? 1 : 5, gl.RGBA8, pic.naturalWidth || pic.width, pic.naturalHeight || pic.height);
+            gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, !flat);
+            gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, pic);
+            gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+            return t;
+        };
+        const paint = up(two[0], false), planes = up(two[1], true);
+        const form = joinPlanes(gl, planes, two[1].naturalWidth || two[1].width, (two[1].naturalHeight || two[1].height) / 4);
+        gl.deleteTexture(planes);
+        [paint, form].forEach(function (t) { smoothSheet(gl, t); });
+        gl.bindTexture(gl.TEXTURE_2D, null);
+        return { gl: gl, paint: paint, form: form };
     }
 
     // A tube flickers together with the light it throws, so both use the seed of the lamp.
@@ -1139,7 +1431,7 @@
         if (!scene) return [];
         const list = [], mx = view.x + view.w / 2, my = view.y + view.h / 2;
         for (const l of scene.lamps) {
-            if (!inside(view, l.x, l.y, l.radius * 0.8)) continue;
+            if (l.off || !inside(view, l.x, l.y, l.radius * 0.8)) continue;
             const b = l.body && l.body.awake ? l.body : null;
             let power = l.power * flicker(l.kind, l.seed, clock);
             if (b && l.kind !== 'fire') power *= 1 - Math.min(0.7, b.shake * 0.6) * (0.5 + 0.5 * Math.sin(clock * 40));
@@ -1177,5 +1469,5 @@
         scene = null;
     }
 
-    RTG.raceProps = { prepare: prepare, build: build, update: update, draw: draw, lights: lights, casters: casters, emitters: emitters, hit: hit, dispose: dispose, reset: function () { if (scene) { scene.byProp.forEach(function (b) { b.awake = false; b.turn = b.up = b.ox = b.oy = b.vx = b.vy = b.spin = b.shake = 0; }); scene.gives.forEach(function (g) { g.lean = 0; g.down = false; }); } }, stats: stats };
+    RTG.raceProps = { sprites: sprites, sheetOf: sheetOf, prepare: prepare, build: build, update: update, draw: draw, lights: lights, casters: casters, emitters: emitters, hit: hit, dispose: dispose, reset: function () { if (scene) { scene.byProp.forEach(function (b) { b.awake = false; b.turn = b.up = b.ox = b.oy = b.vx = b.vy = b.spin = b.shake = 0; }); scene.gives.forEach(function (g) { g.lean = 0; g.down = false; }); } }, stats: stats };
 })(typeof window !== 'undefined' ? window : globalThis);

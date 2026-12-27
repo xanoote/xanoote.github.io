@@ -1,6 +1,6 @@
 /*
  * RUST TO GLORY - tracks.js
- * The 30 circuits: layouts, road geometry, hazards, cash and scenery. Runs in the browser and in Node, no DOM.
+ * The 38 circuits: layouts, road geometry, hazards, cash and scenery. Runs in the browser and in Node, no DOM.
  *
  * ROAD GEOMETRY (surfaceAt, roadDistance and the drawn road tiles all follow this)
  *   T = 96 (tile), H = 48 (half tile), R = track.roadHalf. Local coordinates are measured from the tile centre, y down.
@@ -38,6 +38,22 @@
  *
  *   extras ('type x,y ...', world px): solid scenery placed by hand.
  *
+ *   train: { c, speed, length }: a railway line runs north to south through the whole column c of the layout. It must cross the road
+ *   at right angles on a straight tile, or pass below a bridge tile. track.train = { x, hw (half width of the train), gauge, speed,
+ *   length, top, bottom, crossings: [{ node (path index), x, y, dx (driving direction, 1 east, -1 west) }] }. No prop stands on the line.
+ *   When the train comes is decided by the seed of the race, see "the freight train" in physics.js.
+ *
+ *   arena: 150 = the road may cross itself once ON THE LEVEL, at right angles on two straight tiles (a figure of eight), and round that
+ *   place lies an open yard of this radius. The cell has dirs 15 and role 'cross' and belongs to two path indexes;
+ *   track.arena = { x, y, r, surface, dirs: 0, level: 0, nodes: [first, second path index] }. roadDistance and surfaceAt know it.
+ *
+ * LONG BENDS (layouts with `wide`, race circuits only)
+ *   tight: { 2: 1 } = the second bend from the start line has k 1 at most (a braking corner); without it the longest that fits.
+ *   A bend may sweep over several tiles: a ring of radius (k - 0.5) * 96 about the tile corner (k - 1) tiles further in, k = 2 or 3.
+ *   All its tiles, and the free cells inside the bend that the ring passes over (fill: true), carry the same cell.arc:
+ *   { x, y, rad, ix, iy, ox, oy, m, right, s0 } = centre, radius, driving direction in and out, number of path tiles, turns right.
+ *   path[i].arc is the same object, path[i].part its place in the bend (0 .. m - 1).
+ *
  * LAYOUT STRINGS, driven from the finish line and back to it:
  *   E5       drive five tiles east (N, E, S, W)
  *   g        a lone small letter: the surface from here on (see SURFACE_CODES)
@@ -57,7 +73,7 @@
     const SURFACE_CODES = {
         a: 'asphalt', g: 'gravel', d: 'dirt', m: 'mud', s: 'sand', n: 'snow', i: 'ice', r: 'rock'
     };
-    const HAZARDS = { J: ['jump', 24], O: ['oil', 12], P: ['puddle', 14], R: ['rut', 12] };
+    const HAZARDS = { J: ['jump', 24], O: ['oil', 12], P: ['puddle', 17], R: ['rut', 13], Z: ['boost', 21] };
 
     // ------------------------------------------------------------------ the 10 themes, one per class
 
@@ -65,130 +81,165 @@
     // scatter: [type, weight]. density: scattered props per free tile. clump: share of them in clumps, spread: size of a clump.
     // woods: clumps come up to the verge. slip: px extra for trees near bends on snow. crowd: spectators along the start straight.
     const THEMES = [
-        { theme: 'forest', rough: 'grass', roadHalf: 38, corner: 'bale', crowd: 6, woods: true, density: 9, clump: 0.88, spread: 85,
+        { theme: 'forest', rough: 'grass', roadHalf: 45, corner: 'bale', crowd: 6, woods: true, density: 9, clump: 0.88, spread: 85,
             big: [['house', 1], ['wreck', 2], ['tent', 1]], scatter: [['pine', 7], ['tree', 3], ['bush', 2], ['rock', 1]] },
-        { theme: 'farm', rough: 'grass', roadHalf: 38, corner: 'bale', crowd: 7, density: 1.1, clump: 0.6, spread: 110,
+        { theme: 'farm', rough: 'grass', roadHalf: 45, corner: 'bale', crowd: 8, density: 1.1, clump: 0.6, spread: 110,
             big: [['barn', 2], ['house', 1], ['truck', 1], ['wreck', 1]], fences: 4,
             scatter: [['bale', 4], ['tree', 3], ['bush', 4], ['barrel', 1]] },
-        { theme: 'field', rough: 'grass', roadHalf: 38, corner: 'tyres', crowd: 8, density: 0.6, clump: 0.3, spread: 110, apexCones: true,
+        { theme: 'field', rough: 'grass', roadHalf: 45, corner: 'tyres', crowd: 10, density: 0.6, clump: 0.3, spread: 110, apexCones: true,
             big: [['tent', 3], ['truck', 2], ['billboard', 1]], scatter: [['bush', 5], ['cone', 3], ['tyres', 2], ['tree', 1]] },
-        { theme: 'club', rough: 'grass', roadHalf: 38, corner: 'tyres', crowd: 14, density: 0.9, clump: 0.5, spread: 110,
+        { theme: 'club', rough: 'grass', roadHalf: 45, corner: 'tyres', crowd: 14, density: 0.9, clump: 0.5, spread: 110,
             big: [['tent', 3], ['truck', 3], ['billboard', 3], ['house', 1]], fences: 2,
             scatter: [['tree', 5], ['bush', 4], ['tyres', 1], ['flag', 1]] },
-        { theme: 'quarry', rough: 'sand', roadHalf: 38, corner: 'barrel', crowd: 8, density: 1.7, clump: 0.7, spread: 110,
+        { theme: 'quarry', rough: 'sand', roadHalf: 45, corner: 'barrel', crowd: 14, density: 1.7, clump: 0.7, spread: 110,
             big: [['truck', 3], ['wreck', 2], ['tent', 1], ['billboard', 1]], scatter: [['rock', 9], ['bush', 2], ['barrel', 1]] },
-        { theme: 'stadium', rough: 'grass', roadHalf: 40, corner: 'tyres', crowd: 16, density: 0.5, clump: 0.2, spread: 110, ring: true, lamps: 3,
+        { theme: 'stadium', rough: 'grass', roadHalf: 45, corner: 'tyres', crowd: 16, density: 0.5, clump: 0.2, spread: 110, ring: true, lamps: 3,
             big: [['billboard', 5], ['truck', 2], ['tent', 2]], scatter: [['flag', 3], ['tyres', 2], ['bush', 2]] },
-        { theme: 'mountain', rough: 'grass', roadHalf: 38, corner: 'rock', crowd: 8, woods: true, density: 2.8, clump: 0.8, spread: 85,
+        { theme: 'mountain', rough: 'grass', roadHalf: 45, corner: 'rock', crowd: 16, woods: true, density: 2.8, clump: 0.8, spread: 85,
             big: [['house', 2], ['billboard', 1], ['tent', 1]], scatter: [['pine', 5], ['rock', 5], ['bush', 2], ['tree', 1]] },
-        { theme: 'winter', rough: 'snow', roadHalf: 38, corner: 'bale', crowd: 9, woods: true, slip: 10, density: 3.5, clump: 0.85, spread: 85,
+        { theme: 'winter', rough: 'snow', roadHalf: 45, corner: 'bale', crowd: 18, woods: true, slip: 10, density: 3.5, clump: 0.85, spread: 85,
             big: [['house', 2], ['tent', 1], ['truck', 1]], scatter: [['snowpine', 9], ['rock', 1], ['bush', 1]] },
-        { theme: 'alpine', rough: 'snow', roadHalf: 38, corner: 'tyres', crowd: 12, slip: 10, density: 1.5, clump: 0.6, spread: 110, lamps: 4,
+        { theme: 'alpine', rough: 'snow', roadHalf: 45, corner: 'tyres', crowd: 20, slip: 10, density: 1.5, clump: 0.6, spread: 110, lamps: 4,
             big: [['house', 5], ['tent', 1], ['truck', 1], ['billboard', 1]], scatter: [['snowpine', 6], ['rock', 3]] },
-        { theme: 'desert', rough: 'sand', roadHalf: 39, corner: 'barrel', crowd: 7, density: 1.0, clump: 0.75, spread: 110, oases: 6,
+        { theme: 'desert', rough: 'sand', roadHalf: 45, corner: 'barrel', crowd: 24, density: 1.0, clump: 0.75, spread: 110, oases: 6,
             big: [['tent', 4], ['truck', 2], ['wreck', 3]], scatter: [['cactus', 5], ['rock', 6], ['bush', 2]] }
     ];
 
-    // ------------------------------------------------------------------ the 30 circuits, three per class
+    // Race circuits: a layout may name its own place instead of that of its class.
+    const PLACES = {
+        circuit: { theme: 'circuit', rough: 'grass', roadHalf: 45, corner: 'tyres', scene: 'park', density: 9, row: ['heap', 'house', 'heap', 'barn', 'heap'], circuit: true, scatter: [['pine', 6], ['tree', 3], ['bush', 4]] },
+        mill: { theme: 'circuit', rough: 'grass', roadHalf: 45, corner: 'tyres', scene: 'mill', density: 3, row: ['house', 'millstone', 'mill', 'millstone', 'barn', 'stack'], circuit: true, scatter: [['tree', 5], ['bush', 6], ['millstone', 1]] },
+        boiler: { theme: 'circuit', rough: 'dirt', roadHalf: 45, corner: 'tyres', scene: 'boiler', density: 2, row: ['tank', 'steam', 'power', 'stack', 'steam', 'heap'], circuit: true, scatter: [['barrel', 5], ['wreck', 1], ['bush', 2], ['heap', 1]] },
+        // British Touring: an old airfield with hangars, farmland behind hedges, and a mill town where it always rains.
+        runway: { theme: 'circuit', rough: 'grass', roadHalf: 45, corner: 'tyres', scene: 'runway', density: 1.6, row: ['barn', 'truck', 'tank', 'barn', 'tent', 'barn'], circuit: true, scatter: [['bush', 6], ['barrel', 2], ['tree', 1], ['wreck', 1]] },
+        hedge: { theme: 'circuit', rough: 'grass', roadHalf: 45, corner: 'tyres', scene: 'hedge', density: 7, row: ['house', 'barn', 'house', 'truck', 'barn'], circuit: true, scatter: [['bush', 9], ['tree', 6], ['pine', 1]] },
+        drizzle: { theme: 'circuit', rough: 'grass', roadHalf: 45, corner: 'tyres', scene: 'drizzle', density: 4, row: ['house', 'mill', 'house', 'stack', 'house', 'barn'], circuit: true, scatter: [['tree', 6], ['bush', 5], ['barrel', 1]] },
+        // Go-kart tracks, made at home where there was room. theme: the older place that lends its colours and its air.
+        kartfarm: { theme: 'farm', scene: 'kartfarm', rough: 'grass', roadHalf: 45, corner: 'bale', crowd: 3, density: 0.9, clump: 0.6, spread: 110, fences: 3,
+            big: [['barn', 2], ['house', 1], ['truck', 1]], scatter: [['bale', 5], ['tree', 3], ['bush', 4]] },
+        kartscrap: { theme: 'farm', scene: 'kartscrap', rough: 'dirt', roadHalf: 45, corner: 'tyres', crowd: 3, density: 1.5, clump: 0.7, spread: 100,
+            big: [['wreck', 9], ['tent', 2], ['truck', 2], ['house', 1]], scatter: [['wreck', 4], ['tyres', 3], ['barrel', 4], ['bush', 2]] },
+        kartfactory: { theme: 'field', scene: 'kartfactory', rough: 'gravel', roadHalf: 45, corner: 'tyres', crowd: 3, density: 1.0, clump: 0.6, spread: 100,
+            big: [['barn', 3], ['tent', 3], ['truck', 2], ['stack', 2]], scatter: [['barrel', 5], ['bush', 4], ['tyres', 2]] },
+        kartpit: { theme: 'quarry', scene: 'kartpit', rough: 'gravel', roadHalf: 45, corner: 'tyres', crowd: 3, density: 1.2, clump: 0.7, spread: 110,
+            big: [['truck', 4], ['tent', 2]], scatter: [['rock', 7], ['bush', 3], ['barrel', 1]] },
+        kartair: { theme: 'field', scene: 'kartair', rough: 'grass', roadHalf: 45, corner: 'bale', crowd: 4, density: 0.5, clump: 0.4, spread: 110,
+            big: [['barn', 2], ['truck', 3], ['tent', 2]], scatter: [['bush', 5], ['tyres', 2], ['cone', 2]] }
+    };
+
+    // ------------------------------------------------------------------ the circuits: three per class, then the go-karts, see RTG.raceCount in data.js
 
     const LAYOUTS = [
-        // 0 Folkrace: short and simple, room to bump
-        { name: 'Widowmaker Woods', laps: 5,
-            main: 'g E3 S3[2$--] d W3[2P-] N1 g W3[2$++] N2 E3' },
-        { name: 'Pit Of Nails', laps: 5,
-            main: 'g N1 E3[3$!] S2 d W1 S1 E1 S2[1R-] g W3[2$++] N4[2O+]' },
-        { name: 'Rusty Creek', laps: 5,
-            main: 'g W3[3$!] S2 E2 m S1 g E5[2P-,3$++] N1 W1 d N2 g W3' },
+        // 0 Folkrace: wide roads that cross each other over bridges, room to bump
+        { name: 'Widowmaker Woods', laps: 5, wide: 2,       // the friendly one: an eight with one bridge
+            main: 'g N5[1Z] W4[2$] S3 E8[3U,4B,5D] d S5[2J,3$++] m W4[2P+] g N3' },
+        { name: 'Pit Of Nails', laps: 4, wide: 2, train: { c: 2, speed: 200, length: 560 },       // under and over the freight line
+            main: 'g N5 d W5[2J,3$--] S3 g E10[2R+,4U,5-7B,8D] d S5[2J,3$++] m W5[2P+] g N3' },
+        { name: 'Rusty Creek', laps: 4, wide: 2,       // twice over its own muddy bed
+            main: 'm E8[2J,4P+,6P-] d N3 g W3 S6[2U,3B,4D] W4[2Z,3$--] N6[2U,3B,4D] d W4[2R+] S3 m E3' },
 
-        // 1 Rokkiralli: the first real straights, and mud
-        { name: 'Bareknuckle Mile', laps: 5,
-            main: 'g E4[2$--] S2 W2 m S3[2P-] W3[3$!] N3 g W2 N2 E3' },
-        { name: 'Broken Axle Bend', laps: 5, weather: 'rain',
-            main: 'd E3 S4[2P-,3$++] W2 m N2 W2 S2[2$!] d W2 N4[2R+] E3' },
-        { name: 'Diesel Steps', laps: 5,
-            main: 'g N1 W2 N2[1$++] W2 d N1 W1 S7[2J,5P+,7$!] m E5[2R-,4$--] g N3' },
+        // 1 Demolition derby: figures of eight on the level, with an open yard where everybody meets
+        { name: 'Bareknuckle Mile', laps: 6, wide: 2, arena: 150,
+            main: 'd E5[1Z,2$] S3 m W3 d N6[2$++] W5[2J,3R+] S3 E3' },
+        { name: 'Broken Axle Bend', laps: 6, wide: 2, weather: 'rain', arena: 155,
+            main: 'm S5[1$--,2P+] d E3 N3 m W7[3$,5P-] d N3 E1 N2 g E3[1Z] S3' },
+        { name: 'Diesel Steps', laps: 5, wide: 2, arena: 150, train: { c: 4, speed: 200, length: 560 },       // under and over the freight line
+            main: 'g E7[2$] S3 d W6[2U,3B,4D] g N6[2Z] d W4[2J] m S3 g E3' },
 
         // 2 Dirt Autocross: many turns, little rest
-        { name: 'No Mercy Zone', laps: 5,
-            main: 'd E3 S1 E2 S4[2$--] g W2 N2 W2 S2 d W4[2O+,3$--] N5[3R-] E3' },
-        { name: 'Crossbone Field', laps: 5,
-            main: 'd E3 S6[1$++] g E2 N1 E2 N2 d W8[3U,4B,5D,6$++] N1 W2 N2[1P-] E3' },
-        { name: 'Slalom Of Shame', laps: 5,
-            main: 'd S4[2R-] E6[2$++,4O-] N2 W3[2$--] g N2 E3 d N3[1$++] W2 S1 W2 N1 W2[1P+] S3' },
+        { name: 'No Mercy Zone', laps: 4, wide: 2,
+            main: 'd E4 S3 E3[2R-] S5[2$--,3J] g W3[2P-] N3 m W3 g S3 d W4[2O+,3$--] N8[4R-,2Z-] E3' },
+        { name: 'Crossbone Field', laps: 3, wide: 2,
+            train: { c: 8, speed: 200, length: 560 },
+            main: 'd E3 S12[2$++,5J,3Z] g E7[3R-] N3 E3 N3 d W14[4U,5B,6D,7P+,9U,10B,11D,12$++,2Z] N3 W3 N3[1P-] E4' },
+        { name: 'Slalom Of Shame', laps: 4, wide: 2,
+            main: 'd S6[3R-] E9[3$++,6O-,2Z] N3[2R-] W4[3$--,2Z+] g N3[2P-] E4 d N5[1$++,3J] m W3 d S3[2R-] W3 N3 W3[1P+] S5' },
 
         // 3 Club Rallycross: asphalt and gravel, first joker lanes
-        { name: 'Smuggler Quay', laps: 6,
-            extras: 'tent 624,40 tent 40,260 truck 240,376',
-            main: 'a E4[2$--,3O-] < S3[1P-] g W2 S2 W2 N1 W1 S1 W2[2$!] a N5[1-3T,4$++] E3',
+        { name: 'Smuggler Quay', laps: 5, wide: 2,
+            extras: 'tent 1008,40 tent 40,260 truck 336,376',
+            main: 'a E6[3$--,5O-,3J] < S3[1P-] g W3[2P+] S4[2Z+] W3 N3[2P-] W3 S3[2R+] W3[3$!] a N7[3-5T,6$++] E6',
             joker: 'g E2 S2[1$--] W2' },
-        { name: 'Back Alley Park', laps: 5, weather: 'rain',
-            extras: 'tent 240,240 tyres 912,496 tyres 48,472',
-            main: 'a W3 S3[2$++] < g E2 S2 E3[2P+] N3 E2[1$--] S3 a E2 N5[2O+,3$++] W6',
-            joker: 'd S3 E2[1$++] N1' },
-        { name: 'Sawblade Ring', laps: 5,
-            extras: 'tent 576,1016 truck 336,584 tyres 696,1016',
-            main: 'a E4[2$--] S2 W2 g S2 E3[2R-] S2 < W7[2$--,3P+] N3 W1 a N3[1O-] E3',
-            joker: 'g S2 W5[2J,3$++] N5[1U,2B,3D,4$--] W2' },
+        { name: 'Back Alley Park', laps: 4, wide: 2, weather: 'rain',
+            extras: 'tent 336,240 tyres 1200,592 tyres 48,472',
+            main: 'a W4 S3[2$++] < g E3[2R-] S3[2R-] E3[2P+] N4[2Z-] E3[2$--,2P+] S4[2Z] a E3 N6[3O+,4$++,4J] W8',
+            joker: 'd S4 E3[2$++] N1' },
+        { name: 'Sawblade Ring', laps: 4, wide: 2,
+            extras: 'tent 768,1304 tyres 984,1304',
+            main: 'a E5[2$--] S3 W3 g S3[2P+] E4[3R-,2P-] S3[2R-] < W8[2$--,4P+,3J,6Z] N4[2Z] W3 a N5[2O-] E5',
+            joker: 'g S2 W6[2J,4$++] N6[1U,2B,3D,5$--] W2' },
 
-        // 4 Crosscar: quarry floors and jumps
-        { name: 'Gravel Grave', laps: 5,
-            extras: 'wreck 760,240 truck 912,720 rock 1008,256',
-            main: 'g E5[2J,4$--] S3 W1 S2 E2 d S2 W5[2J,4$++] N3[1P-] W3 g N2 W1 N2[1$--] E3' },
-        { name: 'Dynamite Drop', laps: 5,
-            extras: 'wreck 912,608 rock 920,320 truck 624,1016',
-            main: 'g S4[1J,3$++] E2 N2 E2 d S3[2R+] E3 r N7[2-5T,6$--] g W4[2$++] N1 W3[2$--] S3' },
-        { name: 'Jawbreaker Pit', laps: 4,
-            extras: 'truck 392,920 rock 272,920 wreck 624,520',
-            main: 'g E3 S5[1$++,3R-] W2 N3[1$++] r E5[1U,2B,3D] S5[2R-,3$++] d W9[2J,5$--,6P+] g N7[2J,4$++] E3' },
+        // 4 Touring Car: real race circuits
+        { name: 'Cinder Park', laps: 4, place: 'circuit', wide: 3, margin: 2, time: 'day', tight: { 1: 1, 3: 1, 4: 1, 10: 2, 11: 2 },
+            main: 'a E7[4$++] S3 W3 S2 E3 S4 W5[2$--] N4 W4 S4 W7[4$++] N4 E3 N5[3$--] E6' },
+        { name: 'Millstone Bend', laps: 4, place: 'mill', wide: 3, margin: 2, time: 'day', tight: { 1: 1, 2: 1, 7: 2, 8: 2 },
+            main: 'a N7[4$++] E2 S3 E5[2$--] N4 E5[2$++] S6 W3[2$--] S8 W9[4$++] N6' },
+        { name: 'Boiler Hill', laps: 4, place: 'boiler', wide: 3, margin: 2, time: 'day', tight: { 2: 2, 3: 2, 5: 1, 6: 1, 9: 1, 10: 1 },
+            main: 'a W5[3$--] N3 E3 N5 E6[3$--] S2 W13[5U,6B,7D,10$++] S9[5$--] E13[6$++] N3 W4' },
 
-        // 5 Mega Rallycross: packed stadium circuits
-        { name: 'Thunder Bowl', laps: 5,
-            extras: 'tent 336,240 tent 912,240 tyres 248,624',
-            main: 'a W4[2$++] S2 E3 g S2 W3 S2[2$!] E6[2-4T,5$++] < N4[1P+] a E3[1$++] N2 W5[2O+]',
-            joker: 'd E2 N2[1$++] W2' },
-        { name: 'Riot Arena', laps: 6,
-            extras: 'tent 534,546 tyres 528,816 tent 816,704',
-            main: 'a E4[2$--] S1 E3 S3[2O-] W2 g N1 W2 S3[2R-] < W4[1$++] N3[1$--] W2 a N3 E3',
-            joker: 'g S2 W3[2$++] N5[1U,2B,3D,4$--] W1' },
-        { name: 'Floodlight Fury', laps: 5, night: true,
-            extras: 'tent 736,640 tent 1008,624 tyres 240,432',
-            main: 'a E5[2$--] S2 W2 g S5[1$++,4R+] E4[2J] N3 a W10[3U,4B,5D,7O+,8$++] < N4 E3',
-            joker: 'd W2 N3[1$--] E2' },
+        // 5 British Touring: longer and faster circuits, no jumps, no joker road
+        { name: 'Runway Nine', laps: 3, place: 'runway', wide: 3, margin: 2, time: 'day', tight: { 2: 2, 3: 1, 4: 2, 7: 1, 8: 1, 9: 1 },
+            main: 'a E9[5$++] S5 W6[3$--] S4 E10[5$++] S5 W8[4$--] N2 W5 S4 W6[3$++] N16[6$--,11$++] E6' },
+        { name: 'Hedgerow Hill', laps: 3, place: 'hedge', wide: 3, margin: 2, time: 'day', tight: { 1: 2, 2: 1, 3: 2, 9: 1, 10: 1 },
+            main: 'a W6 N5[3$++] E5 N4 W11[5$--,8$++] S6 W4 S9[4$++] E9[4$--] N2 E13[6$++] N4 W6' },
+        { name: 'Drizzlewick Park', laps: 3, place: 'drizzle', wide: 3, margin: 2, weather: 'rain', tight: { 2: 1, 5: 1, 6: 2, 7: 2, 10: 1, 13: 2 },
+            main: 'a E6 S3 E5 S8[4$++] W5 N4 W4 S6[3$--] W8[4$++] N5 E4 N4 W6[3$--] N4 E8' },
 
         // 6 Hillclimb Sprint: narrow asphalt switchbacks
-        { name: 'Widowmaker Pass', laps: 4, careful: [2, 18, 23, 24, 25],
-            main: 'a E4[2$++] N6[4$++,5O-] W3 S3[1$--] E6[2U,3B,4D] N6[2P-,4$--] W10[3-6T,8$++] S3 E2 S3[2$++] W2 S3 E3' },
-        { name: 'Vulture Ledge', laps: 5, weather: 'rain',
-            main: 'a E5 N2 W4[3$++] N2 E4[3$--] N2 W2 S9[1U,2-6B,7D,3$++] W7[2$++,4P+,5O-] N3[1$--] E4' },
-        { name: 'Granite Knives', laps: 5, careful: [4, 26, 27],
-            main: 'a E5[2$--] S2 W2 S2 E3 S3[2O-] W2 N1 r W2 S2 a W5[2$--] N8[2-6T] E3' },
+        { name: 'Widowmaker Pass', laps: 4, wide: 2, careful: [2, 18, 23, 24, 25],
+            main: 'a E4[2$++] N6[4$++,5O-,3J] W3 S3[1$--] E6[2U,3B,4D] N6[2P-,4$--,3Z-] W11[3-6T,8$++,8J] S3 E3 S3[2$++] W3 S3 E4' },
+        { name: 'Vulture Ledge', laps: 5, wide: 2, weather: 'rain',
+            main: 'a E6[3Z] N3 W5[4$++,3J] N3 E5[4$--,3J] N3 W3 S12[2U,3-9B,10D,5$++] W7[2$++,4P+,5O-,2Z] N3[1$--] E4' },
+        { name: 'Granite Knives', laps: 5, wide: 2, careful: [5, 42, 43],
+            main: 'a E7[2$--] S3 W4[2Z+] S3 E5[3J] S5[2O-] W3 N3 r W3 S4[2Z-] a W5[2$--,3J] N12[4-9T,2Z] E3' },
 
         // 7 National Rally: snowy forest roads
-        { name: 'Frozen Fist', laps: 5, weather: 'snow', careful: [5, 10, 22, 23, 38],
-            main: 'n W3 S4[2$++] E8[2$--,3U,4B,5D,7O-] N2 E3 g S5[2R+,3$--] W7[2J,4$++] i N5[1$--] n E2 N2 W3' },
-        { name: 'Wolf Hollow', laps: 5, careful: [6, 26, 35],
-            main: 'n E3 S2 g E4[2J] N2 E3[3$!] S6[2$--,4R+] n W10[3-7T,8$++] N3 W3[1P+] i N3[2$--] n E3' },
-        { name: 'Whiteout Woods', laps: 5, weather: 'snow', careful: [5, 14, 15, 38],
-            main: 'g S3[1$--] E3 n N4[2$++] E2 S6[3J,5$++] E3 i N4[2O-] n E1 N4 g W4[2$--] N1 W5[3R-] S4' },
+        { name: 'Frozen Fist', laps: 5, wide: 2, weather: 'snow', careful: [6, 12, 27, 28, 46],
+            main: 'n W3 S6[3$++,2Z+] E9[2$--,3U,4-5B,6D,8O-] N3 E3 g S6[3R+,4$--] W8[2J,4$++,4Z] i N6[1$--,2Z-] n E3 N3 W4' },
+        { name: 'Wolf Hollow', laps: 5, wide: 2, careful: [7, 29, 38],
+            main: 'n E3 S3 g E4[2J] N3 E3[3$!] S7[3$--,5R+,2Z-] n W10[3-7T,8$++] N3 W3[1P+] i N4[2$--,2Z] n E3' },
+        { name: 'Whiteout Woods', laps: 5, wide: 2, weather: 'snow', careful: [5, 15, 16, 46],
+            main: 'g S3[1$--] E3 n N4[2$++] E3 S6[3J,5$++] E3 i N4[2O-] n E3 N4[2Z+] g W6[4$--,2Z] N3 W6[4R-,2Z] S6' },
 
         // 8 Alpine Rally Tour: alpine villages at night
-        { name: 'Midnight Col', laps: 5, night: true,
-            main: 'a W3 N2 n W3[2$++] S9[3-7T,2$++] i E6[2$--,4P+] N3 n E3[1$++] S3 E3 a N5[2O+,4$++] W2 N2 W4' },
-        { name: 'Avalanche Alley', laps: 4, weather: 'snow',
-            main: 'n E8[3J,6$--] S3 i W2 n S7[1$++,4P-] E5[2$--] N3 W2 N2 a W12[2U,3B,4D,6-9T,10$++] n N5[2J,3$--] E3' },
-        { name: 'Lantern Peak', laps: 5,
-            main: 'a E3 S6[1$++,4P+] n E4[2$--] N6[1$--,2O-] i E4[2$++] S3 a W14[3U,4-8B,9D,6$++,11R+] n N3 E3' },
+        { name: 'High Noon Col', laps: 5, wide: 2,
+            main: 'a W3 N3 n W3[2$++] S11[5-9T,3$++,2Z] i E6[2$--,4P+,3J] N3 n E3[1$++] S3 E4[2Z+] a N5[2O+,4$++,3J] W3 N3 W4' },
+        { name: 'Avalanche Alley', laps: 4, wide: 2, weather: 'snow',
+            main: 'n E9[3J,6$--,5Z] S3 i W3 n S8[1$++,5P-,2Z+] E7[3$--,2Z-] N3 W3 N3 a W13[2U,3-4B,5D,7-10T,11$++] n N5[2J,3$--] E3' },
+        { name: 'Lantern Peak', laps: 5, wide: 2,
+            main: 'a E3 S6[1$++,4P+,2Z-] n E4[2$--,2Z] N6[1$--,2O-,4J] i E4[2$++,2Z] S3 a W14[3U,4-8B,9D,6$++,11R+] n N3 E3' },
 
         // 9 Desert Raid: long, fast and rough
-        { name: 'Scorpion Flats', laps: 4, weather: 'dust',
+        { name: 'Scorpion Flats', laps: 4, wide: 2, weather: 'dust',
             extras: 'wreck 40,376 rock 768,40 wreck 1312,1112',
-            main: 'r E8[2J,5$--] S3 s W3 S3[2$++] E5[3R-] S3 r W7[2O+,4$++] N5[2J] s W3 S4[2$--] W4 r N8[3R-,5J,7$++] E4' },
-        { name: 'Bonebreaker Canyon', laps: 4,
-            extras: 'wreck 832,1208 rock 600,40 wreck 616,240',
-            main: 's W4[2$++] S7[1$++,2R-] r E4 N3 s W7[3U,4B,5D] S6[2J,4$--] r E10[3-7T,8$--] N5[2R+] E2 s N5[1$++,3J] W5' },
-        { name: 'Road to Glory', laps: 3, weather: 'dust',
-            extras: 'wreck 1024,40 rock 1688,464 wreck 672,40',
-            main: 'r E4[2$--] S9[1$++,4J,7R-] s E5[2$--] N6[1$++,4O-] W8[4U,5B,6D] S3 r E11[2U,3-8B,9D,5$--] N8[1$++,3J,5R-] W15[2$++,5-9T,12O+] s S2 E3' }
+            main: 'r E8[2J,5$--,4Z] S3 s W3 S3[2$++] E5[3R-] S3 r W7[2O+,4$++,3Z+] N5[2J] s W3 S4[2$--] W4[2Z] r N8[3R-,5J,7$++] E4' },
+        { name: 'Bonebreaker Canyon', laps: 4, wide: 2,
+            extras: 'rock 600,40 wreck 616,240',
+            main: 's W4[2$++] S7[1$++,2R-,3Z+] r E4[2Z] N3 s W7[3U,4B,5D] S6[2J,4$--,4Z-] r E10[3-7T,8$--] N5[2R+] E3 s N5[1$++,3J] W6' },
+        { name: 'Road to Glory', laps: 3, wide: 2, night: true, weather: 'dust',
+            extras: 'wreck 1024,40 rock 1688,560 wreck 672,40',
+            main: 'r E4[2$--] S9[1$++,4J,7R-,2Z-] s E5[2$--] N6[1$++,4O-] W8[4U,5B,6D,2Z] S3 r E11[2U,3-8B,9D,5$--] N9[1$++,3J,5R-] W15[2$++,5-9T,12O+,3Z+] s S3 E3' },
+
+        // 10 Not in the career any more. The layouts stay, so that the numbers of the races below do not move.
+        { name: 'Harvest Ring', laps: 2, place: 'kartfarm', wide: 3,
+            main: 'a E8 S6 E5 S5 W9 N3 W4 S3 W5 N11 E5' },
+        { name: 'Scrapheap Bends', laps: 2, place: 'kartscrap', wide: 2, lesson: 'line',
+            main: 'a W4 S4 W4 S5 E5 N3 E5 S4 E4 N5 W2 N5 W4' },
+        { name: 'Crane Yard', laps: 2, place: 'kartscrap', wide: 3,
+            main: 'a N8 E5 S4 E5 N4 E5 S8 W5 S4 W10 N4' },
+        { name: 'Gravel Pit Park', laps: 2, place: 'kartpit', wide: 3, lesson: 'pass',
+            main: 'a N6 E5 S3 E4 N3 E4 S10 W13 N4' },
+        { name: 'Old Airfield', laps: 2, place: 'kartair', wide: 3, lesson: 'all',
+            main: 'a E7 S4 W4 S2 E7 S4 W10 N3 W4 N7 E4' },
+
+        // 11 The karts, a driving school in two races: steer gently along the line, then lift before the tight bends and overtake.
+        // The third layout is not used any more.
+        { name: 'Haystack Loop', laps: 2, place: 'kartfarm', wide: 3, lesson: 'steer',
+            main: 'a E6 S5 E5 S5 W8 N4 W8 N6 E5' },
+        { name: 'Closed Factory', laps: 2, place: 'kartfactory', wide: 3, lesson: 'lift', tight: { 3: 1, 4: 1, 5: 1, 6: 1, 7: 1, 8: 1 },
+            main: 'a E5 S4 W5 S2 E7 S2 W6 S2 W5 N10 E4' },
+        { name: 'Windsock', laps: 2, place: 'kartair', wide: 3, tight: { 3: 1, 4: 1 },
+            main: 'a W7 S5 E6 S2 W6 S5 E12 N5 E3 N7 W8' }
     ];
 
     // ------------------------------------------------------------------ layout strings to tiles
@@ -235,7 +286,7 @@
                     }
                     continue;
                 }
-                const p = /^(\d+)([JOPR$])(\+\+?|--?|!)?$/.exec(item);
+                const p = /^(\d+)([JOPRZ$])(\+\+?|--?|!)?$/.exec(item);
                 if (!p || +p[1] < 1 || +p[1] > +m[2]) throw new Error('Bad layout item: ' + item);
                 items.push({ at: before + (+p[1]) - 1, kind: p[2], place: p[3] || '' });
             }
@@ -270,13 +321,26 @@
 
     // ------------------------------------------------------------------ road geometry queries
 
+    // Signed distance to a long bend; exact everywhere, also beside its ends.
+    function toArc(arc, x, y, R) {
+        const qx = x - arc.x, qy = y - arc.y, u = qx * arc.ix + qy * arc.iy, v = -(qx * arc.ox + qy * arc.oy);
+        if (u >= 0 && v >= 0) return Math.abs(Math.hypot(u, v) - arc.rad) - R;
+        return Math.min(Math.hypot(Math.max(0, Math.abs(u - arc.rad) - R), v), Math.hypot(u, Math.max(0, Math.abs(v - arc.rad) - R)));
+    }
+
+    // A point of a long bend, t = 0 at its start to 1 at its end, `lateral` px to the right, and the driving angle there.
+    function arcPoint(arc, t, lateral) {
+        const g = t * Math.PI / 2, c = Math.cos(g), s = Math.sin(g), r = arc.rad - (arc.right ? 1 : -1) * (lateral || 0);
+        return { x: arc.x + (arc.ix * s - arc.ox * c) * r, y: arc.y + (arc.iy * s - arc.oy * c) * r, a: Math.atan2(arc.oy * s + arc.iy * c, arc.ox * s + arc.ix * c) };
+    }
+
     // Signed distance to the road inside one tile; x, y are relative to its centre.
     function insideTile(dirs, R, x, y) {
         if (dirs === 10) return (y < 0 ? -y : y) - R;
         if (dirs === 5) return (x < 0 ? -x : x) - R;
         let best = 1e9;
         if ((dirs & 10) === 10) best = (y < 0 ? -y : y) - R;
-        else if ((dirs & 5) === 5) best = (x < 0 ? -x : x) - R;
+        if ((dirs & 5) === 5) best = Math.min(best, (x < 0 ? -x : x) - R);
         for (let sy = -1; sy < 2; sy += 2) {
             if (!(dirs & (sy < 0 ? N : S))) continue;
             for (let sx = -1; sx < 2; sx += 2) {
@@ -327,6 +391,13 @@
     // Px outside the road edge, <= 0 on the road (the most negative value is -roadHalf, on the centre line).
     // Exact everywhere: the search widens only while a nearer road could still exist.
     function roadDistance(track, x, y, level) {
+        const yard = track.arena;
+        if (!yard || level === 1) return tileDistance(track, x, y, level);
+        const d = Math.hypot(x - yard.x, y - yard.y) - yard.r;
+        return d < -track.roadHalf ? -track.roadHalf : Math.min(d, tileDistance(track, x, y, level));
+    }
+
+    function tileDistance(track, x, y, level) {
         const w = track.w, h = track.h, grid = track.grid, R = track.roadHalf;
         const c = Math.floor(x / T), r = Math.floor(y / T);
         const lx = x - (c + 0.5) * T, ly = y - (r + 0.5) * T;
@@ -334,7 +405,7 @@
         if (c >= 0 && r >= 0 && c < w && r < h) {
             const cell = tileOn(grid[r * w + c], level);
             if (cell) {
-                best = insideTile(cell.dirs, R, lx, ly);
+                best = cell.arc ? toArc(cell.arc, x, y, R) : insideTile(cell.dirs, R, lx, ly);
                 if (cell.over && level === undefined) best = Math.min(best, insideTile(cell.over.dirs, R, lx, ly));
                 if (best <= 0) return best;
             }
@@ -351,7 +422,7 @@
                     if (cc < 0 || cc >= w) continue;
                     const cell = tileOn(grid[rr * w + cc], level);
                     if (!cell) continue;
-                    let d = outsideTile(cell.dirs, R, lx - dc * T, ly - dr * T);
+                    let d = cell.arc ? Math.max(0, toArc(cell.arc, x, y, R)) : outsideTile(cell.dirs, R, lx - dc * T, ly - dr * T);
                     if (cell.over && level === undefined) d = Math.min(d, outsideTile(cell.over.dirs, R, lx - dc * T, ly - dr * T));
                     if (d < best) best = d;
                 }
@@ -362,19 +433,24 @@
 
     // The road tile under a point, or null beside the road. In a crossing cell without a level the ground road comes first.
     function tileAt(track, x, y, level) {
+        const yard = track.arena;
+        return roadTileAt(track, x, y, level) || (yard && level !== 1 && Math.hypot(x - yard.x, y - yard.y) <= yard.r ? yard : null);
+    }
+
+    function roadTileAt(track, x, y, level) {
         const c = Math.floor(x / T), r = Math.floor(y / T);
         if (c < 0 || r < 0 || c >= track.w || r >= track.h) return null;
         const cell = tileOn(track.grid[r * track.w + c], level);
         if (!cell) return null;
         const lx = x - (c + 0.5) * T, ly = y - (r + 0.5) * T;
-        if (insideTile(cell.dirs, track.roadHalf, lx, ly) <= 0) return cell;
+        if ((cell.arc ? toArc(cell.arc, x, y, track.roadHalf) : insideTile(cell.dirs, track.roadHalf, lx, ly)) <= 0) return cell;
         if (cell.over && level === undefined && insideTile(cell.over.dirs, track.roadHalf, lx, ly) <= 0) return cell.over;
         return null;
     }
 
     function surfaceAt(track, x, y, level) {
         const tile = tileAt(track, x, y, level);
-        return tile ? tile.surface : THEMES[track.classId].rough;
+        return tile ? tile.surface : track.rough;
     }
 
     // Height of the road under a point, 0 (ground) to 1 (bridge). level: the level the car or object is on; it only
@@ -412,7 +488,12 @@
         house: { r: 22, size: 34, gap: 30 }, crowd: { r: 10, size: 13, gap: 20 }, tent: { r: 14, size: 24, gap: 24 },
         flag: { r: 0, size: 7, gap: 6 }, sign: { r: 0, size: 9, gap: 8 }, lamp: { r: 3, size: 8, gap: 18 },
         truck: { r: 16, size: 26, gap: 24 }, wreck: { r: 12, size: 18, gap: 22 }, bush: { r: 0, size: 10, gap: 12 },
-        billboard: { r: 12, size: 26, gap: 24 }
+        billboard: { r: 12, size: 26, gap: 24 },
+        // race circuits: guard rail and tyre wall stand in rows, so that their circles close the gap for a car
+        armco: { r: 5, size: 5, gap: 20 }, tyrewall: { r: 6, size: 6, gap: 20 }, pitwall: { r: 5, size: 5, gap: 8 },
+        pits: { r: 20, size: 36, gap: 30 }, stand: { r: 20, size: 36, gap: 28 }, post: { r: 9, size: 14, gap: 24 },
+        mill: { r: 34, size: 56, gap: 46 }, power: { r: 34, size: 56, gap: 46 }, tank: { r: 24, size: 27, gap: 40 }, steam: { r: 12, size: 30, gap: 34 },
+        stack: { r: 10, size: 13, gap: 34 }, heap: { r: 10, size: 18, gap: 30 }, millstone: { r: 9, size: 11, gap: 34 }, gantry: { r: 0, size: 0, gap: 0 }
     };
     // How far the drawn picture stands up from its foot. Buildings and signs are kept from hiding road that lies behind them.
     // Trees are left out: the race view looks straight down and they lean outwards, away from the camera.
@@ -437,6 +518,14 @@
         const R = track.roadHalf;
         const n = track.path.length;
 
+        // Room for the train, for what it throws aside, and for the warning posts beside the road.
+        const line0 = track.train;
+        function onRails(kind, x, y) {
+            if (!line0) return false;
+            const d = Math.abs(x - line0.x);
+            return d < Math.max(kind.r, kind.size * 0.7) + 24 || d < 150 && kind.r > 0 && line0.crossings.some(function (c) { return Math.abs(y - c.y) < 150; });
+        }
+
         function built(x, y) {
             const cell = track.grid[Math.floor(y / T) * track.w + Math.floor(x / T)];
             return !!cell && (!!cell.rail || !!cell.over);
@@ -451,6 +540,15 @@
                 const inX = tile.c - prev.c, inY = tile.r - prev.r, outX = next.c - tile.c, outY = next.r - tile.r;
                 if (inX === outX && inY === outY) continue;
                 const mid = RTG.tileCenter(tile.c, tile.r);
+                if (tile.arc) { // a wide bend: along its outside, most of all where it ends
+                    for (const u of [0.35, 0.6, 0.85, 1.1]) {
+                        const p = arcPoint(tile.arc, Math.min(1, u), (tile.arc.right ? -1 : 1) * (R + 30)), more = Math.max(0, u - 1) * 6 * H;
+                        risky.push([p.x + outX * more, p.y + outY * more, 85]);
+                    }
+                    const p = arcPoint(tile.arc, 0.5, (tile.arc.right ? 1 : -1) * (R + 20));
+                    risky.push([p.x, p.y, 60]);
+                    continue;
+                }
                 risky.push([mid.x + (inX - outX) * H, mid.y + (inY - outY) * H, 100]); // the outer corner
                 risky.push([mid.x - (inX - outX) * H, mid.y - (inY - outY) * H, 95]); // the inner corner, cut too early
                 risky.push([mid.x + inX * 90, mid.y + inY * 90, 80]);                  // straight on, braked too late
@@ -491,6 +589,7 @@
             x = Math.round(x);
             y = Math.round(y);
             if (x < edge || y < edge || x > width - edge || y > height - edge) return false;
+            if (onRails(kind, x, y)) return false;
             const off = roadDistance(track, x, y);
             if (off < kind.r + kind.gap || (kind.wide && off < kind.r + trunkGap(kind, x, y))) return false;
             // Embankments and tunnel roofs fill their whole tile, so nothing stands there.
@@ -517,7 +616,7 @@
         }
 
         // Start straight: flags at the line, spectators behind the grid on both sides.
-        const start = track.start;
+        const start = track.start, kart = RTG.isKart(track.classId);
         const line = RTG.tileCenter(track.path[0].c, track.path[0].r);
         const fx = Math.cos(start.angle), fy = Math.sin(start.angle);
         const beside = function (type, along, out, side) {
@@ -534,6 +633,7 @@
 
         // Corners: soft barriers round the outside, a sign in front of the bends that end a long straight.
         let straight = 0;
+        const bends = [];
         for (let i = 0; i < n; i++) {
             const prev = track.path[(i + n - 1) % n], tile = track.path[i], next = track.path[(i + 1) % n];
             const inX = tile.c - prev.c, inY = tile.r - prev.r, outX = next.c - tile.c, outY = next.r - tile.r;
@@ -542,18 +642,35 @@
                 continue;
             }
             const mid = RTG.tileCenter(tile.c, tile.r);
-            const inner = { x: mid.x + (outX - inX) * H, y: mid.y + (outY - inY) * H };
-            const reach = R + H + PROPS[look.corner].r + PROPS[look.corner].gap + 1;
+            const arc = tile.arc, inner = arc ? { x: arc.x, y: arc.y } : { x: mid.x + (outX - inX) * H, y: mid.y + (outY - inY) * H };
+            const reach = R + (arc ? arc.rad : H) + PROPS[look.corner].r + PROPS[look.corner].gap + 1;
             const bisector = Math.atan2(inY - outY, inX - outX);
-            for (const spread of [0, -0.18, 0.18, -0.36, 0.36]) {
+            for (const spread of kart ? [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5].map(k => k * 19 / reach) : arc ? [0, -0.1, 0.1, -0.2, 0.2, 0.3, -0.3] : [0, -0.18, 0.18, -0.36, 0.36]) {
                 put(look.corner, inner.x + Math.cos(bisector + spread) * reach, inner.y + Math.sin(bisector + spread) * reach, bisector);
             }
-            if (look.apexCones) put('cone', inner.x, inner.y, 0);
+            if (look.apexCones) {
+                const near = arc ? arc.rad - R - 8 : 0;
+                put('cone', inner.x + Math.cos(bisector) * near, inner.y + Math.sin(bisector) * near, 0);
+            }
+            bends.push({ x: inner.x, y: inner.y, out: reach, bisector, straight, corner: i });
             if (straight >= 3) {
                 const turn = inX * outY - inY * outX;
-                put('sign', mid.x - inX * T + inY * turn * (R + 18), mid.y - inY * T - inX * turn * (R + 18), Math.atan2(outY, outX));
+                const back = arc ? 2 * T : T;
+                put('sign', mid.x - inX * back + inY * turn * (R + 18), mid.y - inY * back - inX * turn * (R + 18), Math.atan2(outY, outX));
             }
             straight = 0;
+        }
+
+        // Spectators behind the barriers of the bends that end the longest straights. More people come to the bigger classes.
+        bends.sort(function (a, b) { return b.straight - a.straight; });
+        for (const bend of bends.slice(0, kart || track.classId < 2 ? 2 : track.classId < 5 ? 3 : 4)) {
+            for (let row = 0; row < (kart || track.classId < 3 ? 1 : track.classId < 7 ? 2 : 3); row++) {
+                const far = bend.out + 34 + row * 27, step = 27 / far, half = kart ? 1 : track.classId < 2 ? 2 : 3;
+                for (let k = -half; k <= half; k++) {
+                    const a = bend.bisector + (k + row % 2 * 0.5) * step;
+                    put('crowd', bend.x + Math.cos(a) * far, bend.y + Math.sin(a) * far, a + Math.PI);
+                }
+            }
         }
 
         // Flags on both sides of the joker entrance, so that it can be seen from afar.
@@ -578,6 +695,14 @@
                     put('crowd', d, s, 0);
                     put('crowd', width - d, s, Math.PI);
                 }
+            }
+        }
+
+        // Floodlights round the yard of a derby track, wherever no road leads out of it.
+        if (track.arena) {
+            for (let k = 0; k < 8; k++) {
+                const a = Math.PI / 8 + k * Math.PI / 4;
+                put('lamp', track.arena.x + Math.cos(a) * (track.arena.r + 24), track.arena.y + Math.sin(a) * (track.arena.r + 24), a + Math.PI);
             }
         }
 
@@ -654,12 +779,137 @@
         props.sort(function (p, q) { return p.y - q.y || p.x - q.x; });
     }
 
+    const DEEP = { mill: 33, power: 33, tank: 26, steam: 10, barn: 23, house: 17, heap: 10, stack: 12 }; // half depth of the picture
+
+    // Race circuit: guard rails along the straights, tyre walls behind gravel in the bends, pits and stands at the start.
+    function decorateCircuit(track, look, extras) {
+        const rnd = seeded(7919 * (track.index + 1)), props = track.props, R = track.roadHalf, n = track.path.length, width = track.w * T, height = track.h * T;
+        const put = function (type, x, y, a, room, road) {
+            const kind = PROPS[type], off = roadDistance(track, x, y);
+            if (x < 14 || y < 14 || x > width - 14 || y > height - 14 || off < (road === undefined ? kind.r + kind.gap : road)) return false;
+            for (const p of props) if (Math.hypot(p.x - x, p.y - y) < (room === undefined ? kind.size + PROPS[p.type].size : room)) return false;
+            props.push({ type, x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10, r: kind.r, a: a || 0 });
+            return true;
+        };
+        // The middle line in steps of 4 px, with the bend that each step belongs to: +1 right, -1 left, 0 straight.
+        const line = [];
+        for (let i = 0; i < n; i++) {
+            const prev = track.path[(i + n - 1) % n], tile = track.path[i], next = track.path[(i + 1) % n], mid = RTG.tileCenter(tile.c, tile.r);
+            const ix = tile.c - prev.c, iy = tile.r - prev.r, ox = next.c - tile.c, oy = next.r - tile.r, bent = ix !== ox || iy !== oy;
+            const arc = tile.arc || (bent ? { x: mid.x + (ox - ix) * H, y: mid.y + (oy - iy) * H, rad: H, ix, iy, ox, oy, m: 1, right: ix * oy - iy * ox > 0 } : null);
+            const part = tile.arc ? tile.part : 0, count = Math.round((arc ? arc.rad * Math.PI / 2 / arc.m : T) / 4);
+            for (let k = 0; k < count; k++) {
+                const u = (k + 0.5) / count, p = arc ? arcPoint(arc, (part + u) / arc.m, 0) : { x: mid.x + ix * (u - 0.5) * T, y: mid.y + iy * (u - 0.5) * T, a: Math.atan2(iy, ix) };
+                line.push({ x: p.x, y: p.y, a: p.a, turn: arc ? arc.right ? 1 : -1 : 0, long: arc ? arc.m > 1 : false });
+            }
+        }
+        const m = line.length, at = track.start.angle, fx = Math.cos(at), fy = Math.sin(at), home = RTG.tileCenter(track.path[0].c, track.path[0].r);
+        const beside = function (along, out) { return [home.x + fx * along - fy * out, home.y + fy * along + fx * out]; }; // out: to the right
+        // Pits on the left of the start straight, stands on the right.
+        track.pit = { x: home.x, y: home.y, a: at, from: -230, to: 190, near: R + 13, far: R + 46 };
+        for (let s = -222; s <= 184; s += 12.4) { const p = beside(s, -(R + 12)); put('pitwall', p[0], p[1], at, 9, 8); }
+        for (let i = 0; i < 5; i++) { const p = beside(-186 + i * 73, -(R + 68)); if (put('pits', p[0], p[1], at + Math.PI, 54)) props[props.length - 1].v = i; }
+        for (let i = 0; i < 5; i++) { const p = beside(-186 + i * 73, R + 62); put('stand', p[0], p[1], at, 60); }
+        for (const s of [-150, -95, -20, 40, 130]) { const p = beside(s, -(R + 118)); put(s % 3 ? 'truck' : 'tent', p[0], p[1], 0, 44); }
+        props.push({ type: 'gantry', x: home.x + fx * 16, y: home.y + fy * 16, r: 0, a: at + Math.PI / 2 });
+        // Barriers. How far out: close along the straights, far behind the gravel in the bends, with an even change between.
+        const wide = {};
+        for (const side of [-1, 1]) {
+            const want = line.map(function (q) { return q.turn * side < 0 ? q.long ? 72 : 50 : 26; }), gap = want.map(function (_, i) {
+                let sum = 0;
+                for (let k = -14; k <= 14; k++) sum += want[(i + k + m) % m];
+                return sum / 29;
+            });
+            wide[side] = gap;
+            let last = null, left = 0;
+            for (let i = 0; i < m; i++) {
+                const q = line[i], out = side * (R + gap[i]), p = { x: q.x - Math.sin(q.a) * out, y: q.y + Math.cos(q.a) * out }, inner = q.turn * side > 0;
+                if (last) left -= Math.hypot(p.x - last.x, p.y - last.y);
+                if (!last || left <= 0) {
+                    const soft = q.turn * side < 0 || gap[i] > 40, a = last ? Math.atan2(p.y - last.y, p.x - last.x) : q.a;
+                    const along = (p.x - home.x) * fx + (p.y - home.y) * fy, pits = side < 0 && along > -236 && along < 196 && Math.abs((p.y - home.y) * fx - (p.x - home.x) * fy) < 100;
+                    if (!inner && !pits) put(soft ? 'tyrewall' : 'armco', p.x, p.y, soft ? a + (side < 0 ? Math.PI : 0) : a, 10.5, gap[i] - 3);
+                    left = 12.4;
+                }
+                last = p;
+            }
+        }
+        // Spectators behind the tyre wall outside the three bends that end the longest straights: that is where cars brake and pass.
+        const bends = [];
+        for (let i = 0, straight = 0; i < m * 2; i++) {
+            const q = line[i % m];
+            if (!q.turn) straight++;
+            else {
+                if (i >= m && straight) bends.push([straight, i % m]);
+                straight = 0;
+            }
+        }
+        bends.sort(function (a, b) { return b[0] - a[0]; });
+        for (const [, first] of bends.slice(0, 3)) {
+            const s = -line[first].turn;
+            for (let row = 0; row < 3; row++) {
+                let last = null, groups = 0;
+                for (let i = first - 6; i < first + 70 && groups < 9 - row * 2; i++) {
+                    const q = line[(i + m) % m], out = s * (R + wide[s][(i + m) % m] + 19 + row * 17), x = q.x - Math.sin(q.a) * out, y = q.y + Math.cos(q.a) * out;
+                    if (i > first && q.turn && q.turn !== -s) break;
+                    if (last && Math.hypot(x - last.x, y - last.y) < 25) continue;
+                    last = { x, y };
+                    if ((i * 7 + row * 3) % 11 && put('crowd', x, y, Math.atan2(-s * Math.cos(q.a), s * Math.sin(q.a)), 14, wide[s][(i + m) % m] + 8)) groups++;
+                }
+            }
+        }
+        // Buildings and other things placed by hand
+        const places = (extras || '').split(' ').filter(Boolean);
+        for (let i = 0; i + 1 < places.length; i += 2) {
+            const type = places[i], [x, y, turn] = places[i + 1].split(',').map(Number);
+            if (!put(type, x, y, (turn || 0) * Math.PI / 2)) throw new Error(track.name + ': no room for ' + type + ' at ' + x + ',' + y);
+        }
+        // Marshals and boards outside the bends, more boards along the straights.
+        for (let i = 0; i < m; i++) {
+            const q = line[i], before = line[(i + m - 1) % m], side = -q.turn;
+            if (q.turn && !before.turn) {
+                const j = line[(i + (q.long ? 34 : 6)) % m], o = side * (R + 92);
+                put('post', j.x - Math.sin(j.a) * o, j.y + Math.cos(j.a) * o, Math.atan2(-side * Math.cos(j.a), side * Math.sin(j.a)) - Math.PI / 2, 17);
+                const b = line[(i + m - 6) % m], bo = side * (R + 62);
+                put('billboard', b.x - Math.sin(b.a) * bo, b.y + Math.cos(b.a) * bo, 0);
+            }
+            if (i % 46 === 20) for (const s of [-1, 1]) put('billboard', q.x - Math.sin(q.a) * s * (R + 56), q.y + Math.cos(q.a) * s * (R + 56), 0);
+        }
+        // What the place is known for stands close behind the rail along the straights, where drivers can see it.
+        let next = 0;
+        for (let i = 0; i < m; i++) {
+            const q = line[i], a = line[(i + m - 11) % m], b = line[(i + 11) % m];
+            if (q.turn || a.turn || b.turn || i % 4) continue;
+            for (const s of [-1, 1]) {
+                const type = look.row[next % look.row.length], kind = PROPS[type], out = s * (R + 38 + (DEEP[type] || kind.r)), x = q.x - Math.sin(q.a) * out, y = q.y + Math.cos(q.a) * out;
+                if (RTG.roadDistance(track, x, y) < Math.abs(out) - R - 3 || props.some(function (p) { return Math.hypot(p.x - x, p.y - y) < (PROPS[p.type].r > 6 ? kind.size + PROPS[p.type].size : kind.r + 8); })) continue;
+                if (put(type, x, y, s > 0 ? q.a + Math.PI : q.a, 0, 20)) next++;
+            }
+        }
+        // Nothing grows on the road's side of the barriers.
+        const beyond = function (x, y) {
+            let best = 1e9, at = 0;
+            for (let i = 0; i < m; i++) { const d = Math.hypot(line[i].x - x, line[i].y - y); if (d < best) { best = d; at = i; } }
+            const q = line[at], side = (x - q.x) * -Math.sin(q.a) + (y - q.y) * Math.cos(q.a) > 0 ? 1 : -1;
+            return best - R - (q.turn * side > 0 ? 44 : wide[side][at] + 12);
+        };
+        let total = 0;
+        for (const s of look.scatter) total += s[1];
+        for (let i = 0; i < track.w * track.h * look.density; i++) {
+            let pick = rnd() * total, k = 0;
+            while (pick >= look.scatter[k][1]) pick -= look.scatter[k++][1];
+            const x = rnd() * width, y = rnd() * height, type = look.scatter[k][0];
+            if (beyond(x, y) > PROPS[type].r) put(type, x, y, 0);
+        }
+        props.sort(function (p, q) { return p.y - q.y || p.x - q.x; });
+    }
+
     // ------------------------------------------------------------------ building a track
 
     function build(index) {
         const layout = LAYOUTS[index];
-        const classId = Math.floor(index / 3);
-        const look = THEMES[classId];
+        const classId = RTG.classOf(index);
+        const look = PLACES[layout.place] || THEMES[classId];
         const R = look.roadHalf;
 
         const main = walk(layout.main, 0, 0, '');
@@ -677,19 +927,20 @@
             if (to <= from) throw new Error(layout.name + ': the joker does not rejoin');
         }
 
-        // Shift everything so that one free tile surrounds the circuit.
+        // Shift everything so that one free tile (or `margin`) surrounds the circuit.
         const all = side ? route.concat(side.tiles) : route;
-        const left = Math.min.apply(null, all.map(function (t) { return t.c; })) - 1;
-        const top = Math.min.apply(null, all.map(function (t) { return t.r; })) - 1;
+        const left = Math.min.apply(null, all.map(function (t) { return t.c; })) - (layout.margin || 1);
+        const top = Math.min.apply(null, all.map(function (t) { return t.r; })) - (layout.margin || 1);
         for (const t of all) {
             t.c -= left;
             t.r -= top;
         }
-        const w = Math.max.apply(null, all.map(function (t) { return t.c; })) + 2;
-        const h = Math.max.apply(null, all.map(function (t) { return t.r; })) + 2;
+        const w = Math.max.apply(null, all.map(function (t) { return t.c; })) + 1 + (layout.margin || 1);
+        const h = Math.max.apply(null, all.map(function (t) { return t.r; })) + 1 + (layout.margin || 1);
 
         const grid = new Array(w * h).fill(null);
         const crossings = [];
+        let arena = null;
         // A tile's facts are written into its own cell, because a crossing holds two tiles in one place.
         const lay = function (tiles, role) {
             tiles.forEach(function (t, index) {
@@ -700,6 +951,12 @@
                 if (!other) {
                     grid[at] = t.cell;
                     t.cell.first = t;
+                    return;
+                }
+                if (layout.arena && !arena && !other.level && !t.level && !other.rail && !t.rail && role === 'main') {
+                    t.cell = other;
+                    other.role = 'cross';
+                    arena = { x: (t.c + 0.5) * T, y: (t.r + 0.5) * T, r: layout.arena, surface: other.surface, dirs: 0, level: 0, role: 'arena', nodes: [other.first.where.index, index] };
                     return;
                 }
                 if (other.over || other.level === t.level || other.ramp || t.ramp) {
@@ -719,6 +976,7 @@
         const n = route.length;
         lay(route, 'main');
         for (let i = 0; i < n; i++) connect(route[i], route[(i + 1) % n]);
+        if (arena && arena.nodes.some(function (i) { const a = route[i - 1], b = route[(i + 1) % n]; return a.c !== b.c && a.r !== b.r; })) throw new Error(layout.name + ' crosses itself in a bend');
         let jokerRoute = null;
         if (side) {
             lay(side.tiles, 'joker');
@@ -729,13 +987,44 @@
         }
         for (const t of all) delete t.cell.first;
 
+        // Long bends: the longest that fits, with straight ordinary road on both sides. The grid stays on the straight.
+        if (layout.wide) {
+            const plainRoad = function (t) { return !t.arc && !t.ramp && !t.level && !t.rail && !t.cell.over && t.cell.role === 'main'; };
+            const step = function (i) { const a = route[(i + n) % n], b = route[(i + n - 1) % n]; return [a.c - b.c, a.r - b.r]; };
+            for (let k = layout.wide; k > 1; k--) {
+                let corner = 0;
+                for (let i = 0; i < n; i++) {
+                    const [ix, iy] = step(i), [ox, oy] = step(i + 1);
+                    if (ix === ox && iy === oy) continue;
+                    if (k > ((layout.tight || {})[++corner] || 9) || route[i].arc) continue;
+                    let fits = i - k + 1 > 0 && i + k - 1 < n - 2;
+                    for (let j = 1 - k; j < k && fits; j++) {
+                        const t = route[i + j], a = step(i + j), b = step(i + j + 1);
+                        fits = plainRoad(t) && (!j || (a[0] === b[0] && a[1] === b[1]));
+                    }
+                    if (!fits) continue;
+                    const arc = { x: (route[i].c + 0.5 + (ox - ix) * (k - 0.5)) * T, y: (route[i].r + 0.5 + (oy - iy) * (k - 0.5)) * T, rad: (k - 0.5) * T,
+                        ix, iy, ox, oy, m: 2 * k - 1, first: i + 1 - k, right: ix * oy - iy * ox > 0 };
+                    const fill = [];
+                    for (let a = 0; a < k; a++) for (let b = 0; b < k; b++) { // a tiles back along the way in, b tiles on along the way out
+                        if (!a || !b) continue;
+                        const near = Math.hypot(k - 1 - a, k - 1 - b) * T, far = Math.hypot(k - a, k - b) * T;
+                        if (near < arc.rad + R && far > arc.rad - R) fill.push((route[i].r - iy * a + oy * b) * w + route[i].c - ix * a + ox * b);
+                    }
+                    if (fill.some(function (at) { return grid[at]; })) continue;
+                    for (let j = 1 - k; j < k; j++) Object.assign(route[i + j], { arc, part: j + k - 1 }).cell.arc = arc;
+                    for (const at of fill) grid[at] = { surface: route[i].surface, dirs: 0, role: 'main', level: 0, arc, fill: true };
+                }
+            }
+        }
+
         // Things on the road.
         const hazards = [], cash = [];
         const place = function (item, prev, tile, next) {
             const turn = (tile.c - prev.c) * (next.r - tile.r) - (tile.r - prev.r) * (next.c - tile.c);
             const edge = R - 11;
             const lateral = { '': 0, '+': R * 0.42, '++': edge, '-': -R * 0.42, '--': -edge, '!': -turn * edge }[item.place];
-            const p = lanePoint(prev, tile, next, lateral);
+            const p = tile.arc ? arcPoint(tile.arc, (tile.part + 0.5) / tile.arc.m, lateral) : lanePoint(prev, tile, next, lateral);
             if (item.kind === '$') cash.push({ x: Math.round(p.x), y: Math.round(p.y), level: tile.level });
             else hazards.push({ type: HAZARDS[item.kind][0], x: Math.round(p.x), y: Math.round(p.y), r: HAZARDS[item.kind][1], a: p.a, level: tile.level });
         };
@@ -763,33 +1052,54 @@
 
         const plain = function (t) {
             const tile = { c: t.c, r: t.r, level: t.level };
-            for (const key of ['ramp', 'rise', 'rail', 'tunnel']) if (t[key]) tile[key] = t[key];
+            for (const key of ['ramp', 'rise', 'rail', 'tunnel', 'arc', 'part']) if (t[key]) tile[key] = t[key];
+            if (t.arc) tile.part = t.part;
             return tile;
         };
         const track = {
-            index, name: layout.name, classId, theme: look.theme, w, h, laps: layout.laps,
+            index, name: layout.name, classId, theme: look.theme, scene: look.scene || null, w, h, laps: layout.laps,
             path: route.map(plain),
             joker: side ? { from, to, path: side.tiles.map(plain) } : null,
-            grid, crossings, roadHalf: R,
+            grid, crossings, arena, roadHalf: R, rough: look.rough, time: layout.time || null,
             start: { index: 0, angle },
             slots, props: [], hazards, cash,
             night: !!layout.night, time: null, // filled in by RTG.getTrack(raceIndex, seed); time: a daylight of TIMES in racelight.js
             darkNight: !!layout.night || look.theme === 'alpine', // which night it is when it is night: the darkest one, or dusk and moon
             weather: layout.weather || null,
-            careful: layout.careful || []
+            careful: layout.careful || [],
+            lesson: layout.lesson || null, // go-karts: what this track teaches, see racegl.js and screens.js
+            train: layout.train ? railway(layout, route, grid, w, h, left) : null
         };
-        decorate(track, look, layout.extras);
+        (look.circuit ? decorateCircuit : decorate)(track, look, layout.extras);
         return track;
+    }
+
+    // The railway line of a layout: where it crosses the road, checked against the rules at the top of this file.
+    function railway(layout, route, grid, w, h, left) {
+        const c = layout.train.c - left, crossings = [];
+        route.forEach(function (t, i) {
+            if (t.c !== c || t.level) return;
+            const cell = t.cell;
+            if (t.arc || t.ramp || t.rail || cell.over || cell.dirs !== (E | W)) throw new Error(layout.name + ': the railway needs a straight road at ' + t.c + ',' + t.r);
+            const mid = RTG.tileCenter(t.c, t.r);
+            crossings.push({ node: i, x: mid.x, y: mid.y, dx: t.c - route[i - 1].c });
+        });
+        for (let r = 0; r < h; r++) {
+            const cell = grid[r * w + c];
+            if (cell && !cell.level && !crossings.some(function (q) { return Math.floor(q.y / T) === r; })) throw new Error(layout.name + ': something stands on the railway');
+        }
+        return { x: (c + 0.5) * T, hw: 15, gauge: 16, speed: layout.train.speed, length: layout.train.length, top: 0, bottom: h * T, crossings };
     }
 
     // ------------------------------------------------------------------ day or night
 
     // Only the look, never the rules. The same seed always gives the same answer. Classes 0-3: one or two nights in
-    // each championship, and the very first race by day. Later about 77 % by day, at most one night that is not in
-    // the name of the track. `night: true` in a layout means always.
-    const EARLY = 4, NIGHTS = 4.1, SUNNY = ['day', 'longday', 'gold'], CLOUDY = 0.2, WET = { rain: 'rainday', snow: 'snowday', dust: 'dustday' };
+    // each championship, and the very first race by day. Classes 4-6: one night. From F3 (class 7) every race is by
+    // day, except the last one of all, which is always at night. `night: true` in a layout means always.
+    const EARLY = 4, FORMULA = 7, SUNNY = ['day', 'longday', 'gold'], CLOUDY = 0.2, WET = { rain: 'rainday', snow: 'snowday', dust: 'dustday' };
     RTG.dayPlan = function (raceIndex, seed) {
-        const classId = Math.floor(raceIndex / 3), first = classId * 3;
+        const classId = RTG.classOf(raceIndex), first = RTG.firstRace(classId);
+        if (RTG.isKart(classId)) return { night: false, time: 'highsun' }; // always the brightest hour of the day
         const rnd = seeded(((seed | 0) * 7919 + classId * 104729 + 17) >>> 0);
         for (let i = 0; i < 5; i++) rnd(); // neighbouring seeds start alike
         const shuffled = function (list) {
@@ -797,12 +1107,10 @@
             for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; }
             return list;
         };
-        const always = i => !!LAYOUTS[i].night, nights = [0, 1, 2].filter(i => always(first + i)), free = [0, 1, 2].filter(i => !always(first + i) && first + i > 0);
-        let wanted = rnd() < 0.5 ? 1 : 2;
-        if (classId >= EARLY) {
-            const late = LAYOUTS.slice(EARLY * 3).map((l, i) => i + EARLY * 3).filter(always), open = LAYOUTS.length / 3 - EARLY - new Set(late.map(i => Math.floor(i / 3))).size;
-            wanted = !nights.length && rnd() < (NIGHTS - late.length) / open ? 1 : 0;
-        }
+        const always = i => !!LAYOUTS[i].night, nights = [0, 1, 2].filter(i => always(first + i)), storm = rnd() < 0.4,
+            free = [0, 1, 2].filter(i => !always(first + i) && first + i > 0 && (storm || LAYOUTS[first + i].weather !== 'rain')); // night and rain together are something special
+        let wanted = Math.min(rnd() < 0.5 ? 1 : 2, Math.max(1, free.length - 1)); // at least one of the races it could be stays in daylight
+        if (classId >= EARLY) wanted = classId < FORMULA ? 1 : 0;
         nights.push(...shuffled(free).slice(0, Math.max(0, wanted - nights.length)));
         const sky = shuffled(SUNNY); // mostly sun; with the rain, snow and dust of the layouts about a third of the days is grey
         if (rnd() < CLOUDY) sky[Math.floor(rnd() * 3)] = 'overcast';
@@ -823,5 +1131,5 @@
     };
     RTG.surfaceAt = surfaceAt;
     RTG.roadDistance = roadDistance;
-    RTG.track = { tileAt, heightAt, levelAt, nodeLevel, meets };
+    RTG.track = { arcPoint, arcDistance: toArc, tileAt, heightAt, levelAt, nodeLevel, meets };
 })(typeof window !== 'undefined' ? window : globalThis);

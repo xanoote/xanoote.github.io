@@ -488,17 +488,21 @@ void main(){
 
     // amb: light from the whole sky. sun: sun or moon. slope: its height (low = long shadows). exp: exposure.
     const TIMES = {
+        // Prototype only: the daylight presets of the light job take its place.
+        raceday: { day: 1, amb: [.42, .45, .48], sun: [3.35, 2.95, 2.30], slope: .85, fog: .06, haze: [.48, .48, .46], exp: 1.04, warm: 1, lamp: .5, beams: 0 }, // the same as `day` of the day plan
         dusk: { amb: [.044, .058, .098], sun: [.36, .20, .14], slope: .34, fog: .36, haze: [.058, .062, .084], exp: 1.5, warm: 0 },
         lowsun: { amb: [.046, .056, .088], sun: [.66, .33, .14], slope: .30, fog: .28, haze: [.092, .070, .060], exp: 1.35, warm: 1 },
         moon: { amb: [.049, .063, .100], sun: [.17, .24, .40], slope: .62, fog: .42, haze: [.040, .055, .085], exp: 1.75, warm: 0 },
-        storm: { amb: [.070, .085, .110], sun: [.10, .13, .17], slope: .80, fog: .46, haze: [.058, .070, .086], exp: 1.6, warm: 0 },
+        // Rain at night: dark, but the road, its edges and the other cars must be seen. The lamps do most of it.
+        storm: { amb: [.125, .148, .185], sun: [.17, .21, .27], slope: .80, fog: .34, haze: [.058, .070, .086], exp: 1.8, warm: 0, lamp: 1.2, beams: 1.4 },
         blizzard: { amb: [.056, .070, .098], sun: [.13, .17, .25], slope: .75, fog: .60, haze: [.090, .108, .140], exp: 1.3, warm: 0 },
         dust: { amb: [.066, .056, .050], sun: [.66, .34, .13], slope: .36, fog: .70, haze: [.150, .092, .048], exp: 1.3, warm: 1 },
         night: { amb: [.043, .055, .092], sun: [.12, .17, .31], slope: .60, fog: .40, haze: [.030, .042, .072], exp: 1.85, warm: 0 },
         nightsnow: { amb: [.038, .052, .088], sun: [.10, .15, .27], slope: .70, fog: .56, haze: [.055, .074, .115], exp: 1.5, warm: 0 },
-        nightrain: { amb: [.050, .063, .098], sun: [.08, .11, .18], slope: .70, fog: .48, haze: [.036, .048, .070], exp: 1.8, warm: 0 },
+        nightrain: { amb: [.100, .122, .165], sun: [.14, .18, .26], slope: .70, fog: .36, haze: [.036, .048, .070], exp: 1.95, warm: 0, lamp: 1.2, beams: 1.4 },
         // By day the sun is a hundred times a lamp in truth; here about ten times, so that fire and neon still show.
         day: { day: 1, lift: 0.42, amb: [.42, .45, .48], sun: [3.35, 2.95, 2.30], slope: .85, fog: .06, haze: [.48, .48, .46], exp: 1.04, warm: 1, lamp: .5, beams: 0 },
+        highsun: { day: 1, lift: 0.36, amb: [.40, .44, .50], sun: [3.10, 2.84, 2.36], slope: 1.35, fog: .03, haze: [.50, .53, .54], exp: 1.06, warm: 1, lamp: .5, beams: 0 }, // go-karts: noon in summer, short shadows
         longday: { day: 1, lift: 0.42, amb: [.38, .40, .44], sun: [3.60, 2.88, 1.95], slope: .52, fog: .07, haze: [.52, .48, .40], exp: 1.04, warm: 1, lamp: .5, beams: 0 },
         overcast: { day: 1, lift: 0.32, amb: [.90, .95, 1.0], sun: [1.00, 1.00, .98], slope: 1.0, fog: .17, haze: [.54, .56, .58], exp: 1.02, warm: 0, lamp: .6, beams: 0 },
         rainday: { day: .9, lift: 0.14, amb: [.56, .63, .72], sun: [.70, .74, .78], slope: .9, fog: .18, haze: [.36, .40, .44], exp: 1.06, warm: 0, lamp: .9, beams: .35 },
@@ -512,6 +516,7 @@ void main(){
         forest: { ink: [0.8, 0.98, 1.22], paint: [1.1, 1.0, 0.86], tint: [.98, .99, 1.03], gain: 1.05, fog: 1.25, ang: -2.35, times: ['dusk', 'moon', 'lowsun'] },
         farm: { ink: [0.92, 0.94, 1.16], paint: [1.18, 0.99, 0.74], tint: [1.06, .98, .92], gain: 1, fog: 1, ang: -2.75, times: ['lowsun', 'moon', 'dusk'] },
         field: { ink: [0.78, 0.98, 1.24], paint: [1.08, 1.02, 0.84], tint: [1.00, 1.00, .98], gain: 1, fog: .9, ang: -.55, times: ['moon', 'dusk', 'lowsun'] },
+        circuit: { ink: [0.92, 0.98, 1.12], paint: [1.08, 1.0, 0.88], tint: [1.02, 1.0, .97], gain: 1, fog: .6, ang: -2.3, times: ['moon', 'dusk', 'moon'] },
         club: { ink: [0.96, 0.9, 1.24], paint: [1.12, 0.98, 0.9], tint: [1.00, .96, 1.06], gain: 1, fog: .95, ang: -2.2, times: ['dusk', 'moon', 'dusk'] },
         quarry: { ink: [0.98, 0.96, 1.06], paint: [1.18, 0.98, 0.76], tint: [1.05, .98, .90], gain: .92, fog: 1.1, ang: -2.6, times: ['lowsun', 'dusk', 'moon'] },
         stadium: { ink: [0.98, 0.86, 1.34], paint: [1.1, 0.96, 1.0], tint: [1.04, .94, 1.12], gain: 1, fog: 1.1, ang: -2.0, times: ['dusk', 'moon', 'night'] },
@@ -540,6 +545,7 @@ void main(){
         };
     }
     function skyFor(track) {
+        if (track.theme === 'circuit' && track.time === undefined && !track.night) return skyOf(track.theme, 'raceday', track.weather); // until a day plan sets track.time
         const p = PLACES[track.theme] || PLACES.forest, w = track.weather;
         const time = TIMES[track.time] ? track.time : track.darkNight ? (w === 'snow' ? 'nightsnow' : w === 'rain' ? 'nightrain' : 'night')
             : w === 'rain' ? 'storm' : w === 'snow' ? 'blizzard' : w === 'dust' ? 'dust' : p.times[(track.index || 0) % 3];

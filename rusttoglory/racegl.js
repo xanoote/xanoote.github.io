@@ -471,6 +471,7 @@
         const Light = RTG.raceLight;
         const Ground = RTG.raceGround;
         const Props = RTG.raceProps;
+        const Train = RTG.raceTrain;
         const Fx = RTG.raceFx;
         if (!core.started) {
             startKits(core);
@@ -610,6 +611,11 @@
             // The player's crew and the strongest rivals drive with a skull on the roof
             const better = race.cars.filter(function (c) { return !c.entry.human && c.entry.skill > entry.skill; }).length;
             const extras = Object.assign({}, entry.upgrades, { mark: entry.human ? 'player' : better < 2 ? 'rival' : undefined });
+            if (RTG.isKart(entry.classId)) { // no parts and no skulls: only the helmet differs
+                const driver = (RTG.DRIVERS || []).find(function (d) { return d.id === entry.driverId; });
+                for (const k in extras) delete extras[k];
+                extras.helmet = driver && driver.look && driver.look.helmet;
+            }
             const key = entry.classId + '|' + JSON.stringify(extras) + '|' + (number || '');
             if (models.has(key)) {
                 models.get(key).usedIn = race;
@@ -715,7 +721,7 @@
             const v = Math.hypot(car.vx, car.vy);
             const along = car.vx * cos + car.vy * sin;
             look.spin = (look.spin + along * dt / 9) % 1;
-            look.brake += ((ahead < -90 && v > 12 ? 1 : 0) - look.brake) * (1 - Math.exp(-dt * 16));
+            look.brake += (((ahead < -90 && v > 12) || car.tell ? 1 : 0) - look.brake) * (1 - Math.exp(-dt * 16));
             look.steer += (clamp(car.steer || 0, -1, 1) * 0.5 - look.steer) * (1 - Math.exp(-dt * 14));
             const loose = LOOSE[car.surface] || 0;
             look.mud = clamp(look.mud + v * dt * loose * 0.00006 - (car.surface === 'water' ? dt * 0.1 : 0), 0, 1);
@@ -866,7 +872,7 @@
         function drawThings(view, high) {
             const base = high ? LEVEL_Z : 0;
             for (const arrow of arrows) {
-                const paint = !!arrow.level === high && seen(view, arrow.x, arrow.y, 40) && RTG.raceHud && RTG.raceHud.thing(arrow.image);
+                const paint = !!arrow.level === high && seen(view, arrow.x, arrow.y, 40) && (RTG.karts && RTG.karts.thing(arrow.image) || RTG.raceHud && RTG.raceHud.thing(arrow.image));
                 if (paint) {
                     drawPicture(view, paint, arrow.x, arrow.y, 1, base, 0.05, view.rain ? 0.5 : 0, arrow.a, true);
                 }
@@ -895,6 +901,7 @@
 
         function carLights(view, out) {
             const beam = core.sky && core.sky.beams !== undefined ? core.sky.beams : 1; // by day the headlights are off
+            const far = beam > 1 ? 1.3 : 1, tail = beam > 1 ? 1.5 : 1; // rain at night: they reach further and burn brighter
             for (let i = 0; i < race.cars.length; i++) {
                 const car = race.cars[i];
                 const look = looks[i];
@@ -925,7 +932,7 @@
                         const at = place(lamp, 0.5); // just ahead of the bumper: nothing of the car stands in the beam
                         out.push({
                             x: at[0], y: at[1], z: z + 6, r: 3.2 * k, g: 2.7 * k, b: 1.9 * k,
-                            radius: own ? 175 : 145, angle: car.a, cone: beams.length > 1 ? 0.33 : 0.4, shadow: true, prio: own ? 2 : 1, size: 3
+                            radius: (own ? 175 : 145) * far, angle: car.a, cone: beams.length > 1 ? 0.33 : 0.4, shadow: true, prio: own ? 2 : 1, size: 3
                         });
                     }
                 }
@@ -940,12 +947,12 @@
                     const near = place([lamps[0][0], (lamps[0][1] + lamps[lamps.length - 1][1]) / 2], 2.5);
                     out.push({ x: near[0], y: near[1], z: z + 5, r: 0.55 * beam, g: 0.45 * beam, b: 0.3 * beam, radius: 20, angle: car.a, cone: 1.3, shadow: false, prio: own ? 1 : 0, size: 5 });
                 }
-                const red = 0.6 + look.brake * 1.6;
+                const red = (0.6 + look.brake * 1.6) * tail;
                 const tails = top.points.tails;
                 const behind = place([tails[0][0], (tails[0][1] + tails[tails.length - 1][1]) / 2], -2.5);
                 out.push({
                     x: behind[0], y: behind[1], z: z + 5, r: 1.5 * red, g: 0.13 * red, b: 0.06 * red,
-                    radius: 34 + look.brake * 22, angle: 0, cone: 0, shadow: false, prio: own ? 1 : 0, size: 3
+                    radius: (34 + look.brake * 22) * tail, angle: 0, cone: 0, shadow: false, prio: own ? 1 : 0, size: 3
                 });
                 if (look.model.top.neon) {
                     const c = rgb(look.model.top.neon);
@@ -984,16 +991,18 @@
             }
             // Fast cars see further: the picture steps back with speed
             const zoomGoal = (ZOOM_NEAR + (ZOOM_FAR - ZOOM_NEAR) * clamp(speed / 170, 0, 1) + (ZOOM_FAST - ZOOM_FAR) * clamp((speed - 170) / 160, 0, 1));
+            // Race circuits: up and down the picture is short, so it steps back further there, and the car sits closer to the edge behind it
+            const rush = track.theme === 'circuit' ? clamp((speed - 180) / 90, 0, 1) * clamp((Math.abs(dy) - 0.5) / 0.4, 0, 1) : 0;
             if (cam.car !== view.car || cam.w !== view.w || cam.h !== view.h || cam.race !== race) {
                 Object.assign(cam, { car: view.car, w: view.w, h: view.h, race: race, zoom: zoomGoal, sx: car.x, sy: car.y, jumpX: 0, jumpY: 0, ax: null });
             }
-            cam.zoom += (zoomGoal - cam.zoom) * (1 - Math.exp(-dt * 1.4));
+            cam.zoom += (zoomGoal * (1 - 0.13 * rush) - cam.zoom) * (1 - Math.exp(-dt * 1.4));
             const w = view.w / cam.zoom;
             const h = view.h / cam.zoom;
             const reach = 0.4 + 0.6 * pace;
             // Not further, or the player's car would drive under the instruments along the lower edge
             let tx = dx * reach * w * (narrow ? 0.26 : 0.25);
-            let ty = dy * reach * h * (dy < 0 ? 0.19 : 0.27);
+            let ty = dy * reach * h * (dy < 0 ? 0.19 + 0.13 * rush : 0.27 + 0.05 * rush);
             if (cam.ax === null) {
                 cam.ax = cam.bx = tx;
                 cam.ay = cam.by = ty;
@@ -1110,7 +1119,7 @@
             jobs = 1;
             garage = null;
             track = race.track;
-            arrows = race.guide ? arrowsOf(track.path) : [];
+            arrows = track.lesson && RTG.karts ? RTG.karts.marks(track) : race.guide ? arrowsOf(track.path) : [];
             Object.assign(core, { race: race, track: track, theme: track.theme, time: 0, fanLevel: settings && settings.fanLevel });
             core.sky = Light.sky ? Light.sky(track) : core.sky;
             storeys = track.grid.some(function (t) { return t && (t.level || t.ramp || t.tunnel || t.over); });
@@ -1119,7 +1128,7 @@
             if (!again && !qualityLocked && core.quality < core.best && failed[core.quality + 1] < 2) {
                 applyQuality(core.quality + 1);
             }
-            const parts = [['ground', Ground], ['props', Props]].filter(function (part) { return part[1]; });
+            const parts = [['ground', Ground], ['props', Props], ['train', Train]].filter(function (part) { return part[1]; });
             loads = again ? loads.filter(function (job) { return job.name !== 'cars' && job.name !== 'first picture'; }) : [];
             for (const part of parts) {
                 const name = part[0];
@@ -1203,6 +1212,15 @@
                     }
                     if (e.other < 0 && force > 0.15 && Props && Props.hit) {
                         pushProp(e, force);
+                    }
+                } else if (e.type === 'train') {
+                    if (e.what === 'clack' || e.what === 'hit') { // the ground shakes beside the line
+                        race.cars.forEach(function (car, i) {
+                            const near = car.entry.human ? 1 - Math.abs(car.x - e.x) / 170 : 0;
+                            if (near > 0 && Math.abs(car.y - e.y) < 260) {
+                                shake(i, near * 0.7);
+                            }
+                        });
                     }
                 } else if (e.type === 'finish' && race.cars[e.car].entry.human) {
                     const car = race.cars[e.car];
@@ -1350,7 +1368,7 @@
             for (let i = 0; i < looks.length; i++) {
                 moveCar(i, dt);
             }
-            for (const part of [Ground, Props]) {
+            for (const part of [Ground, Props, Train]) {
                 if (part && part.update) {
                     safely('update', function () { part.update(race, dt); });
                 }
@@ -1387,7 +1405,7 @@
         function garageOf(W, H) {
             const c = canvasOf(Math.round(W * 2), Math.round(H * 2));
             safely('garage behind the sign', function () {
-                const room = RTG.art.background('garage' + track.classId, W);
+                const room = RTG.art.background(RTG.isKart(track.classId) ? 'kartbay' : 'garage' + track.classId, W);
                 c.getContext('2d').drawImage(room, 0, 0, c.width, c.height);
             });
             return c;
@@ -1415,7 +1433,7 @@
             const casters = [];
             carLights(view, view.lights);
             carCasters(view, casters);
-            for (const part of [Ground, Props, Fx]) {
+            for (const part of [Ground, Train, Props, Fx]) {
                 for (const what of [['lights', view.lights], ['casters', casters]]) {
                     if (part && part[what[0]]) {
                         safely(what[0], function () {
@@ -1564,6 +1582,9 @@
                     if (isHigh(race.cars[i]) === high) {
                         safely('cars', function () { drawCar(view, i); });
                     }
+                }
+                if (Train && !high) {
+                    safely('train', function () { Train.draw(core, view); });
                 }
                 yield;
             }

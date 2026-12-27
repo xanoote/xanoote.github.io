@@ -38,11 +38,24 @@
     const SURFACE_MAT = ['asphalt', 'gravel', 'mud', 'mud', 'sand', 'snow', 'ice', 'rock'];
 
     // Land of each theme. land: main cover, patches, bare spots. verge: what lies along the road. leaves, blades, stones: 0..1.
+    // circuit, mill, boiler: race tracks with painted lines, wide kerbs and gravel traps (kerb 2 = mown grass, 2.2 = long grass, 2.5 = ash).
     // damp: general wetness. pools: standing water. kerb: painted kerbs in asphalt bends.
     const LANDS = {
         forest: { land: ['forest', 'grass', 'mud'], verge: 'mud', tint: [0.92, 0.95, 0.92], leaves: 0.4, blades: 0.6, stones: 0.4, damp: 0.6, pools: 0.5 },
         farm: { land: ['grass', 'mud', 'grass'], verge: 'mud', tint: [1.0, 0.97, 0.85], leaves: 0.1, blades: 0.9, stones: 0.25, damp: 0.5, pools: 0.42 },
         field: { land: ['grass', 'mud', 'gravel'], verge: 'mud', tint: [1.0, 0.95, 0.8], leaves: 0.05, blades: 0.8, stones: 0.3, damp: 0.45, pools: 0.38 },
+        circuit: { land: ['grass', 'grass', 'gravel'], verge: 'gravel', tint: [0.98, 0.92, 0.8], leaves: 0.02, blades: 0.5, stones: 0.15, damp: 0.12, pools: 0, kerb: 2 },
+        mill: { land: ['grass', 'grass', 'mud'], verge: 'gravel', tint: [0.98, 0.88, 0.7], leaves: 0.05, blades: 0.7, stones: 0.2, damp: 0.25, pools: 0.16, kerb: 2.2 },
+        boiler: { land: ['gravel', 'mud', 'gravel'], verge: 'gravel', tint: [0.8, 0.79, 0.8], leaves: 0, blades: 0.12, stones: 0.8, damp: 0.25, pools: 0.12, kerb: 2.5 },
+        runway: { land: ['grass', 'grass', 'gravel'], verge: 'gravel', tint: [1.02, 0.97, 0.76], leaves: 0, blades: 0.75, stones: 0.2, damp: 0.08, pools: 0, kerb: 2.2 },
+        hedge: { land: ['grass', 'grass', 'grass'], verge: 'gravel', tint: [0.9, 1.0, 0.76], leaves: 0.05, blades: 0.8, stones: 0.1, damp: 0.15, pools: 0, kerb: 2 },
+        drizzle: { land: ['grass', 'mud', 'grass'], verge: 'gravel', tint: [0.86, 0.94, 0.86], leaves: 0.12, blades: 0.7, stones: 0.2, damp: 0.6, pools: 0.3, kerb: 2 },
+        // the go-kart tracks: dry, sunny, and kerbs to aim at
+        kartfarm: { land: ['grass', 'grass', 'mud'], verge: 'mud', tint: [1.02, 0.98, 0.78], leaves: 0.02, blades: 0.9, stones: 0.15, damp: 0.05, pools: 0, kerb: 2 },
+        kartscrap: { land: ['mud', 'gravel', 'grass'], verge: 'gravel', tint: [1.0, 0.92, 0.8], leaves: 0, blades: 0.35, stones: 0.5, damp: 0.08, pools: 0, kerb: 2 },
+        kartfactory: { land: ['gravel', 'grass', 'gravel'], verge: 'gravel', tint: [0.95, 0.92, 0.86], leaves: 0, blades: 0.45, stones: 0.5, damp: 0.06, pools: 0, kerb: 2 },
+        kartpit: { land: ['gravel', 'sand', 'rock'], verge: 'gravel', tint: [1.0, 0.95, 0.85], leaves: 0, blades: 0.15, stones: 0.8, damp: 0.05, pools: 0, kerb: 2 },
+        kartair: { land: ['grass', 'grass', 'gravel'], verge: 'gravel', tint: [1.04, 0.98, 0.76], leaves: 0, blades: 0.8, stones: 0.15, damp: 0.04, pools: 0, kerb: 2 },
         club: { land: ['grass', 'mud', 'gravel'], verge: 'gravel', tint: [0.9, 0.95, 0.88], leaves: 0.2, blades: 0.7, stones: 0.4, damp: 0.6, pools: 0.48, kerb: 1 },
         quarry: { land: ['rock', 'gravel', 'sand'], verge: 'gravel', tint: [0.9, 0.9, 0.92], leaves: 0, blades: 0.12, stones: 1, damp: 0.4, pools: 0.34 },
         stadium: { land: ['mud', 'grass', 'gravel'], verge: 'gravel', tint: [0.9, 0.9, 0.92], leaves: 0, blades: 0.35, stones: 0.4, damp: 0.6, pools: 0.48, kerb: 1 },
@@ -85,6 +98,7 @@ void main(){ vec2 t=gl_FragCoord.xy/uSize; o=vec4(texture(uPic,vec2(t.x,t.y*.5))
 uniform sampler2D uG0,uG1,uNoise;
 uniform vec3 uRect;            // world x, y of the first texel, units per texel
 uniform vec3 uGrid;            // tiles wide, tiles high, half road width
+uniform vec4 uArena;           // x, y, radius and surface of the yard round a crossing on the level (radius 0 = none)
 uniform ivec2 uTile; uniform int uMode;   // mode: 0 ground, 1 raised road, 2 tunnel roof
 #if OUT == 0
 out vec4 o0;
@@ -96,7 +110,11 @@ const vec2 SIDE[9]=vec2[9](vec2(0),vec2(0,-1),vec2(1,0),vec2(0),vec2(0,1),vec2(0
 
 struct Road { float d, lat, s, line, len; vec2 cell; vec4 a; };
 void road(vec2 p, vec2 cell, vec4 a, vec4 b, inout Road r){
-  float R=uGrid.z; vec2 q=p-(cell+.5)*96., e=SIDE[int(a.x)], x=SIDE[int(a.y)]; float d,lat,s,len;
+  float R=uGrid.z; vec2 q=p-(cell+.5)*96., e=SIDE[int(a.x)&15], x=SIDE[int(a.y)]; float d,lat,s,len;
+  if(a.x>15.){ // a long bend over several tiles; its centre is packed into the flags
+    int k=int(a.w)>>8; vec2 c=(cell+vec2(k&15,(k>>4)&15)-8.)*96.; float rad=(float(k>>8)-.5)*96.; q=p-c; float u=-dot(q,e), v=-dot(q,x), l=length(vec2(u,v)); bool right=dot(x,vec2(e.y,-e.x))>0.;
+    if(u>=0.&&v>=0.) d=abs(l-rad)-R; else d=min(length(vec2(max(abs(u-rad)-R,0.),v)),length(vec2(u,max(abs(v-rad)-R,0.))));
+    lat=right?rad-l:l-rad; float f=clamp(atan(max(u,0.),max(v,.0001))/1.5708,0.,1.); if(d<r.d) r=Road(d,lat,f*1.5708*rad+a.z,(1.-f)*(1.-f)*b.x+2.*f*(1.-f)*b.y+f*f*b.z,(right?-1.:1.)*(10.+62.*clamp(min(f,1.-f)*1.5708*rad/75.,0.,1.)),cell,a); return; }
   if(dot(e,x)<-.5){ vec2 dir=-e; float t=dot(q,dir); lat=dot(q,vec2(-dir.y,dir.x)); float o=max(abs(t)-48.,0.), k=abs(lat)-R;
     d=o>0.?length(vec2(o,max(k,0.))):k; s=clamp(t,-48.,48.)+48.; len=96.; }
   else { float u=48.-dot(q,e), w=48.-dot(q,x), l=length(vec2(u,w)); bool right=dot(x,vec2(e.y,-e.x))>0.;
@@ -119,11 +137,13 @@ void main(){
     vec2 q=abs(p+warp-(vec2(c)+.5)*96.)-48.; float box=max(q.x,q.y);
     float sw=ss(5.,-5.,box); wa=max(wa,sw*vec4(equal(ivec4(surf),ivec4(0,1,2,3)))); wb=max(wb,sw*vec4(equal(ivec4(surf),ivec4(4,5,6,7))));
     if((f&64)!=0&&r.d<was) tun=max(box,0.); else if(r.d<was) tun=1e3; }
+  if(uMode==0&&uArena.z>0.){ float yard=length(p-uArena.xy)-uArena.z, sw=ss(24.,-24.,yard+(n1-.5)*30.); int k=int(uArena.w);
+    r.d=min(r.d,yard); if(yard<-20.) mainroad=0.; wa=max(wa,sw*vec4(equal(ivec4(k),ivec4(0,1,2,3)))); wb=max(wb,sw*vec4(equal(ivec4(k),ivec4(4,5,6,7)))); }
   
 #if OUT == 0
   o0=vec4(min(r.d,1e3),r.lat,r.s,r.line);
 #else
-  o1=uvec4(pack8(wa),pack8(wb),floatBitsToUint(tun),uint(r.a.x)|(mainroad>.5?256u:0u)|(r.len>90.?512u:0u));
+  o1=uvec4(pack8(wa),pack8(wb),floatBitsToUint(tun),uint(r.a.x)|(mainroad>.5?256u:0u)|(r.len>90.?512u:0u)|(r.a.x>15.&&r.lat*r.len>0.?1024u|(uint((abs(r.len)-10.)/2.)<<11):0u)); // 1024: outside of a long bend
 #endif
 }`;
 
@@ -251,21 +271,23 @@ void main(){
         // repairs: darker rectangles of newer tar with a seam
         vec2 pc=vec2(floor(rs/31.),floor((lat+R)/19.)); float ph=h1(pc+vec2(r3.y*7.,3.));
         vec2 pq=abs(vec2(mod(rs,31.),mod(lat+R,19.))-vec2(15.5,9.5))-vec2(6.+7.*h1(pc+5.),4.+4.*h1(pc+8.)); float pd=max(pq.x,pq.y)+(n2-.5)*1.4;
-        if(ph<.09){ pd+=(n1-.5)*5.; float in1=ss(.5,-.5,pd); m.c=mix(m.c,m.c*vec3(.7,.71,.73),in1); m.h+=in1*.15; m.c*=1.-.45*ss(.6,.0,abs(pd))*n3; }
-        float age=ss(.42,.62,f1.x+ss(-12.,0.,d)*.14);
+        bool race=uWet.w>1.5; if(race) m.c=mix(vec3(dot(m.c,vec3(.33))),m.c,.35)*vec3(1.12,1.12,1.16);
+        if(ph<(race?.05:.09)){ pd+=(n1-.5)*5.; float in1=ss(.5,-.5,pd); m.c=mix(m.c,m.c*vec3(.7,.71,.73),in1); m.h+=in1*.15; m.c*=1.-.45*ss(.6,.0,abs(pd))*n3; }
+        float age=ss(.42,.62,f1.x+ss(-12.,0.,d)*.14)*(race?.25:1.);
         float c1=bit(6).x*8., c2=bit(6).y*4., cw=.16+.5*age*n3;
         float ck=max(ss(cw,cw*.35,c1)*ss(.42,.58,n1+age*.22),ss(.3,.08,c2)*ss(.7,1.05,age*n1*1.9));
-        m.c*=1.-.82*ck; m.h-=ck*1.1;
-        float hole=ss(.70,.74,f2.w+age*.07); M g=mat(1); m.c=mix(m.c,g.c*.55,hole); m.h=mix(m.h,g.h*.6-.8,hole);
+        if(race) ck*=.55*ss(.5,.66,f1.x); m.c*=1.-.82*ck; m.h-=ck*1.1;
+        float hole=race?0.:ss(.70,.74,f2.w+age*.07); M g=mat(1); m.c=mix(m.c,g.c*.55,hole); m.h=mix(m.h,g.h*.6-.8,hole);
         m.c*=.86+.34*f1.z;
         // rubber and oil where everybody drives
         float streak=.55+.45*noi(vec2(rs*.05,lat*1.4)).x, rub=packed*streak*(.35+.3*dip); m.c*=1.-.55*rub; 
+        if(race){ float two=exp(-pow(abs(abs(off)-5.6)/2.6,2.)), wide=exp(-off*off/520.), marks=ss(.5,.75,noi(vec2(rs*.022+floor(lat/2.6)*.37,floor(lat/2.6)*.31)).y)*(.5+.5*streak); m.c*=1.-(.34*wide+.3*two*(.6+.4*streak)+.32*marks*ss(R,R*.7,abs(lat))); }
         m.c=mix(m.c,m.c*vec3(1.35,1.1,.85),ss(9.,0.,-d)*.5*n1);  // dirt washed in from the side
         m.r=mix(.72,.5,uWet.x*(.4+n1))-.06*rub; mw=uWet.x*(.45+.25*f1.x);
         // worn paint: white edge lines, a yellow double line in the middle
         float wear=ss(.36,.56,f1.y*.6+noi(p*1.3+3.).x*.2+noi(p*3.3).y*.25)*(1.-ck)*(1.-hole);
-        float ln=ss(1.15,.8,abs(d+3.6+(n2-.5)*.5)), yl=ss(.62,.4,abs(abs(lat)-1.15))*step(.5,r3.w);
-        m.c=mix(m.c,vec3(.5,.49,.44),ln*(.15+.8*wear)*(1.-ck)*.9); m.c=mix(m.c,vec3(.40,.27,.06),yl*wear*.85*(1.-.5*packed)); float pk=max(ln,yl)*wear; m.r=mix(m.r,.5,pk); m.h+=pk*.05;
+        float ln=ss(1.15,.8,abs(d+3.6+(n2-.5)*.5)), yl=race?0.:ss(.62,.4,abs(abs(lat)-1.15))*step(.5,r3.w); if(race){ ln=ss(1.3,1.05,abs(d+3.2)); wear=max(wear,.55)*(.8+.4*n3); }
+        m.c=mix(m.c,race?vec3(.72,.71,.66):vec3(.5,.49,.44),ln*(.15+.8*wear)*(1.-ck)*.9); m.c=mix(m.c,vec3(.40,.27,.06),yl*wear*.85*(1.-.5*packed)); float pk=max(ln,yl)*wear; m.r=mix(m.r,.5,pk); m.h+=pk*.05;
         focus=.3*ln;
 #endif
 #if S==1
@@ -313,6 +335,7 @@ uniform vec3 uTint;
 uniform float uDay;            // 0: dark land, painted for lamps in the night. 1: the land as light as it is
 uniform vec4 uStart;           // x, y, direction
 uniform vec4 uHaz[8]; uniform vec4 uHazA[8]; uniform int uHazN;   // x y r type / dir x y, seed
+uniform vec4 uPit;             // pit lane along and beside the start: from, to, near, far
 out uvec2 o;
 ${COMMON}
 struct M { vec3 c; float h; float r; };
@@ -360,7 +383,22 @@ void main(){
   float verge=ss(14.,4.,d+ragged-uCover.w*2.);
   M v=mat(uLand.w); v.c*=uCover.w>.5?.62:.32+.43*uDay; v.r=.92; float clod=noi(vec2(rs*.32,lat*.6)+n1*3.).x*.5+noi(p*.62).y*.3+noi(p*1.4).z*.25;
   v.h=v.h*.8+clod*2.6+exp(-pow(abs(d-5.)/3.6,2.))*mix(.4,uCover.w>.5?3.6:2.0,max(loose,uCover.w))*(.5+n1);
-  v.c*=.7+.6*clod; over(v,verge,.22); if(verge>.5) wet=uWet.x*.2;
+  v.c*=.7+.6*clod; bool race=uWet.w>1.5;
+  if(!race){ over(v,verge,.22); if(verge>.5) wet=uWet.x*.2; }
+  else {
+    float mow=uWet.w>2.1?.5:step(.5,fract((p.x+p.y)/62.));   // mown in stripes, only at the park
+    if(uWet.w<2.4){ cur.c=mix(cur.c,vec3(.115,.118,.052)*(.75+.5*n1),.45)*vec3(1.5,1.46,1.3)*(.84+.24*mow); cur.h=cur.h*(uWet.w>2.1?.6:.3); }
+    else { cur.c=mix(cur.c,vec3(.15,.135,.12)*(.5+.9*n1),.55)*vec3(1.35,1.3,1.25); cur.h*=.7; }   // ash and cinders
+    bool out1=(rr.w&1024u)!=0u; float rg=d+(n1-.5)*14.+(n2-.5)*5.;
+    // gravel trap outside the long bends, raked along the road
+    float deep=float((rr.w>>11)&31u)/31.*58.+8., trap=(out1?1.:0.)*ss(9.,12.,rg)*ss(deep,deep-6.,rg); M gt=mat(1); gt.c=mix(vec3(dot(gt.c,vec3(.33))),gt.c,.55)*vec3(1.12,1.07,.98)*(.8+.4*n1); gt.h=gt.h*.7+.6+sin(d*1.5+n1*5.)*.13; over(gt,trap,.15);
+    // worn earth beside the kerb, and dark lines where cars went off
+    float dirt=ss(13.,3.,d+(n1-.5)*12.)*.75*(1.-trap); M e=mat(1); e.c*=.62; over(e,dirt,.25);
+    float lost=ss(.6,.8,noi(vec2(rs*.012,(d+n1*4.)*.09)).z)*ss(60.,20.,d)*step(4.,d); cur.c*=1.-.3*lost; cur.h-=lost*.3;
+    // pit lane: a strip of concrete and asphalt beside the start straight
+    if(uPit.w>0.){ vec2 q=p-uStart.xy, dir=vec2(cos(uStart.z),sin(uStart.z)); float a=dot(q,dir), b=-dot(q,vec2(-dir.y,dir.x)), px=max(max(uPit.x-a,a-uPit.y),max(uPit.z-b,b-uPit.w))+(n2-.5)*2.;
+      if(px<1.){ vec4 as=vec4(vec3(.17,.17,.175)*(.7+.6*n1)*(.85+.3*n3),0.); float ol=ss(.55,.68,f2.x)*.5, ln=ss(.9,.6,abs(b-uPit.z-24.))+ss(.8,.5,abs(mod(a,24.)-12.))*step(uPit.z+24.,b)*step(b,uPit.z+33.); as.rgb*=1.-ol; as.rgb*=1.-.35*ss(2.6,1.,abs(abs(b-uPit.z-13.)-5.)); as.rgb=mix(as.rgb,vec3(.62,.6,.54),ln*.7*ss(.35,.5,n3*.5+n2*.5)); float k=ss(1.,-.5,px); cur.c=mix(cur.c,as.rgb,k); cur.h=mix(cur.h,.7,k); cur.r=mix(cur.r,.7,k); } }
+    wet=uWet.x*.1; }
 
   float q=floor(clamp((cur.h+12.)/64.,0.,1.)*65535.+.5); o=uvec2(pack8(vec4(clamp(cur.c,0.,1.),clamp(wet,0.,1.))),pack8(vec4(floor(q/256.)/255.,mod(q,256.)/255.,clamp(cur.r,.03,1.),focus))); }`;
 
@@ -374,6 +412,7 @@ uniform vec4 uWet;             // damp, pools, rain, kerbs
 uniform vec3 uTint;
 uniform vec4 uStart;           // x, y, direction
 uniform vec4 uHaz[8]; uniform vec4 uHazA[8]; uniform int uHazN;   // x y r type / dir x y, seed
+uniform vec4 uRail;            // x of the railway, y of its crossing, -, which way the road runs there (0 = no railway)
 out uvec2 o;
 ${COMMON}
 #define mode MODE
@@ -429,8 +468,12 @@ void main(){
     // gravel and lumps thrown over the edge
     if(mode==0){ vec4 st=bit(4); st.y/=.5;
       if(st.x>0.){ cur.c=mix(vec3(.12,.11,.1),vec3(.32,.3,.28),st.z)*st.w*uTint; if(uCover.w>.5&&st.z<.7) cur.c=vec3(.33,.36,.4)*st.w; cur.h+=st.y*.9; cur.r=.9; } }
+    // race circuit: broad kerbs of worn concrete in red and white, inside and outside of every bend
+    if(uWet.w>1.5&&mode==0&&len<90.&&wa.x>.5&&d>-2.6){ float kk=ss(8.6,8.2,d+(n2-.5)*.5)*ss(-1.4,-1.1,d), st=step(.5,fract(rs/18.85)), chip=ss(.52,.66,f2.z*.75+.25*n3), rubb=ss(.35,.65,noi(vec2(rs*.05,d*.6)).x)*ss(7.,1.,d);
+      vec3 kc=mix(vec3(.74,.72,.66),vec3(.52,.075,.05),st)*(.72+.45*n1); kc=mix(kc,vec3(.30,.29,.27),chip*.8)*(1.-.5*rubb); float saw=abs(fract(rs/4.71)-.5)*2.; kc*=1.-.22*ss(.75,1.,saw);
+      cur.c=mix(cur.c,kc,kk); cur.h=mix(cur.h,1.5+.5*saw*ss(0.,5.,d),kk); cur.r=mix(cur.r,.6,kk); wet*=1.-kk; focus=max(focus,kk*.3); }
     // kerbs in asphalt bends
-    if(uWet.w>.5&&mode==0&&len<90.&&wa.x>.5){ float kd=abs(d+1.6), kk=ss(2.6,2.3,kd+(n2-.5)*.7), st=step(.5,fract(rs/11.78)), chip=ss(.5,.62,f2.z+.15*(n3-.3));
+    if(uWet.w>.5&&uWet.w<1.5&&mode==0&&len<90.&&wa.x>.5){ float kd=abs(d+1.6), kk=ss(2.6,2.3,kd+(n2-.5)*.7), st=step(.5,fract(rs/11.78)), chip=ss(.5,.62,f2.z+.15*(n3-.3));
       vec3 kc=mix(mix(vec3(.38,.37,.34),vec3(.27,.045,.035),st),vec3(.17,.165,.16),chip)*(.7+.5*n1);
       cur.c=mix(cur.c,kc,kk); cur.h=mix(cur.h,1.6-.08*kd*kd-chip*.3,kk); cur.r=mix(cur.r,.5,kk); focus=max(focus,kk*.3); }
   }
@@ -457,7 +500,7 @@ void main(){
     vec2 q=p-uStart.xy, dir=vec2(cos(uStart.z),sin(uStart.z)); float a=dot(q,dir), b=dot(q,vec2(-dir.y,dir.x)), wear=ss(.3,.52,f2.y*.6+noi(p*1.5).x*.42)*mix(.7,.95,onAsphalt);
     if(abs(a)<9.5&&abs(b)<R-1.){ float sq=mod(floor((a+9.5)/4.75)+floor((b+R)/4.75),2.); cur.c=mix(cur.c,mix(vec3(.05),vec3(.66,.65,.6),sq),wear*.92); cur.h=mix(cur.h,cur.h*.5+.1,wear*.5); focus=max(focus,.3); }
     float row=(-a-28.)/24., i=floor(row+.5); if(i>=0.&&i<8.&&abs(b)<R-3.){ float side=mod(i,2.)>.5?1.:-1., x=(row-i)*24.+13., y=abs(b-side*R*.45);
-      float ln=max(ss(.75,.5,abs(x))*step(y,8.5),ss(.75,.5,abs(y-8.5))*step(-.5,x)*step(x,8.)); cur.c=mix(cur.c,vec3(.6,.6,.55),ln*wear*.85); } }
+      float ln=max(ss(.75,.5,abs(x))*step(y,8.5),ss(.75,.5,abs(y-8.5))*step(-.5,x)*step(x,8.)); if(uWet.w>1.5){ ln=max(ss(1.3,1.,abs(x))*step(y,9.5),ss(1.3,1.,abs(y-9.))*step(-1.,x)*step(x,11.)); wear=max(wear,.7); } cur.c=mix(cur.c,vec3(.6,.6,.55),ln*wear*.85); } }
 
 #endif
 
@@ -481,6 +524,12 @@ void main(){
     else if(t<2.5){ // deep twin ruts
       float en=ss(17.,11.,abs(a)+(n1-.5)*8.), y=abs(b+(noi(vec2(a*.09,sd)).x-.5)*5.)-5.2, k=rut(y,2.3+n2)*en; M g=mat(2); float kk=ss(.05,.5,abs(k)); cur.c=mix(cur.c,g.c*(k>0.?.42:.95),kk*.9);
       cur.h-=k*2.8; cur.h+=ss(.3,.9,sin(a*2.4+abs(y)*2.))*max(k,0.)*.35; cur.r=mix(cur.r,.45,kk); wet=max(wet,max(k,0.)*.8); deep=max(deep,ss(.75,.95,k)*step(.45,n1)*.9*step(.01,uWet.x)); focus=max(focus,.6*max(k,0.)); }
+    else if(t>3.5){ // boost: a steel plate let into the road, three lit arrows towards +a
+      vec2 bx=abs(vec2(a,b))-vec2(z.z+3.,z.z-3.); float inb=ss(.3,-.3,max(bx.x,bx.y)); cur.c*=1.-.55*ss(6.,0.,length(max(bx,0.)));
+      if(inb>0.){ float hh=0.,rr=.4; vec3 st=rust(p+sd,vec3(.085,.09,.10),.03,hh,rr)*(.75+.5*n1); float rim=ss(-2.6,-2.,max(bx.x,bx.y)); st=mix(st,mix(vec3(.05),vec3(.62,.42,.05),step(.5,fract((a+b)/8.))),rim*(.55+.45*n2));
+        float u=a+abs(b)*.75+3., ar=ss(1.,.6,abs(mod(u+8.,15.)-7.5)/3.3)*ss(13.6,13.,abs(b))*step(-24.,u)*step(u,21.)*(1.-rim), wear=.55+.45*ss(.25,.5,n2+.2*n3);
+        st=mix(st,mix(vec3(1.,.36,.03),vec3(1.,.82,.25),ss(.5,1.,ar))*1.25,ar*wear); hh+=ar*.4+rim*.7;
+        cur.c=mix(cur.c,st,inb); cur.h=mix(cur.h,hh+.5,inb); cur.r=mix(cur.r,mix(rr,.35,ar),inb); wet=mix(wet,uWet.x*.7,inb); deep*=1.-inb; focus=max(focus,.7*max(ar,rim)*inb); } }
     else { // jump: a ramp of old planks on steel, driven towards +a
       vec2 bx=abs(vec2(a,b))-vec2(15.,R-4.); float inb=ss(.25,-.25,max(bx.x,bx.y)); cur.c*=1.-.6*ss(7.,0.,length(max(bx,0.)));
       if(inb>0.){ float pl=(b+80.)/4.6, id=floor(pl), fx=abs(fract(pl)-.5)*2., j=h1(vec2(id,sd)), gr=noi(vec2(a*.12+j*50.,b*3.1)).x*.6+noi(vec2(a*.4+j*9.,b*6.)).y*.4;
@@ -488,6 +537,31 @@ void main(){
         float edge=ss(11.6,11.9,a); if(edge>0.){ float rh=0.; vec3 st=rust(p,mix(vec3(.05),vec3(.62,.44,.06),step(.5,fract((b+a)/9.))),-.06,rh,rr); wc=mix(wc,st,edge); hh=7.4+rh; }
         wc*=1.-.6*ss(.45,.3,length(vec2(abs(abs(a)-10.),(fx-.5)*2.3)));
         cur.c=mix(cur.c,wc,inb); cur.h=mix(cur.h,hh,inb); cur.r=mix(cur.r,rr,inb); wet=mix(wet,uWet.x*.7,inb); deep*=1.-inb; focus=max(focus,.6*edge*inb); } }
+  }
+#endif
+#if MODE==0
+  // ---- the railway: ballast, sleepers and two rails, planks where it crosses the road
+  if(uRail.w!=0.&&abs(p.x-uRail.x)<72.){
+    float a=p.y-uRail.y, b=p.x-uRail.x, y=abs(b), in1=ss(R+5.5,R+4.5,abs(a)+(n2-.5)*1.5);
+    float bed=ss(22.,15.,y+(n1-.5)*8.+(n2-.5)*3.)*(1.-in1);
+    if(bed>0.){ vec4 st=noi(p*.95), s2=noi(p*2.3+7.); float g=st.x*.55+s2.y*.45; vec3 gc=mix(vec3(.075,.068,.062),vec3(.27,.25,.225),ss(.25,.8,g))*(.75+.5*n1); gc=mix(gc,vec3(.17,.10,.06)*(.6+.8*g),.45*ss(14.,6.,y)*ss(.3,.7,n1+.2*st.z)); gc=mix(gc,vec3(.02,.018,.018),.55*ss(5.,0.,y)*ss(.35,.65,noi(vec2(b*.3,a*.045)).x));
+      cur.c=mix(cur.c,gc,bed); cur.h=mix(cur.h,1.1+g*1.5-ss(12.,20.,y)*1.2,bed); cur.r=mix(cur.r,.9,bed); wet=mix(wet,uWet.x*.3,bed); deep*=1.-bed; focus=max(focus,.25*bed); }
+    float k=floor(a/7.8), j=h1(vec2(k,3.7)), sa=a-(k+.5)*7.8+(j-.5)*1.2+b*(h1(vec2(k,9.1))-.5)*.05, sl=ss(2.15,1.75,abs(sa)+(n2-.5)*.5)*ss(14.2+j*1.6,13.6+j*1.6,y)*(1.-in1);
+    if(sl>0.){ vec4 gr=noi(vec2(b*.13+j*40.,sa*3.4)), g2=noi(vec2(b*.5+j*9.,sa*7.)); vec3 wc=mix(vec3(.055,.045,.038),vec3(.23,.185,.14),gr.x*.65+j*.35)*(.7+.6*g2.y); wc*=1.-.7*ss(.62,.72,g2.x); wc=mix(wc,vec3(.16,.08,.045),.5*ss(3.4,1.,abs(y-8.)));
+      float bur=ss(.62,.75,n1*.6+n2*.4+.1*j); sl*=1.-bur*.8; cur.c=mix(cur.c,wc,sl); cur.h=mix(cur.h,3.1+gr.x*.4,sl); cur.r=mix(cur.r,.85,sl);
+      float pl=ss(2.7,2.4,abs(y-8.))*ss(1.7,1.4,abs(sa))*sl; if(pl>0.){ float rh=0.,rr=.6; cur.c=mix(cur.c,rust(p,vec3(.12),.1,rh,rr),pl); cur.h=mix(cur.h,3.6,pl); float bo=ss(.62,.4,length(vec2(abs(y-8.)-1.9,abs(sa)-.8))); cur.h+=bo*.7; cur.c*=1.+.6*bo; } }
+    // heavy planks bolted down across the road, chewed up by tyres, with a gap beside each rail
+    if(in1>0.&&y<21.5){ float hh=0.,rr=.8, off=y<8.?b+6.4:y-9.7, wd=y<8.?4.27:3.85, id=floor(off/wd)+(b>0.?20.:0.), fx=abs(fract(off/wd)-.5)*2., seg=floor((a+h1(vec2(id,2.))*40.)/38.), j2=h1(vec2(id,seg)), ends=abs(fract((a+h1(vec2(id,2.))*40.)/38.)-.5)*76.;
+      vec4 gr=noi(vec2(b*3.2,a*.11+j2*50.)), g2=noi(vec2(b*6.,a*.45+j2*9.)); vec3 wc=mix(vec3(.10,.075,.052),vec3(.36,.28,.195),gr.x*.6+j2*.42)*(.72+.5*g2.y);
+      float gap=ss(.84,.97,fx)+ss(37.2,37.8,ends); wc*=1.-.85*min(gap,1.); hh=3.+j2*.35+gr.x*.25-min(gap,1.)*1.1; float mudk=ss(.42,.66,f1.w*.45+n1*.4+f3.x*.25); wc=mix(wc,mat(2).c*.8,mudk*.72); hh+=mudk*.35; float bolt=ss(.75,.5,length(vec2((fx-.0)*wd*.5,abs(ends-35.))));
+      wc=mix(wc,vec3(.2,.13,.09),bolt); hh+=bolt*.4; float slot=ss(1.5,1.9,abs(y-8.))<.5&&y>6.4&&y<9.7?1.:0.; wc=mix(wc,vec3(.012),slot); hh=mix(hh,.6,slot); float rag=ss(21.4,20.6,y+(n2-.5)*1.4);
+      float kk=in1*rag; cur.c=mix(cur.c,wc,kk); cur.h=mix(cur.h,hh,kk); cur.r=mix(cur.r,.8,kk); wet=mix(wet,uWet.x*.7+.25*mudk,kk); deep*=1.-kk; focus=max(focus,.35*kk); }
+    if(in1>.3&&y>=20.5&&y<30.){ float s=ss(29.,21.,y); cur.c*=1.-.45*s; }
+    // the two rails: a head polished by wheels, brown flanks
+    float ra=abs(y-8.); if(ra<1.35){ float hd=ss(.95,.7,ra), n=noi(vec2(b*5.,a*.35)).x, rh=0.,rr=.6; vec3 fl=rust(p*1.7,vec3(.13,.10,.085),.12,rh,rr)*.7, tp=mix(vec3(.17,.16,.155),vec3(.34,.34,.35),n); float jo=ss(.4,.15,abs(mod(a+20.,49.)-24.5));
+      cur.c=mix(fl,tp,hd)*(1.-.8*jo); cur.h=mix(3.6,5.2,hd)-jo*.8; cur.r=mix(.8,.34,hd); wet=0.; deep=0.; focus=max(focus,.7*hd); }
+    // a limed line where one had better stop
+    float sx=-b*uRail.w; if(in1>0.&&abs(sx-33.)<2.&&abs(a)<R-3.){ float w=ss(.36,.56,f2.y*.55+noi(p*1.4).x*.45)*.85; cur.c=mix(cur.c,vec3(.60,.58,.52),w*ss(2.,1.5,abs(sx-33.))); focus=max(focus,.3); }
   }
 #endif
   if(deep>0.){ vec3 wt=mix(mix(cur.c*.5,vec3(.29,.205,.135),.7),vec3(.150,.108,.072)+cur.c*.08,.25+.75*murk*ss(.0,.8,deep)); cur.c=mix(cur.c,wt,deep); cur.h=mix(cur.h,min(cur.h,.55*onAsphalt),deep*.93); cur.r=mix(cur.r,.045,deep); wet=max(wet,deep); }
@@ -682,10 +756,26 @@ void main(){ vec4 n=noi(vW*2.8), m=noi(vW); float k;
                 const a = route[wrap(i - 1)], b = route[wrap(i + 1)];
                 return Math.sign((t.c - a.c) * (b.r - t.r) - (t.r - a.r) * (b.c - t.c));
             });
+            route.forEach(function (t, i) { if (t.arc) turn[i] = t.arc.right ? 1 : -1; });
             const want = turn.map(function (t, i) { return t ? t * R * 0.34 : -(turn[wrap(i - 1)] + turn[wrap(i + 1)]) * R * 0.2; });
             let s = 0;
             for (let i = 0; i < n; i++) {
                 const t = route[i];
+                if (t.arc) {
+                    if (t.part) continue;
+                    // One shape in all cells of the bend. a = [16 + entry side, exit side, distance, flags + 256 * (centre x + 8, centre y + 8, size)]
+                    const arc = t.arc, last = i + arc.m - 1, k = (arc.m + 1) / 2, line = [(want[wrap(i - 1)] + want[i]) / 2, want[i] * 1.7, (want[last] + want[wrap(last + 1)]) / 2, 1];
+                    track.grid.forEach(function (g, at) {
+                        if (!g || g.arc !== arc) return;
+                        const c = at % w, r = Math.floor(at / w), o = at * 12;
+                        used[at] = 1;
+                        g0.set([16 + sideOf(t, route[wrap(i - 1)]), sideOf(route[last], route[wrap(last + 1)]), s,
+                            Math.max(0, SURFACES.indexOf(g.surface)) + 256 * (Math.round(arc.x / T) - c + 8 + 16 * (Math.round(arc.y / T) - r + 8) + 256 * k)], o);
+                        g1.set(line, o);
+                    });
+                    s += arc.rad * Math.PI / 2;
+                    continue;
+                }
                 if (closed || (i > 0 && i < n - 1)) {
                     put(t, sideOf(t, route[wrap(i - 1)]), sideOf(t, route[wrap(i + 1)]), s,
                         [(want[wrap(i - 1)] + want[i]) / 2, want[i], (want[i] + want[wrap(i + 1)]) / 2, 1]); // 1: a painted middle line
@@ -763,7 +853,7 @@ void main(){ vec4 n=noi(vW*2.8), m=noi(vW); float k;
     function build(core, track, theme) {
         dispose();
         const gl = core.gl;
-        const land = LANDS[theme] || LANDS[theme && theme.theme] || LANDS[track.theme] || LANDS.forest;
+        const land = LANDS[track.scene] || LANDS[theme] || LANDS[theme && theme.theme] || LANDS[track.theme] || LANDS.forest;
         const low = core.quality === 0, res = low ? 384 : 512; // texels per tile
         me = {
             core, gl, track, land, res, day: (core.sky && core.sky.day) || 0, slots: low ? 40 : 48, chunks: new Map(), free: [], tick: 0,
@@ -1040,7 +1130,7 @@ void main(){ vec4 n=noi(vW*2.8), m=noi(vW); float k;
 
     // ------------------------------------------------------------------ painting chunks
 
-    const HAZARD = { oil: 0, puddle: 1, rut: 2, jump: 3 };
+    const HAZARD = { oil: 0, puddle: 1, rut: 2, jump: 3, boost: 4 };
 
     function ready(c, r, mode) {
         const q = me.chunks.get(keyOf(c, r, mode));
@@ -1089,6 +1179,7 @@ void main(){ vec4 n=noi(vW*2.8), m=noi(vW); float k;
             bind(1, gl.TEXTURE_2D, me.g0, at.uG0);
             bind(2, gl.TEXTURE_2D, me.g1, at.uG1);
             gl.uniform3f(at.uGrid, t.w, t.h, t.roadHalf);
+            { const y = t.arena; gl.uniform4f(at.uArena, y ? y.x : 0, y ? y.y : 0, y ? y.r : 0, y ? SURFACES.indexOf(y.surface) : 0); }
             gl.uniform2i(at.uTile, c, r);
             gl.uniform1i(at.uMode, mode);
             gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -1135,6 +1226,7 @@ void main(){ vec4 n=noi(vW*2.8), m=noi(vW); float k;
             gl.uniform1i(at.uTracks, me.need.length - 1);
             gl.uniform4i(at.uLand, id(land.land[0]), id(land.land[1]), id(land.land[2]), id(land.verge));
             gl.uniform4f(at.uCover, land.leaves, land.blades, land.stones, land.snow || 0);
+            { const pit = me.track.pit; if (at.uPit) gl.uniform4f(at.uPit, pit ? pit.from : 0, pit ? pit.to : 0, pit ? pit.near : 0, pit ? pit.far : 0); if (at.uStart && pit) gl.uniform4f(at.uStart, pit.x, pit.y, pit.a, 0); }
             gl.uniform4f(at.uWet, Math.min(1, land.damp + rain * 0.35), land.pools, rain, land.kerb || 0);
             gl.uniform3fv(at.uTint, land.tint);
             if (at.uDay) gl.uniform1f(at.uDay, Math.min(1, me.day * 1.2));
@@ -1181,6 +1273,7 @@ void main(){ vec4 n=noi(vW*2.8), m=noi(vW); float k;
         gl.uniform4fv(at.uHaz, haz);
         gl.uniform4fv(at.uHazA, dir);
         gl.uniform1i(at.uHazN, mode === 2 ? 0 : n);
+        if (at.uRail) { const line = t.train, x0 = line && line.crossings[0]; gl.uniform4f(at.uRail, line ? line.x : 0, line ? x0.y : 0, 0, line ? x0.dx : 0); }
         gl.drawArrays(gl.TRIANGLES, 0, 3);
 
         // Normals, then colour, then the small map of what stays sharp.
@@ -1441,10 +1534,17 @@ void main(){ vec4 n=noi(vW*2.8), m=noi(vW); float k;
     // Lamps in tunnels: warm, old, some of them failing.
     function lights(view) {
         const time = me && me.core.time || 0;
-        return visible(view, 80).filter(function (q) { return q.kind === 'roof'; }).map(function (q) {
+        const lamps = visible(view, 80).filter(function (q) { return q.kind === 'roof'; }).map(function (q) {
             const bad = (q.c * 7 + q.r * 13) % 5 === 0, k = bad && Math.sin(time * 23) + Math.sin(time * 7.3) < 0.2 ? 0.25 : 1;
             return { x: (q.c + 0.5) * T, y: (q.r + 0.5) * T, z: 20, r: k, g: 0.62 * k, b: 0.28 * k, radius: 85, angle: 0, cone: 0, shadow: false };
         });
+        // The arrows of the road boosts are lit from below and run in a slow pulse.
+        for (const h of me ? me.track.hazards : []) {
+            if (h.type !== 'boost' || h.x < view.x - 80 || h.y < view.y - 80 || h.x > view.x + view.w + 80 || h.y > view.y + view.h + 80) continue;
+            const k = me.core.reducedMotion ? 0.9 : 0.8 + 0.2 * Math.sin(time * 5);
+            lamps.push({ x: h.x, y: h.y, z: 7, r: 1.1 * k, g: 0.62 * k, b: 0.12 * k, radius: 62, angle: 0, cone: 0, shadow: false });
+        }
+        return lamps;
     }
 
     function dispose() {

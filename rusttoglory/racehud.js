@@ -709,7 +709,7 @@
         const right = x + w - 6;
         write(ctx, 'LAP', x + 6, 15, 7.5, DIM, 'left', 0.4);
         write(ctx, lap + ' / ' + laps, right, 15.5, 9.5, lap === laps ? AMBER : PAINT, 'right');
-        const clock = car.finished ? car.finishTime : race.time;
+        const clock = car.out ? car.outTime : car.finished ? car.finishTime : race.time;
         write(ctx, 'TIME', x + 6, 23.2, 6, DIM, 'left', 0.3);
         write(ctx, clockText(clock || 0, car.finished ? 2 : 1), right, 23.4, 8.2, PAINT, 'right');
         if (f.penalty) { // seconds for cut corners, as a red tag on the edge of the plate
@@ -721,9 +721,9 @@
         write(ctx, clockText(car.bestLap > 0 ? car.bestLap : -1, 2), right, 30.6, 7, COLD, 'right');
         if (joker) {
             const late = !car.jokerDone && lap === laps && !car.finished;
-            const color = car.jokerDone ? GREEN : late && !blinkOf(f) ? RED : '#e88a34';
+            const color = car.jokerDone ? GREEN : car.jokerLate || late && !blinkOf(f) ? RED : '#e88a34';
             write(ctx, 'JOKER', x + 6, 38.4, 6, color, 'left', 0.3);
-            write(ctx, car.jokerDone ? 'DONE' : late ? 'NOW!' : 'TO DO', right, 38.4, 6.4, color, 'right');
+            write(ctx, car.jokerDone ? 'DONE' : car.jokerLate ? '+' + RTG.JOKER_PENALTY + ' S' : late ? 'NOW!' : 'TO DO', right, 38.4, 6.4, color, 'right');
         }
         ctx.globalAlpha = 1;
         const chased = race.phase === 'racing' && race.timeLeft > 0 && !car.finished;
@@ -772,14 +772,16 @@
         const damage = clamp(car.damage || 0, 0, 1);
         const revs = clamp(car.rpm || 0, 0, 1);
         // Damage behind, speed in front
-        const alarm = damage > 0.7 || car.flat > 0;
-        dialFace(ctx, 65, y + 8, 12.5, 4, 0.7, '');
-        if (alarm && blinkOf(f)) {
-            glowSpot(ctx, 65, y + 8, 16, 'rgba(255,60,30,0.55)', 1);
+        const alarm = damage >= 0.8 || car.flat > 0;
+        if (!RTG.isKart(car.entry.classId)) { // karts have no damage to show
+            dialFace(ctx, 65, y + 8, 12.5, 4, 0.7, '');
+            if (alarm && blinkOf(f)) {
+                glowSpot(ctx, 65, y + 8, 16, 'rgba(255,60,30,0.55)', 1);
+            }
+            needle(ctx, 65, y + 8, 12.5, damage, '#e8dcc4');
+            write(ctx, car.out ? 'DEAD' : car.flat > 0 ? 'FLAT' : 'DMG', 65, y + 17.4, 5, alarm ? (blinkOf(f) ? RED : PAINT) : DIM, 'center', 0.2);
+            glass(ctx, 65, y + 8, 12.5);
         }
-        needle(ctx, 65, y + 8, 12.5, damage, '#e8dcc4');
-        write(ctx, car.flat > 0 ? 'FLAT' : 'DMG', 65, y + 17.4, 5, alarm ? (blinkOf(f) ? RED : PAINT) : DIM, 'center', 0.2);
-        glass(ctx, 65, y + 8, 12.5);
 
         dialFace(ctx, 27, y, 20, 8, 0.85, '');
         glowSpot(ctx, 27, y + 5, 17, 'rgba(255,150,50,0.30)', 0.8);
@@ -876,6 +878,8 @@
                     if (!closed) {
                         g.lineTo(m[0], m[1]);
                     }
+                } else if (p.arc) { // a long bend of a race circuit
+                    for (let k = 1; k <= 4; k++) { const b = RTG.track.arcPoint(p.arc, (p.part + k / 4) / p.arc.m, 0), e = at(b.x, b.y); g.lineTo(e[0], e[1]); }
                 } else {
                     g.quadraticCurveTo(c[0], c[1], m[0], m[1]);
                 }
@@ -905,6 +909,29 @@
                 g.lineWidth = l[1];
                 g.stroke();
             });
+            if (track.arena) { // the yard of a derby track
+                const p = at(track.arena.x, track.arena.y);
+                [['rgba(236,222,196,0.95)', 0], ['rgba(70,62,54,0.95)', wide * 0.25]].forEach(function (l) {
+                    g.fillStyle = l[0];
+                    g.beginPath();
+                    g.arc(p[0], p[1], track.arena.r / T * step - l[1], 0, TAU);
+                    g.fill();
+                });
+            }
+            if (track.train) { // the railway, with its sleepers
+                const x = at(track.train.x, 0)[0];
+                g.lineCap = 'butt';
+                [['rgba(0,0,0,0.7)', 2.6, []], ['#b98a5a', 2.2, [0.6, 1.5]], ['#d8d4cc', 0.5, []]].forEach(function (l) {
+                    g.strokeStyle = l[0];
+                    g.lineWidth = l[1];
+                    g.setLineDash(l[2]);
+                    g.beginPath();
+                    g.moveTo(x, 1);
+                    g.lineTo(x, h - 1);
+                    g.stroke();
+                });
+                g.setLineDash([]);
+            }
             const s = track.path[track.start.index];
             const p = at((s.c + 0.5) * T, (s.r + 0.5) * T);
             g.save();
@@ -931,6 +958,24 @@
         corners(ctx, x, y, map.w, map.h, 4);
         ctx.fill();
         put(ctx, map.canvas, x, y, map.w, map.h);
+        const train = f.race.train;
+        if (train && train.on) {
+            const a = clamp(map.at(0, train.y - train.length)[1], 1, map.h - 1), b = clamp(map.at(0, train.y)[1], 1, map.h - 1), tx = x + map.at(train.x, 0)[0], fat = big ? 5 : 3.2;
+            if (b > a) {
+                ctx.fillStyle = '#140805';
+                ctx.fillRect(tx - fat / 2 - 0.6, y + a - 0.6, fat + 1.2, b - a + 1.2);
+                ctx.fillStyle = RED;
+                ctx.fillRect(tx - fat / 2, y + a, fat, b - a);
+            }
+        }
+        if (train && train.warn) { // the crossing blinks
+            const c = f.track.train.crossings[0], p = map.at(c.x, c.y);
+            ctx.strokeStyle = blinkOf(f) ? '#ff5a3c' : 'rgba(255,90,60,0.35)';
+            ctx.lineWidth = 1.1;
+            ctx.beginPath();
+            ctx.arc(x + p[0], y + p[1], big ? 8 : 5, 0, TAU);
+            ctx.stroke();
+        }
         const order = f.race.cars.map(function (car, i) { return i; }).sort(function (a, b) { return rank(f, a) - rank(f, b); });
         for (const i of order) {
             const car = f.race.cars[i];
@@ -955,7 +1000,71 @@
         return car === f.car ? 2 : car.entry.human ? 1 : 0;
     }
 
+    // Crossed boards with two lamps while the warning runs and the next thing on this driver's way is the railway. True when shown.
+    function drawTrain(ctx, view, f) {
+        const train = f.race.train, car = f.car, n = f.track.path.length;
+        if (!train || !train.warn || car.finished || f.race.phase !== 'racing' || !f.track.train.crossings.some(function (c) {
+            const ahead = (c.node - (car.tile || 0) % n + n) % n;
+            return ahead <= 7 && !(ahead === 0 && (car.x - c.x) * c.dx > -20);
+        })) return false;
+        const left = f.calm || Math.floor(train.clock / 0.4) % 2 === 0;
+        const canvas = picture('trainsign' + left, 52, 34, function (g) {
+            const rnd = seeded(77);
+            g.translate(26, 17);
+            for (const a of [0.6, -0.6]) {
+                g.save();
+                g.rotate(a);
+                g.fillStyle = 'rgba(0,0,0,0.5)';
+                g.fillRect(-15.4, -2.2, 32, 6.4);
+                g.fillStyle = '#0d0b0a';
+                g.fillRect(-16, -3.2, 32, 6.4);
+                g.fillStyle = '#cfc6b4';
+                g.fillRect(-15.3, -2.5, 30.6, 5);
+                g.fillStyle = '#9a2c1c';
+                g.fillRect(-15.3, -2.5, 7, 5);
+                g.fillRect(8.3, -2.5, 7, 5);
+                for (let k = 0; k < 30; k++) {
+                    g.fillStyle = rnd() < 0.6 ? 'rgba(92,42,18,0.55)' : 'rgba(20,14,12,0.45)';
+                    g.beginPath();
+                    g.arc(rnd() * 30 - 15, rnd() * 5 - 2.5, rnd() * rnd() * 0.9 + 0.15, 0, TAU);
+                    g.fill();
+                }
+                g.restore();
+            }
+            for (const s of [-1, 1]) {
+                const lit = (s < 0) === left;
+                g.fillStyle = '#0b0908';
+                g.beginPath(); g.arc(s * 19, 1, 6.6, 0, TAU); g.fill();
+                const glass = g.createRadialGradient(s * 19 - 1, 0, 0.5, s * 19, 1, 5.2);
+                glass.addColorStop(0, lit ? '#ffd9c4' : '#4a1712');
+                glass.addColorStop(0.45, lit ? '#ff3a1e' : '#341010');
+                glass.addColorStop(1, lit ? '#a80f06' : '#1c0a0a');
+                g.fillStyle = glass;
+                g.beginPath(); g.arc(s * 19, 1, 5.2, 0, TAU); g.fill();
+            }
+        });
+        const k = view.w < 240 || RTG.raceHud.pads ? 1 : 1.35; // smaller between the plates of a phone
+        put(ctx, canvas, (view.w - 52 * k) / 2, 2, 52 * k, 34 * k);
+        if (f.race.driftOnly) write(ctx, 'HOLD DRIFT TO WAIT', view.w / 2, 2 + 34 * k + 9, 8, PAINT, 'center');      // no brake yet: the drift button stops the car
+        return true;
+    }
+
     // Battered road sign with the shape of the bend
+    // The turn-off to the joker road, shown on every lap until it has been taken.
+    function drawJoker(ctx, view, f) {
+        const j = f.track.joker, car = f.car, path = f.track.path, n = path.length;
+        if (!j || car.jokerDone || car.finished || car.jokerNode >= 0 || f.race.phase !== 'racing' || f.race.time < 5) return false;
+        const ahead = (j.from - (car.tile || 0) % n + n) % n;
+        if (ahead > 3) return false;
+        const at = path[j.from], from = path[(j.from + n - 1) % n], to = j.path[0];
+        drawBend(ctx, view, { coming: { soon: true, bend: { inX: at.c - from.c, inY: at.r - from.r, outX: to.c - at.c, outY: to.r - at.r } } });
+        const last = car.lap >= (f.race.laps || f.track.laps) - 1;
+        const words = last ? 'JOKER ROAD: LAST CHANCE' : 'JOKER ROAD', y = view.w < 240 ? 34 : 47, w = Math.ceil(width(ctx, words, 9, 0.3)) + 16;
+        plate(ctx, Math.round((view.w - w) / 2), y, w, 15, last ? 'alarm' : '');
+        write(ctx, words, view.w / 2, y + 10.8, 9, last && !blinkOf(f) ? PAINT : AMBER, 'center', 0.3);
+        return true;
+    }
+
     function drawBend(ctx, view, f) {
         if (!f.coming) {
             return;
@@ -1025,16 +1134,42 @@
         }
     }
 
+    const LAMPS = 0.8; // size of the start lamps
+
+    // The first place along the edges of the view where the start lamps cover no car and no instrument.
+    function freeSpot(view, f, y) {
+        const w = 96 * LAMPS, h = 34 * LAMPS, r = 15 * f.place.scale, left = RTG.raceHud.pads ? view.w / 2 - 78 : 5;
+        const taken = f.race.cars.map(function (car) {
+            const p = seenAt(f, car.x, car.y), c = Math.abs(Math.cos(car.a)), s = Math.abs(Math.sin(car.a));
+            return [p[0] - r * (c + s * 0.6) - 2, p[1] - r * (s + c * 0.6) - (car === f.car ? 24 : 2), p[0] + r * (c + s * 0.6) + 2, p[1] + r * (s + c * 0.6) + 2];
+        }).concat([[left, 5, left + 46, 36], [view.w - 66, 5, view.w, 40]]);
+        const mid = (view.w - w) / 2, low = view.h * 0.42;
+        const places = [[mid, 4], [mid + 40, 4], [mid + 70, 4], [mid - 70, 4], [view.w - 70 - w, 4], [view.w - w - 5, 44], [56, 4], [5, 56], [view.w - w - 5, low], [5, low], [mid, view.h - 92]];
+        let best = null, least = Infinity;
+        for (const p of places) {
+            let over = 0;
+            for (const t of taken) over += Math.max(0, Math.min(p[0] + w, t[2]) - Math.max(p[0], t[0])) * Math.max(0, Math.min(p[1] + h, t[3]) - Math.max(p[1], t[1]));
+            if (over < least) { least = over; best = p; }
+        }
+        return best;
+    }
+
     // Three real lamps in a dented box
     function drawStart(ctx, view, f, y) {
         const race = f.race;
         const go = race.phase !== 'countdown';
         const lit = go ? 3 : clamp(4 - Math.ceil(race.countdown), 0, 3);
         const w = 96;
-        const x = (view.w - w) / 2;
-        plate(ctx, x, y, w, 34);
+        const mine = memory[f.slot];
+        if (!go || !mine.lamps) {
+            mine.lamps = freeSpot(view, f, y);
+        }
+        ctx.save();
+        ctx.translate(mine.lamps[0], mine.lamps[1]);
+        ctx.scale(LAMPS, LAMPS);
+        plate(ctx, 0, 0, w, 34);
         for (let i = 0; i < 3; i++) {
-            const cx = x + 20 + i * 28;
+            const cx = 20 + i * 28;
             const on = i < lit;
             const canvas = picture('lamp' + on + (on && go), 28, 28, function (g) {
                 const ring = g.createLinearGradient(3, 3, 25, 25);
@@ -1064,13 +1199,14 @@
                     g.stroke();
                 }
             });
-            put(ctx, canvas, cx - 14, y + 3, 28, 28);
+            put(ctx, canvas, cx - 14, 3, 28, 28);
             if (on) {
-                glowSpot(ctx, cx, y + 17, 26, go ? 'rgba(110,230,70,0.6)' : 'rgba(255,90,40,0.6)', 0.8);
+                glowSpot(ctx, cx, 17, 26, go ? 'rgba(110,230,70,0.6)' : 'rgba(255,90,40,0.6)', 0.8);
             }
         }
+        ctx.restore();
         if (go) {
-            write(ctx, 'GO!', view.w / 2, y + 58, 26, GREEN, 'center', 1);
+            write(ctx, 'GO!', mine.lamps[0] + w * LAMPS / 2, mine.lamps[1] + 34 * LAMPS + 17, 19, GREEN, 'center', 1); // under the lamps, off the cars
         }
     }
 
@@ -1175,7 +1311,7 @@
         drawDash(ctx, v, f);
         drawWeapons(ctx, v, f);
         drawMap(ctx, v, f);
-        drawBend(ctx, v, f);
+        if (!drawTrain(ctx, v, f) && !drawJoker(ctx, v, f)) drawBend(ctx, v, f);
         // Messages stay in the half of the view where the car is not.
         const mine = memory[f.slot];
         const carY = seenAt(f, car.x, car.y)[1];

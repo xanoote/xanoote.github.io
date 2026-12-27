@@ -223,7 +223,7 @@
             order: ['intro', 'verse', 'build', 'chorus', ['verse', { inst: 'square', dr: 'punk2', harm: 1 }], 'chorus', 'chorus2', 'brk', 'build', ['chorus', { tr: 2, bass: 'gallopO' }], ['chorus2', { tr: 2 }]]
         },
 
-        // 5 Mega Rallycross: arena metal. Stomp, stomp, clang, and a terrace chant anybody can shout.
+        // 5 British Touring: arena metal. Stomp, stomp, clang, and a terrace chant anybody can shout.
         race5: {
             title: 'Blowtorch', bpm: 156, gain: 1, mix: { drums: 0.92 }, pump: 0.4, inst: 'grind', key: 2,
             sections: {
@@ -717,6 +717,14 @@
     const BOLTS = [0.08, 0.31, 0.37, 0.62, 0.97];
 
     const SFX_BAKES = {
+        // The freight train: five sour chimes blown by an old compressor, a cracked bell, and wheels over a rail joint.
+        trainhorn: [1.9, 0.6, (t, k) => {
+            const open = Math.min(1, t / 0.09) * (t < 1.35 ? 1 : decay(t - 1.35, 0.13)), sag = 1 - 0.05 * decay(t, 0.05) - (t > 1.3 ? 0.06 * Math.min(1, (t - 1.3) * 3) : 0);
+            return Math.tanh(1.9 * honk(k, [155.6, 185, 233.1, 277.2, 311].map((f, i) => f * sag * (1 + 0.004 * Math.sin(t * (17 + 3 * i) + i))), 1500, 0.22)) * open;
+        }],
+        trainbell: [0.62, 0.4, (t, k) => partials(k, [1046, 1571, 2489, 3300]) * (0.35 * decay(t, 0.03) + 0.65 * decay(t, 0.2)) + 0.5 * k.bp('n', k.noise(), 1800, 7000) * decay(t, 0.004)],
+        trainclack: [0.62, 0.6, (t, k) => hammer(k, 'x', t, 172, 0.05) + 0.85 * hammer(k, 'y', t - 0.085, 158, 0.06) + 0.9 * thud(k, 'z', t, 0.12) + 0.7 * thud(k, 'w', t - 0.085, 0.14)
+            + 0.55 * k.lp('r', k.noise(), 190) * Math.sin(Math.PI * Math.min(1, t / 0.62)) + 0.05 * k.bp('q', k.noise(), 2200, 5200) * Math.sin(Math.PI * Math.min(1, t / 0.62)) ** 2],
         crackle: [0.85, 0.62, (t, k) => BANGS.reduce((y, [at, v], i) => {
             const u = t - at;
             return u > 0 && u < 0.15 ? y + v * (k.osc('a' + i, 62 + 120 * decay(u, 0.008)) + 1.2 * k.bp('n' + i, k.noise(), 250, 3400)) * decay(u, 0.014) : y;
@@ -864,23 +872,26 @@
     };
     // Shortest time between two plays of the same effect, and how many may overlap.
     const SFX_LIMIT = { bump: [0.05, 4], skid: [0.15, 3], crash: [0.09, 3], splash: [0.08, 3], land: [0.05, 3], crowd: [0.5, 2], move: [0.02, 3], lock: [0.25, 1], empty: [0.1, 2], homing: [0.16, 3], drop: [0.05, 3], horn: [0.12, 3], start: [0.2, 2], steam: [0.25, 2],
-        pass: [0.8, 1], roar: [1, 1], cheer: [0.5, 2], parts: [0.4, 2], crackle: [0.1, 3], wastegate: [0.1, 3] };
+        trainhorn: [1, 2], trainbell: [0.2, 3], trainclack: [0.2, 3], pass: [0.8, 1], roar: [1, 1], cheer: [0.5, 2], parts: [0.4, 2], crackle: [0.1, 3], wastegate: [0.1, 3] };
     const IRON = ['move', 'select', 'back', 'buy', 'denied', 'wrench', 'steam'];
     // Big sounds share one small pool. When it is full, a louder (closer) one replaces the quietest.
     const HEAVY = ['explode', 'fire', 'spikes', 'crash'];
     const HEAVY_MAX = 4;
 
+    // Only the cars have recordings of their own; the go-karts borrow the smallest one.
+    const recorded = (classId) => { const id = clamp(classId, 0, ENGINES.length - 1, state.engineType[0]) | 0; return id > 9 ? 2 : id; };
+
     // Some effects have several recordings; the options pick one.
     function sampleFor(name, o) {
         if (name === 'drop') return o.weapon === 'spikes' || o.weapon === 'mine' ? 'dropMetal' : 'dropOil';
         if (name === 'crash') return Math.random() < 0.5 ? 'crash' : 'crash1';
-        if (name === 'start') return 'start' + (clamp(o.classId, 0, 9, state.engineType[0]) | 0);
-        if (name === 'horn') return 'horn' + (clamp(o.classId, 0, 9, state.engineType[0]) | 0);
+        if (name === 'start') return 'start' + recorded(o.classId);
+        if (name === 'horn') return 'horn' + recorded(o.classId);
         return name;
     }
 
     // Big engines growl lower than small ones.
-    const sizeOf = (classId) => Math.sqrt(ENGINES[clamp(classId, 0, 9, state.engineType[0]) | 0].lo / 32);
+    const sizeOf = (classId) => Math.sqrt(ENGINES[clamp(classId, 0, ENGINES.length - 1, state.engineType[0]) | 0].lo / 32);
 
     // ------------------------------------------------------------------ 6 player
     const LOOKAHEAD = 0.2;
@@ -1520,11 +1531,12 @@
         garage2: { beds: { rain: 0.55, neon: 0.5 }, now: [['drip', 3, 0.5], ['spark', 9, 0.4]] },
         garage3: { beds: { neon: 0.5, engineRoom: 0.4 }, now: [['clang', 8, 0.3, 1.2], ['hiss', 12, 0.25]] },
         garage4: { beds: { wind: 0.6 }, now: [['clang', 5, 0.4, 0.6], ['spark', 7, 0.4]] },
-        garage5: { beds: { people: 0.7, neon: 0.2 }, now: [['whoosh', 7, 0.7], ['hiss', 11, 0.3]] },
+        garage5: { beds: { rain: 0.5, neon: 0.2 }, now: [['drip', 4, 0.5], ['clang', 11, 0.3]] },
         garage6: { beds: { engineRoom: 0.9 }, now: [['hiss', 5, 0.45], ['clang', 7, 0.35, 0.8]] },
         garage7: { beds: { wind: 0.7, fire: 0.5 }, now: [['drip', 6, 0.35, 1.3], ['clang', 13, 0.25]] },
         garage8: { beds: { neon: 0.45, wind: 0.5 }, now: [['spark', 10, 0.3], ['hiss', 9, 0.3]] },
         garage9: { beds: { fire: 0.6, wind: 0.6 }, now: [['clang', 6, 0.4, 0.5], ['whoosh', 10, 0.5, 0.8]] },
+        kartbay: { beds: { people: 0.45 }, now: [['clang', 12, 0.2, 1.3]] },
         title: { beds: { neon: 0.35, rain: 0.35 }, now: [['spark', 8, 0.35], ['whoosh', 12, 0.4]] },
         lobby: { beds: { people: 0.6, neon: 0.35 }, now: [['clang', 12, 0.2], ['hiss', 14, 0.25]] },
         podium: { beds: { people: 0.9 }, now: [['whoosh', 6, 0.6]] },
@@ -1602,12 +1614,14 @@
         { lo: 26, hi: 86, rough: 0.95, beat: V8, hunt: 0.05, stack: 135, ring: 1.4, cut: 850, noise: 0.35, knock: 0.3, wobble: 8, whistle: 0, vol: 1.15 },                       // rokkiralli: lazy V8
         { lo: 36, hi: 128, rough: 0.55, beat: [1, 0.6, 0.9, 0.4], hunt: 0.08, stack: 300, ring: 1.8, cut: 1150, noise: 0.25, knock: 0.5, wobble: 7, whistle: 0.014, vol: 0.8 }, // autocross: nervous four
         { lo: 38, hi: 142, rough: 0.6, beat: [1, 0.5, 0.75, 0.3], hunt: 0.05, stack: 255, ring: 1.6, cut: 1300, noise: 0.35, knock: 0.4, wobble: 5, whistle: 0.028, vol: 0.9 }, // club rallycross
-        { lo: 66, hi: 248, rough: 0.4, beat: [1, 0.45], hunt: 0.06, stack: 660, ring: 1.3, cut: 2500, noise: 0.15, knock: 0.3, wobble: 6, whistle: 0, vol: 0.6 },               // buggy: angry little twin, an octave above the rest
+        { lo: 44, hi: 196, rough: 0.7, beat: [1, 0.55, 0.85, 0.4], hunt: 0.05, stack: 480, ring: 1.7, cut: 2100, noise: 0.3, knock: 0.2, wobble: 4, whistle: 0, vol: 0.68 },               // touring car: a raw four that lives near the limiter
         { lo: 32, hi: 134, rough: 0.7, beat: [1, 0.55, 0.9, 0.2], hunt: 0.04, stack: 225, ring: 1.5, cut: 1500, noise: 0.55, knock: 0.35, wobble: 5, whistle: 0.06, vol: 0.95 }, // mega rallycross: big turbo
         { lo: 46, hi: 186, rough: 0.35, beat: V8, hunt: 0.03, stack: 430, ring: 1.4, cut: 1900, noise: 0.25, knock: 0.2, wobble: 3, whistle: 0.035, vol: 0.66 },                // hillclimb: high-strung V8 with a blower
         { lo: 29, hi: 118, rough: 1, beat: [1, 0.95, 0.15, 0.3], hunt: 0.04, stack: 180, ring: 1.8, cut: 1050, noise: 0.35, knock: 0.35, wobble: 5, whistle: 0.034, vol: 1.1 },  // national rally: galloping burble
         { lo: 36, hi: 156, rough: 0.55, beat: [1, 0.7, 0.85, 0.35], hunt: 0.03, stack: 370, ring: 1.6, cut: 1700, noise: 0.5, knock: 0.25, wobble: 4, whistle: 0.065, vol: 0.74 }, // alpine tour: twin turbo, more air than iron
-        { lo: 18, hi: 68, rough: 0.9, beat: V8, hunt: 0.05, stack: 108, ring: 1.6, cut: 700, noise: 0.6, knock: 0.8, wobble: 4, whistle: 0.03, vol: 1.35 }                      // desert truck: a ship on wheels
+        { lo: 18, hi: 68, rough: 0.9, beat: V8, hunt: 0.05, stack: 108, ring: 1.6, cut: 700, noise: 0.6, knock: 0.8, wobble: 4, whistle: 0.03, vol: 1.35 },                     // desert truck: a ship on wheels
+        { lo: 62, hi: 262, rough: 0.5, beat: [1, 0.82], hunt: 0.045, stack: 640, ring: 2.3, cut: 2900, noise: 0.26, knock: 0.12, wobble: 5, whistle: 0, vol: 0.5 },                 // junior kart: a small two-stroke that buzzes like an angry wasp
+        { lo: 48, hi: 214, rough: 0.68, beat: [1, 0.78], hunt: 0.035, stack: 470, ring: 2.2, cut: 2500, noise: 0.32, knock: 0.18, wobble: 4, whistle: 0, vol: 0.68 }                 // senior kart: the same, deeper and with more bite
     ];
     const ENGINE_LEVEL = 0.27;
     const PACK_LEVEL = 0.13;
@@ -1735,7 +1749,8 @@
     const LIFT_OFF = [
         [['cough', 1, 1, 0], ['crackle', 0.7, 0.6, 0.28]], [['crackle', 0.72, 1.1, 0]], [['crackle', 1.1, 0.9, 0.05], ['wastegate', 1.35, 0.4, 0]], [['wastegate', 1.15, 0.7, 0], ['crackle', 1, 0.9, 0.12]],
         [['crackle', 1.6, 0.9, 0]], [['wastegate', 0.88, 1.1, 0], ['crackle', 0.88, 1.1, 0.16]], [['crackle', 1.25, 0.9, 0], ['wastegate', 1.4, 0.4, 0.05]], [['crackle', 0.85, 1, 0.08], ['wastegate', 1.05, 0.7, 0]],
-        [['flutter', 1.1, 1.1, 0], ['crackle', 1.15, 0.8, 0.2]], [['wastegate', 0.6, 1.1, 0], ['crackle', 0.58, 1, 0.3]]
+        [['flutter', 1.1, 1.1, 0], ['crackle', 1.15, 0.8, 0.2]], [['wastegate', 0.6, 1.1, 0], ['crackle', 0.58, 1, 0.3]],
+        [['crackle', 1.7, 0.4, 0]], [['crackle', 1.4, 0.5, 0]]
     ];
 
     // power 0..3 is the engine upgrade: a bigger lump of iron, so deeper, rougher and with more turbo.
@@ -1911,6 +1926,18 @@ const mood = 0.95 + 0.1 * Math.random();
     }
 
     RTG.audio = {
+        // May the page make sound already? Browsers keep it silent until the first key or click. Asked with a throwaway context.
+        allowed() {
+            const Ctx = root.AudioContext || root.webkitAudioContext;
+            if (!Ctx || rig || state.muted) return Promise.resolve(true);
+            try {
+                const probe = new Ctx();
+                return new Promise(done => setTimeout(() => {
+                    done(probe.state === 'running');
+                    probe.close().catch(() => {});
+                }, 250));
+            } catch (err) { return Promise.resolve(true); }
+        },
         // Call from any key, click or touch handler, as often as you like.
         unlock() {
             if (state.failed) return;
