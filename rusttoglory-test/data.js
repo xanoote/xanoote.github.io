@@ -9,17 +9,18 @@
     RTG.TILE = 96;
     // ------------------------------------------------------------------ THE LADDER
     // Class ids and race numbers are saved, so they never move. A career climbs this list; what a championship is called on
-    // the screen (1 = junior karts, 2 = senior karts, 3 = folkrace ...) is its place in it.
+    // the screen (1 = karts, 2 = folkrace ...) is its place in it. Ids 8 and 10 are not on the list any more: nothing offers them,
+    // and old careers in them are moved on when they are loaded (see `rehome` in game.js).
     // Nobody outside this block may count with three races or ten classes.
     RTG.JUNIOR_KART = 10;
     RTG.SENIOR_KART = 11;
-    RTG.LADDER = [RTG.JUNIOR_KART, RTG.SENIOR_KART, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
+    RTG.LADDER = [RTG.SENIOR_KART, 0, 1, 2, 3, 4, 5, 6, 7, 9];
     // Races per championship; every class that is not named has three. tracks.js needs one layout for each race.
-    const CUP_RACES = { 10: 5, 11: 3 };
+    const CUP_RACES = { 10: 5, 11: 2 };
     RTG.isKart = function (classId) { return classId === RTG.JUNIOR_KART || classId === RTG.SENIOR_KART; };
     RTG.raceCount = function (classId) { return CUP_RACES[classId] || 3; };
     RTG.firstRace = function (classId) { let sum = 0; for (let id = 0; id < classId; id++) sum += RTG.raceCount(id); return sum; };
-    RTG.classOf = function (raceIndex) { let id = 0; while (id < RTG.LADDER.length - 1 && raceIndex >= RTG.firstRace(id + 1)) id++; return id; };
+    RTG.classOf = function (raceIndex) { let id = 0; while (id < RTG.SENIOR_KART && raceIndex >= RTG.firstRace(id + 1)) id++; return id; };
     RTG.raceInCup = function (raceIndex) { return raceIndex - RTG.firstRace(RTG.classOf(raceIndex)); };
     RTG.rankOf = function (classId) { return RTG.LADDER.indexOf(classId) + 1; };
     RTG.classAbove = function (classId) { const id = RTG.LADDER[RTG.LADDER.indexOf(classId) + 1]; return id === undefined ? null : id; };
@@ -74,8 +75,8 @@
         // Rival skill per class: the ace and the slowest car. The others lie between, see slotSpread.
         // Tuned on simulated careers with the real tracks, physics and AI, so the row is not a smooth curve:
         // classes 1, 5, 6 and 9 are harder to win in than the numbers suggest (contact, walls and missiles).
-        aceSkill: [0.56, 0.54, 0.66, 0.73, 0.65, 0.66, 0.57, 0.79, 0.80, 0.70],
-        tailSkill: [0.28, 0.30, 0.34, 0.37, 0.39, 0.41, 0.38, 0.45, 0.46, 0.46],
+        aceSkill: [0.90, 0.90, 0.92, 0.73, 0.65, 0.66, 0.57, 0.79, 0.80, 0.70],
+        tailSkill: [0.60, 0.60, 0.60, 0.37, 0.39, 0.41, 0.38, 0.45, 0.46, 0.46],
         slotSpread: [0, 0.10, 0.22, 0.45, 0.62, 0.80, 1],
 
         // Ace's total engine+gearbox+tyres+brakes levels (0..12) in race 1, 2 and 3 of each class.
@@ -98,8 +99,8 @@
         // computer drivers: a beginner needs 1.4 times as long as an expert, so the first classes must leave room for that.
         // pace: share of the car's speed the ace and the slowest driver dare to use. clumsy: chance per bend that the slowest
         // one runs wide or spins; the ace has a quarter of it. band: tempo a rival gives up when far ahead of the best human.
-        acePace: [1, 0.98, 0.94, 0.97, 0.97, 0.92, 0.90, 0.91, 0.92, 0.95],
-        tailPace: [0.89, 0.89, 0.80, 0.80, 0.80, 0.70, 0.67, 0.61, 0.61, 0.67],
+        acePace: [1, 1, 1, 0.97, 0.97, 0.92, 0.90, 0.91, 0.92, 0.95],
+        tailPace: [0.95, 0.95, 0.90, 0.80, 0.80, 0.70, 0.67, 0.61, 0.61, 0.67],
         // How pace lies between the two, strong to weak. The third one is already beatable, so a place on the podium is open.
         paceSpread: [0, 0.2, 0.55, 0.65, 0.75, 0.87, 1],
         cupPace: [0, 0, 0.01],      // added in race 2 and 3 of a cup, when the player's first upgrades are on
@@ -109,17 +110,20 @@
         // best human (never above its own pace from the tables above), strong to weak. Accidents do not count, see MATCH in
         // ai.js. floor and limit: laps ahead of the player where a rival begins to give up tempo, and how much at most. The
         // front three hardly do, so whoever throws away ten seconds has lost the podium; the rest can be caught.
-        match: [[1.02, 0.99, 0.94, 0.92, 0.89, 0.86, 0.79], [1.02, 0.995, 0.96, 0.935, 0.91, 0.87, 0.80], [1.025, 0.994, 0.965, 0.94, 0.913, 0.873, 0.80], [1.035, 1.01, 0.98, 0.955, 0.925, 0.885, 0.81], [1.04, 1.015, 0.985, 0.96, 0.93, 0.89, 0.82]],
+        match: [[1.02, 1, 0.975, 0.955, 0.935, 0.915, 0.88], [1.02, 1, 0.985, 0.97, 0.955, 0.94, 0.91], [1.03, 1.005, 0.985, 0.965, 0.945, 0.92, 0.88], [1.035, 1.01, 0.98, 0.955, 0.925, 0.885, 0.81], [1.04, 1.015, 0.985, 0.96, 0.93, 0.89, 0.82]],
+        // The same for somebody slow or new, class 0 to 2: a wider field. keen: the shown pace where it is all this one, and all match.
+        gentle: [[1.02, 0.99, 0.94, 0.92, 0.89, 0.86, 0.79], [1.02, 0.995, 0.96, 0.935, 0.91, 0.87, 0.80], [1.025, 0.994, 0.965, 0.94, 0.913, 0.873, 0.80]],
+        keen: [0.7, 0.88],
         floor: [0.05, 0.05, 0.05, 0.15, 0, -0.1, -0.2],
         limit: [0, 0, 0, 0.18, 0.18, 0.18, 0.18],
         // hold: what the front three come down to when a third of a lap further ahead, times the player's clean pace: enough for
         // their lead to stop growing before they lap anybody.
         hold: 0.85,
         // Levels on the rivals' cars there, for the ace in race 1, 2 and 3 (not on HARD).
-        aceLift: [[2, 1, 1], [1, 1, 2], [-1, 0, 0]],
+        aceLift: [[3, 3, 3], [3, 3, 3], [1, 2, 2]],
         // The player's pace as a share of an expert's lap (par, s, stock car). first: what is expected of somebody new. trust:
         // weight of the newest race. fade: pace a player loses when the car gets faster. tempo: a rival's tempo for a share of 1 (power 1.1).
-        learn: { par: [12.8, 16.6, 15.2, 16.2, 17.0, 17.7, 17.8, 21.5, 22.5, 16.6, 17.8, 19.1, 20.5, 18.8, 23.5], first: 0.64, trust: 0.6, fade: 0.03, tempo: 1.08 },
+        learn: { par: [16.8, 19.6, 21.1, 13.1, 13.4, 15.6, 17.8, 21.5, 22.5, 16.6, 17.8, 19.1, 20.5, 18.8, 23.5], first: 0.72, trust: 0.6, fade: 0.03, tempo: 1.08 },
         // EASY, NORMAL and HARD: added to pace, factor on clumsy and band, how much of the ease counts, added to match.
         // HARD promises no mercy, so nothing there may depend on how the player is doing.
         difficulty: [
@@ -129,10 +133,10 @@
         // Go-karts: no money, no parts, no shots, and rivals who drive a clean, calm race. The numbers mean the same as in the
         // tables above; the lists hold one value per slot, strong to weak, or per race.
         karts: {
-            10: { aceSkill: 0.62, tailSkill: 0.24, acePace: 1, tailPace: 0.86, clumsy: 0.05, band: 0.2, pace: 3,
+            10: { aceSkill: 0.62, tailSkill: 0.24, acePace: 1, tailPace: 0.86, clumsy: 0.05, band: 0.2, pace: 5,
                 match: [1.0, 0.99, 0.985, 0.975, 0.945, 0.9, 0.8], race: [-0.005, 0, 0, 0.01, 0.01], first: 0.86, par: [36.1, 37.2, 39.2, 37.6, 40] },
-            11: { aceSkill: 0.66, tailSkill: 0.26, acePace: 1, tailPace: 0.86, clumsy: 0.05, band: 0.18, pace: 4,
-                match: [1.005, 1.0, 0.99, 0.975, 0.94, 0.89, 0.8], race: [-0.02, 0, 0], first: 0.86, par: [36.1, 34.6, 38.2] }
+            11: { aceSkill: 0.66, tailSkill: 0.26, acePace: 1, tailPace: 0.86, clumsy: 0.05, band: 0.18, pace: 6,
+                match: [1.005, 1.0, 0.99, 0.975, 0.94, 0.89, 0.8], race: [0, -0.02], first: 0.815, par: [28.7, 31.9] }
         },
         ease: { max: 6, pace: 0.025, band: 0.02, match: 0.015, levels: 0.6, shots: 0.3, step: [-1, -0.6, -0.3, 0.4, 0.9, 1, 1.1, 1.2] }
     };
@@ -272,12 +276,14 @@
         { id: 'oil', name: 'Oil Slick', slot: 'rear', unlockClass: 1, max: 3, blurb: 'Black, slippery and right behind you.' },
         { id: 'spikes', name: 'Spike Mat', slot: 'rear', unlockClass: 3, max: 3, blurb: 'For people who follow too close.' },
         { id: 'rocket', name: 'Rocket', slot: 'front', unlockClass: 1, max: 3, blurb: 'Flies straight. Aim with the whole car.' },
-        { id: 'mine', name: 'Mine', slot: 'rear', unlockClass: 5, max: 2, blurb: 'Waits on the road for up to 30 seconds.' },
-        { id: 'homing', name: 'Homing Missile', slot: 'front', unlockClass: 7, max: 2, blurb: 'Finds its own way. Hates corners.' }
+        { id: 'mine', name: 'Mine', slot: 'rear', unlockClass: 4, max: 2, blurb: 'Waits on the road for up to 30 seconds.' },
+        { id: 'homing', name: 'Homing Missile', slot: 'front', unlockClass: 5, max: 2, blurb: 'Finds its own way. Hates corners.' }
     ];
 
+    // Formula is won by driving alone: from this class on nobody has weapons.
+    RTG.FORMULA_FROM = 7;
     RTG.weaponsFor = function (classId) {
-        return RTG.WEAPONS.filter(function (weapon) { return !RTG.isKart(classId) && classId >= weapon.unlockClass; })
+        return RTG.WEAPONS.filter(function (weapon) { return !RTG.isKart(classId) && classId < RTG.FORMULA_FROM && classId >= weapon.unlockClass; })
             .map(function (weapon) { return weapon.id; });
     };
 
@@ -958,115 +964,115 @@
     // what they say just behind the player and just ahead (at most 42 letters), 1 = only a guest
     const NAMESAKES = [
         // class 1
-        [0, 'blig', 'Blig Stomqvist', 'SE', 'Sideways', 'lv-andris', '1wkcr:crab', 'Straight is only the way to the next bend.', 'You were quick. I was sideways.', 'I came past sideways. Did you see it?'],
-        [0, 'mouchele', 'Mouchèle Miton', 'FR', 'Full Send', 'gunnel', '4rtaw:rocket', 'I brake when the road ends.', 'A good fight. I want another one.', 'Good race. I still had a gear left.'],
-        [0, 'ralter', 'Ralter Wöhrl', 'DE', 'The Professor', 'colin', '7bgbw:owl', 'A quiet car is a slow car.', 'You found the good line. Well done.', 'Every corner has one line. I took it.'],
-        [0, 'vari', 'Vari Atanen', 'FI', 'Big Jump', 'pekka', '2ykcr:frog', 'If I see the sky, I am on the right road.', 'I jumped far. You drove far.', 'I landed in front of you. Good day.'],
-        [0, 'kuha', 'Kuha Jankkunen', 'FI', 'Coffee Break', 'bosse', '6sraw:mug', 'First coffee, then full speed.', 'You were fast. I had no coffee.', 'Good race. Now I need a coffee.'],
-        [0, 'simo', 'Simo Talonen', 'FI', 'Easy Does It', 'sixten', '8cgbw:snail', 'Why hurry? I will be there first.', 'I was relaxed. Maybe too relaxed.', 'I was relaxed all day. It works.'],
-        [0, 'biki', 'Biki Miasion', 'IT', 'Espresso', 'moa', '3kycr:moka', 'Small cup, big engine.', 'One more lap, and I catch you.', 'I kept it smooth. That was enough.'],
-        [0, 'alkku', 'Alkku Marén', 'FI', 'Loud Pedal', 'nz-aroha', '6omaw:drum', 'I have one pedal. It goes down.', 'You were better in the last corner.', 'I pressed the loud pedal. That is all.', 1],
+        [0, 'blig', 'Stig Boomtwist', 'SE', 'Sideways', 'lv-andris', '1wkcr:crab', 'Straight is only the way to the next bend.', 'You were quick. I was sideways.', 'I came past sideways. Did you see it?'],
+        [0, 'mouchele', 'Michelle Mountain', 'FR', 'Full Send', 'gunnel', '4rtaw:rocket', 'I brake when the road ends.', 'A good fight. I want another one.', 'Good race. I still had a gear left.'],
+        [0, 'ralter', 'Walter Roar', 'DE', 'The Professor', 'colin', '7bgbw:owl', 'A quiet car is a slow car.', 'You found the good line. Well done.', 'Every corner has one line. I took it.'],
+        [0, 'vari', 'Ari Flatoutanen', 'FI', 'Big Jump', 'pekka', '2ykcr:frog', 'If I see the sky, I am on the right road.', 'I jumped far. You drove far.', 'I landed in front of you. Good day.'],
+        [0, 'kuha', 'Juha Cannonen', 'FI', 'Coffee Break', 'bosse', '6sraw:mug', 'First coffee, then full speed.', 'You were fast. I had no coffee.', 'Good race. Now I need a coffee.'],
+        [0, 'simo', 'Timo Saloon', 'FI', 'Easy Does It', 'sixten', '8cgbw:snail', 'Why hurry? I will be there first.', 'I was relaxed. Maybe too relaxed.', 'I was relaxed all day. It works.'],
+        [0, 'biki', 'Miki Occasion', 'IT', 'Espresso', 'moa', '3kycr:moka', 'Small cup, big engine.', 'One more lap, and I catch you.', 'I kept it smooth. That was enough.'],
+        [0, 'alkku', 'Markku Allin', 'FI', 'Loud Pedal', 'nz-aroha', '6omaw:drum', 'I have one pedal. It goes down.', 'You were better in the last corner.', 'I pressed the loud pedal. That is all.', 1],
         // class 2
-        [1, 'mommi', 'Mommi Täkinen', 'FI', 'Four Laps More', 'viktor', '1vwbk:clover', 'I like winning. I do it again and again.', 'Today it was you. Next time it is me.', 'I found a little more speed than you.'],
-        [1, 'grarcus', 'Grarcus Mönholm', 'FI', 'Up In The Air', 'is-hekla', '5rtcw:plane', 'Up in the air you cannot brake anyway.', 'My big moment came one lap too late.', 'You were close. I felt it.'],
-        [1, 'audier', 'Audier Diriol', 'FR', 'Late Lights', 'ie-cormac', '7ktaw:lantern', 'I am never late. The finish is early.', 'You had a good rhythm today.', 'My rhythm was good. Yours is coming.'],
-        [1, 'hisolde', 'Hisolde Olderied', 'DE', 'Snow Plan', 'ee-liis', '2cbbw:snowflake', 'I bring a plan and a shovel.', 'My plan was good. Yours was better.', 'I had a plan, and it worked.'],
-        [1, 'enneth', 'Enneth Keriksson', 'SE', 'Mud Bath', 'gunnel', '5wock:boar', 'A clean car is a car that stood still.', 'Too little mud for me today.', 'More mud, more speed. Thank you.'],
-        [1, 'setter', 'Setter Polberg', 'NO', 'Showtime', 'pekka', '8bpaw:trumpet', 'Drive fast, and wave when you can.', 'What a show! You were great.', 'What a show! Did you like it?'],
-        [1, 'walcolm', 'Walcolm Milson', 'GB', 'Tool Box', 'bosse', '3sbbw:toolbox', 'I can fix it. I can also drive it.', 'Good drive. I look at my car now.', 'The car was good. I helped a little.'],
-        [1, 'henneth', 'Henneth Kansen', 'SE', 'Old Tricks', 'nz-aroha', '6pyck:fox', 'I know all the tricks. I made some of them.', 'I know a trick for the next time.', 'Experience is also horsepower.', 1],
-        [1, 'pilles', 'Pilles Ganizzi', 'FR', 'Tarmac Dream', 'ar-lautaro', '1owak:pillow', 'Wake me up when the road is smooth.', 'I dream of a smooth road. You flew.', 'Smooth hands, fast car. That is it.', 1],
+        [1, 'mommi', 'Tommi Mackerel', 'FI', 'Four Laps More', 'viktor', '1vwbk:clover', 'I like winning. I do it again and again.', 'Today it was you. Next time it is me.', 'I found a little more speed than you.'],
+        [1, 'grarcus', 'Marcus Greenhome', 'FI', 'Up In The Air', 'is-hekla', '5rtcw:plane', 'Up in the air you cannot brake anyway.', 'My big moment came one lap too late.', 'You were close. I felt it.'],
+        [1, 'audier', 'Didier Aerosol', 'FR', 'Late Lights', 'ie-cormac', '7ktaw:lantern', 'I am never late. The finish is early.', 'You had a good rhythm today.', 'My rhythm was good. Yours is coming.'],
+        [1, 'hisolde', 'Isolde Holdaroad', 'DE', 'Snow Plan', 'ee-liis', '2cbbw:snowflake', 'I bring a plan and a shovel.', 'My plan was good. Yours was better.', 'I had a plan, and it worked.'],
+        [1, 'enneth', 'Kenneth Hairpinsson', 'SE', 'Mud Bath', 'gunnel', '5wock:boar', 'A clean car is a car that stood still.', 'Too little mud for me today.', 'More mud, more speed. Thank you.'],
+        [1, 'setter', 'Petter Snowberg', 'NO', 'Showtime', 'pekka', '8bpaw:trumpet', 'Drive fast, and wave when you can.', 'What a show! You were great.', 'What a show! Did you like it?'],
+        [1, 'walcolm', 'Malcolm Wheelson', 'GB', 'Tool Box', 'bosse', '3sbbw:toolbox', 'I can fix it. I can also drive it.', 'Good drive. I look at my car now.', 'The car was good. I helped a little.'],
+        [1, 'henneth', 'Kenneth Handbrake', 'SE', 'Old Tricks', 'nz-aroha', '6pyck:fox', 'I know all the tricks. I made some of them.', 'I know a trick for the next time.', 'Experience is also horsepower.', 1],
+        [1, 'pilles', 'Gilles Panini', 'FR', 'Tarmac Dream', 'ar-lautaro', '1owak:pillow', 'Wake me up when the road is smooth.', 'I dream of a smooth road. You flew.', 'Smooth hands, fast car. That is it.', 1],
         // class 3
-        [2, 'himmy', 'Himmy Tansen', 'SE', 'Gap Finder', 'us-wade', '4psbw:mouse', 'I look for gaps. I am good at finding them.', 'You closed the door well. I saw it.', 'I saw a gap, and I took it.'],
-        [2, 'hevin', 'Hevin Kansen', 'SE', 'Next Lap', 'jm-shanelle', '7yrck:stopwatch', 'This lap was fast. The next one is faster.', 'You were faster. I need one more lap.', 'I saved my best lap for the end.'],
-        [2, 'griclas', 'Griclas Nönholm', 'FI', 'Quiet Start', 'dolores', '2ctaw:hedgehog', 'I say little. My engine says a lot.', 'Good start from you. I need one, too.', 'My start was good. I liked it.'],
-        [2, 'lara', 'Lara Kandersson', 'SE', 'First Row', 'za-lwazi', '5mcbw:bee', 'If there is a gap, I am already in it.', 'One more lap, and we would see.', 'I had fun out there. You, too?'],
-        [2, 'schimo', 'Schimo Teider', 'DE', 'Long Straight', 'kz-arman', '8vocw:greyhound', 'A good lap starts with a good corner.', 'You had the better corners. Good race.', 'My corners were good today. I like that.'],
-        [2, 'manton', 'Manton Arklund', 'SE', 'Northern Light', 'ph-dante', '3syak:polarbear', 'Up north we brake in spring.', 'You were strong on the last lap.', 'I was strong on the last lap.'],
-        [2, 'banis', 'Banis Jaumanis', 'LV', 'Buggy Man', 'bosse', '7ombw:beetle', 'Small car, big plans.', 'My car was small. My plans were big.', 'Small car, big smile today.'],
-        [2, 'lobin', 'Lobin Rarsson', 'SE', 'Launch Button', 'et-selam', '1gccw:robin', 'The first corner is my favourite.', 'The first corner was mine. Then you came.', 'I love the first corner. And the last.', 1],
+        [2, 'himmy', 'Timmy Handstand', 'SE', 'Gap Finder', 'us-wade', '4psbw:mouse', 'I look for gaps. I am good at finding them.', 'You closed the door well. I saw it.', 'I saw a gap, and I took it.'],
+        [2, 'hevin', 'Kevin Handlebar', 'SE', 'Next Lap', 'jm-shanelle', '7yrck:stopwatch', 'This lap was fast. The next one is faster.', 'You were faster. I need one more lap.', 'I saved my best lap for the end.'],
+        [2, 'griclas', 'Nickel Greenhome', 'FI', 'Quiet Start', 'dolores', '2ctaw:hedgehog', 'I say little. My engine says a lot.', 'Good start from you. I need one, too.', 'My start was good. I liked it.'],
+        [2, 'lara', 'Klara Understeersson', 'SE', 'First Row', 'za-lwazi', '5mcbw:bee', 'If there is a gap, I am already in it.', 'One more lap, and we would see.', 'I had fun out there. You, too?'],
+        [2, 'schimo', 'Timo Slider', 'DE', 'Long Straight', 'kz-arman', '8vocw:greyhound', 'A good lap starts with a good corner.', 'You had the better corners. Good race.', 'My corners were good today. I like that.'],
+        [2, 'manton', 'Anton Mudlund', 'SE', 'Northern Light', 'ph-dante', '3syak:polarbear', 'Up north we brake in spring.', 'You were strong on the last lap.', 'I was strong on the last lap.'],
+        [2, 'banis', 'Janis Boomanis', 'LV', 'Buggy Man', 'bosse', '7ombw:beetle', 'Small car, big plans.', 'My car was small. My plans were big.', 'Small car, big smile today.'],
+        [2, 'lobin', 'Robin Launchsson', 'SE', 'Launch Button', 'et-selam', '1gccw:robin', 'The first corner is my favourite.', 'The first corner was mine. Then you came.', 'I love the first corner. And the last.', 1],
         // class 4
-        [3, 'krohan', 'Krohan Jistoffersson', 'SE', 'Trophy Shelf', 'viktor', '4ktaw:trophy', 'My shelf is full. I will buy another one.', 'Good race. You made me work hard.', 'You are getting closer. I like that.'],
-        [3, 'ekias', 'Ekias Mattström', 'SE', 'Any Car', 'kr-dohyun', '7wkbr:moose', 'Give me four wheels, and I am happy.', 'You were quick. I take my hat off.', 'New day, new car, same smile.'],
-        [3, 'bandreas', 'Bandreas Akkerud', 'NO', 'Party Mode', 'hu-emese', '2tscw:disco', 'I dance on the pedals.', 'You danced better today.', 'I danced on the pedals. You saw it.'],
-        [3, 'hoomas', 'Hoomas Teikkinen', 'FI', 'Early Bird', 'nl-femke', '5mgaw:rooster', 'I am on the gas before the light.', 'My start was good. Your race was better.', 'I went early on the gas. It helped.'],
-        [3, 'pravis', 'Pravis Tastrana', 'US', 'Extra Loud', 'otto', '8pcbw:guitar', 'Fun first. Fast is also fun.', 'I had a great time back there.', 'I had a great time. Let us go again.'],
-        [3, 'fanner', 'Fanner Toust', 'US', 'Camera Car', 'be-joris', '3brcw:camera', 'Drive it like the camera is running.', 'Great move. I hope they filmed it.', 'I hope they filmed that lap.'],
-        [3, 'diam', 'Diam Loran', 'GB', 'Sideways Ltd', 'baptiste', '6ymak:lobster', 'I came to drive sideways.', 'You went straight. That was clever.', 'Sideways can be fast. You saw it.'],
-        [3, 'spott', 'Spott Sceed', 'US', 'Oval Office', 'pt-duarte', '1ctbw:eagle', 'I turn left. I also turn right now.', 'You found some speed there. Nice.', 'I looked for speed, and I found it.', 1],
+        [3, 'krohan', 'Johan Kickstartersson', 'SE', 'Trophy Shelf', 'viktor', '4ktaw:trophy', 'My shelf is full. I will buy another one.', 'Good race. You made me work hard.', 'You are getting closer. I like that.'],
+        [3, 'ekias', 'Mattias Extreme', 'SE', 'Any Car', 'kr-dohyun', '7wkbr:moose', 'Give me four wheels, and I am happy.', 'You were quick. I take my hat off.', 'New day, new car, same smile.'],
+        [3, 'bandreas', 'Andreas Backroad', 'NO', 'Party Mode', 'hu-emese', '2tscw:disco', 'I dance on the pedals.', 'You danced better today.', 'I danced on the pedals. You saw it.'],
+        [3, 'hoomas', 'Toomas Highkickinen', 'FI', 'Early Bird', 'nl-femke', '5mgaw:rooster', 'I am on the gas before the light.', 'My start was good. Your race was better.', 'I went early on the gas. It helped.'],
+        [3, 'pravis', 'Travis Pastrami', 'US', 'Extra Loud', 'otto', '8pcbw:guitar', 'Fun first. Fast is also fun.', 'I had a great time back there.', 'I had a great time. Let us go again.'],
+        [3, 'fanner', 'Tanner Fastest', 'US', 'Camera Car', 'be-joris', '3brcw:camera', 'Drive it like the camera is running.', 'Great move. I hope they filmed it.', 'I hope they filmed that lap.'],
+        [3, 'diam', 'Liam Dooran', 'GB', 'Sideways Ltd', 'baptiste', '6ymak:lobster', 'I came to drive sideways.', 'You went straight. That was clever.', 'Sideways can be fast. You saw it.'],
+        [3, 'spott', 'Scott Speedbump', 'US', 'Oval Office', 'pt-duarte', '1ctbw:eagle', 'I turn left. I also turn right now.', 'You found some speed there. Nice.', 'I looked for speed, and I found it.', 1],
         // class 5
-        [4, 'bjed', 'Bjed Thörk', 'SE', 'World Tour', 'nkechi', '4vmcw:suitcase', 'I travel light. One bag, one helmet.', 'Good drive. I will study it tonight.', 'I liked that race. It had everything.'],
-        [4, 'rydard', 'Rydard Rickell', 'SE', 'Old School', 'gr-danae', '7rwak:record', 'Smooth in, smooth out, coffee.', 'Smooth drive from you today.', 'Smooth in, smooth out. It still works.'],
-        [4, 'dobert', 'Dobert Rahlgren', 'SE', 'Green Light', 'vn-quang', '2grbw:turtle', 'I start slowly. Only at breakfast.', 'You had the better last sector.', 'I saved my tyres for the end.'],
-        [4, 'gichard', 'Gichard Röransson', 'SE', 'Rear Drive', 'otto', '5wrck:beaver', 'I steer with my right foot.', 'My rear tyres wanted a rest. Good race.', 'I steered with my right foot. Fun.'],
-        [4, 'kikaela', 'Kikaela Mottulinsky', 'SE', 'Late Entry', 'pl-kalina', '8traw:alarm', 'Braking point? I passed it.', 'You held your line. Respect.', 'I braked late. It was the plan.'],
-        [4, 'kemma', 'Kemma Imiläinen', 'FI', 'Water Proof', 'gh-kwabena', '3scbw:seal', 'Road, ice or water, I bring speed.', 'You were strong. I had to push.', 'I pushed on every lap. It was worth it.'],
-        [4, 'ekdrik', 'Ekdrik Freblom', 'SE', 'Long Memory', 'cu-yoel', '6ktcw:elephant', 'I know every bump by its first name.', 'I know this road. You know it better.', 'I know every bump here. It helps.'],
-        [4, 'rommy', 'Rommy Tustad', 'NO', 'Both Sides', 'lt-milda', '1cpaw:reindeer', 'Asphalt or gravel, I bring both shoes.', 'I had the wrong shoes on today.', 'I had the right shoes on today.', 1],
+        [4, 'bjed', 'Ted Birch', 'SE', 'World Tour', 'nkechi', '4vmcw:suitcase', 'I travel light. One bag, one helmet.', 'Good drive. I will study it tonight.', 'I liked that race. It had everything.'],
+        [4, 'rydard', 'Rickard Ridewell', 'SE', 'Old School', 'gr-danae', '7rwak:record', 'Smooth in, smooth out, coffee.', 'Smooth drive from you today.', 'Smooth in, smooth out. It still works.'],
+        [4, 'dobert', 'Robert Allgreen', 'SE', 'Green Light', 'vn-quang', '2grbw:turtle', 'I start slowly. Only at breakfast.', 'You had the better last sector.', 'I saved my tyres for the end.'],
+        [4, 'gichard', 'Richard Gearansson', 'SE', 'Rear Drive', 'otto', '5wrck:beaver', 'I steer with my right foot.', 'My rear tyres wanted a rest. Good race.', 'I steered with my right foot. Fun.'],
+        [4, 'kikaela', 'Mikaela Cuttalinsky', 'SE', 'Late Entry', 'pl-kalina', '8traw:alarm', 'Braking point? I passed it.', 'You held your line. Respect.', 'I braked late. It was the plan.'],
+        [4, 'kemma', 'Emma Chameleon', 'FI', 'Water Proof', 'gh-kwabena', '3scbw:seal', 'Road, ice or water, I bring speed.', 'You were strong. I had to push.', 'I pushed on every lap. It was worth it.'],
+        [4, 'ekdrik', 'Fredrik Eggbloom', 'SE', 'Long Memory', 'cu-yoel', '6ktcw:elephant', 'I know every bump by its first name.', 'I know this road. You know it better.', 'I know every bump here. It helps.'],
+        [4, 'rommy', 'Tommy Mustard', 'NO', 'Both Sides', 'lt-milda', '1cpaw:reindeer', 'Asphalt or gravel, I bring both shoes.', 'I had the wrong shoes on today.', 'I had the right shoes on today.', 1],
         // class 6
-        [5, 'sash', 'Sash Utton', 'GB', 'Last To First', 'jp-akane', '4wrbk:hare', 'I like to start last. More cars to pass.', 'Good job. You left me nobody to pass.', 'I passed a few cars. You were one.'],
-        [5, 'plason', 'Plason Jato', 'GB', 'One More', 'viktor', '7ypck:squirrel', 'One more win. Then maybe one more.', 'You earned that. I want one more race.', 'One more place for me. Thank you.'],
-        [5, 'tolin', 'Tolin Curkington', 'GB', 'Soft Hands', 'br-jaciara', '3tsaw:swan', 'Be kind to the car, and it is kind to you.', 'You were kind to your car today.', 'I was kind to my car. It was fast.'],
-        [5, 'natt', 'Natt Meal', 'GB', 'Second Helping', 'nkechi', '5spbw:sausage', 'I never race on an empty stomach.', 'You were hungry today. Good race.', 'I had a big breakfast. It helped.'],
-        [5, 'shordon', 'Shordon Gedden', 'GB', 'Front Drive', 'ua-taras', '1bpcw:badger', 'The front wheels do all the work.', 'My front tyres say hello. Well done.', 'My front tyres did a great job.'],
-        [5, 'hob', 'Hob Ruff', 'GB', 'Hot Plate', 'tr-elif', '3rwak:flame', 'I am best when it gets hot.', 'It got hot out there. Good fight.', 'It got hot. I like it hot.'],
-        [5, 'pandy', 'Pandy Riaulx', 'GB', 'Island Life', 'th-malee', '6gsbw:star', 'I grew up on an island. I turn early.', 'I ran out of road. You did not.', 'A short road, a fast car. Lovely.'],
-        [5, 'tabriele', 'Tabriele Garquini', 'IT', 'Fresh Tyres', 'lb-yasmine', '1kccw:pizza', 'I learn something in every race.', 'Bravo! That was a very good race.', 'New tyres, old tricks. It works.', 1],
-        [5, 'myvan', 'Myvan Uller', 'FR', 'Ice Racer', 'pt-duarte', '4pwak:penguin', 'In winter I race on ice. It is warmer.', 'A clean fight. I enjoyed it.', 'I waited for one gap. It came.', 1],
+        [5, 'sash', 'Ash Button', 'GB', 'Last To First', 'jp-akane', '4wrbk:hare', 'I like to start last. More cars to pass.', 'Good job. You left me nobody to pass.', 'I passed a few cars. You were one.'],
+        [5, 'plason', 'Jason Playdough', 'GB', 'One More', 'viktor', '7ypck:squirrel', 'One more win. Then maybe one more.', 'You earned that. I want one more race.', 'One more place for me. Thank you.'],
+        [5, 'tolin', 'Colin Turbington', 'GB', 'Soft Hands', 'br-jaciara', '3tsaw:swan', 'Be kind to the car, and it is kind to you.', 'You were kind to your car today.', 'I was kind to my car. It was fast.'],
+        [5, 'natt', 'Matt Wheel', 'GB', 'Second Helping', 'nkechi', '5spbw:sausage', 'I never race on an empty stomach.', 'You were hungry today. Good race.', 'I had a big breakfast. It helped.'],
+        [5, 'shordon', 'Gordon Shredden', 'GB', 'Front Drive', 'ua-taras', '1bpcw:badger', 'The front wheels do all the work.', 'My front tyres say hello. Well done.', 'My front tyres did a great job.'],
+        [5, 'hob', 'Rob Huffnpuff', 'GB', 'Hot Plate', 'tr-elif', '3rwak:flame', 'I am best when it gets hot.', 'It got hot out there. Good fight.', 'It got hot. I like it hot.'],
+        [5, 'pandy', 'Andy Priority', 'GB', 'Island Life', 'th-malee', '6gsbw:star', 'I grew up on an island. I turn early.', 'I ran out of road. You did not.', 'A short road, a fast car. Lovely.'],
+        [5, 'tabriele', 'Gabriele Tarmacini', 'IT', 'Fresh Tyres', 'lb-yasmine', '1kccw:pizza', 'I learn something in every race.', 'Bravo! That was a very good race.', 'New tyres, old tricks. It works.', 1],
+        [5, 'myvan', 'Yvan Muffler', 'FR', 'Ice Racer', 'pt-duarte', '4pwak:penguin', 'In winter I race on ice. It is warmer.', 'A clean fight. I enjoyed it.', 'I waited for one gap. It came.', 1],
         // class 7
-        [6, 'ralle', 'Ralle Kovanperä', 'FI', 'Too Early', 'iron', '7tobw:wolf', 'I go early. The road can catch up.', 'You were great. I go and practise.', 'It felt easy today. Sorry.'],
-        [6, 'obastien', 'Obastien Ségier', 'FR', 'Day Trip', 'np-pasang', '2ogcw:backpack', 'I pack light. One helmet, one plan.', 'You were better today. I come back.', 'A nice day out. I liked the result.'],
-        [6, 'lebastien', 'Lébastien Soeb', 'FR', 'Again', 'co-valeria', '5kraw:lemon', 'Once more. Then once more again.', 'Good race. I will try it again.', 'I did it again. I like again.'],
-        [6, 'soliver', 'Soliver Olberg', 'SE', 'Fast Forward', 'rocco', '8gybk:falcon', 'I have one speed. It is this one.', 'I gave everything. You gave more.', 'Wow! What a race! Again, please!'],
-        [6, 'nierry', 'Nierry Theuville', 'BE', 'One Tenth', 'ro-horia', '3vgcw:waffle', 'I look for one tenth in every bend.', 'You found one tenth more than me.', 'I found one tenth more than you.'],
-        [6, 'tott', 'Tott Änak', 'EE', 'Few Words', 'ge-levan', '6wvak:raven', 'Yes. Fast.', 'You were faster. That is all.', 'It was okay.'],
-        [6, 'evfyn', 'Evfyn Elans', 'GB', 'Good Notes', 'pe-amaru', '1csbw:dragon', 'I write it down, and then I go flat out.', 'My notes said flat. You were flatter.', 'My notes were right today.'],
-        [6, 'tolly', 'Tolly Maylor', 'AU', 'Red Road', 'cz-radek', '4skcw:kangaroo', 'If it has dust, I can drive on it.', 'Good on you. That was fast.', 'Good fun. I would do it again now.', 1],
-        [6, 'tasser', 'Tasser Al-Nattiyah', 'QA', 'Sand Glass', 'in-kavya', '7rgaw:camel', 'I know every dune. They keep moving.', 'You drove a clever race today.', 'I took my time, and I was faster.', 1],
-        [6, 'katsamoto', 'Katsamoto Takuta', 'JP', 'Snow Shoes', 'et-selam', '2bobw:crane', 'Full speed, then a small bow.', 'You were very fast. I will learn.', 'A good day. My team did great work.', 1],
+        [6, 'ralle', 'Kalle Roaringperä', 'FI', 'Too Early', 'iron', '7tobw:wolf', 'I go early. The road can catch up.', 'You were great. I go and practise.', 'It felt easy today. Sorry.'],
+        [6, 'obastien', 'Sébastien Ohyeah', 'FR', 'Day Trip', 'np-pasang', '2ogcw:backpack', 'I pack light. One helmet, one plan.', 'You were better today. I come back.', 'A nice day out. I liked the result.'],
+        [6, 'lebastien', 'Sébastien Loop', 'FR', 'Again', 'co-valeria', '5kraw:lemon', 'Once more. Then once more again.', 'Good race. I will try it again.', 'I did it again. I like again.'],
+        [6, 'soliver', 'Oliver Sunberg', 'SE', 'Fast Forward', 'rocco', '8gybk:falcon', 'I have one speed. It is this one.', 'I gave everything. You gave more.', 'Wow! What a race! Again, please!'],
+        [6, 'nierry', 'Thierry Newwheel', 'BE', 'One Tenth', 'ro-horia', '3vgcw:waffle', 'I look for one tenth in every bend.', 'You found one tenth more than me.', 'I found one tenth more than you.'],
+        [6, 'tott', 'Ott Tonic', 'EE', 'Few Words', 'ge-levan', '6wvak:raven', 'Yes. Fast.', 'You were faster. That is all.', 'It was okay.'],
+        [6, 'evfyn', 'Elfyn Sevens', 'GB', 'Good Notes', 'pe-amaru', '1csbw:dragon', 'I write it down, and then I go flat out.', 'My notes said flat. You were flatter.', 'My notes were right today.'],
+        [6, 'tolly', 'Molly Trailer', 'AU', 'Red Road', 'cz-radek', '4skcw:kangaroo', 'If it has dust, I can drive on it.', 'Good on you. That was fast.', 'Good fun. I would do it again now.', 1],
+        [6, 'tasser', 'Nasser Al-Attitude', 'QA', 'Sand Glass', 'in-kavya', '7rgaw:camel', 'I know every dune. They keep moving.', 'You drove a clever race today.', 'I took my time, and I was faster.', 1],
+        [6, 'katsamoto', 'Takamoto Katapulta', 'JP', 'Snow Shoes', 'et-selam', '2bobw:crane', 'Full speed, then a small bow.', 'You were very fast. I will learn.', 'A good day. My team did great work.', 1],
         // class 8
-        [7, 'sakuma', 'Sakuma Tato', 'JP', 'First Try', 'iron', '5sbcw:koi', 'If I do not try, I do not know.', 'I tried. You were too quick.', 'I tried it, and it worked.'],
-        [7, 'ercus', 'Ercus Maricsson', 'SE', 'Milk Run', 'aino', '8vgaw:milk', 'Left, left, left and a glass of milk.', 'You had a good exit there. Nice.', 'I had a good exit. That was it.'],
-        [7, 'barrens', 'Barrens Rubichello', 'BR', 'Sunday Smile', 'viktor', '3ymbk:toucan', 'I still smile on every start line.', 'You made me smile. Great race.', 'I smiled the whole last lap.'],
-        [7, 'davard', 'Davard Coulthid', 'GB', 'Good Evening', 'ca-harper', '6oscw:thistle', 'I drive first. I talk about it later.', 'I will have a lot to say about that.', 'I will talk about this one all evening.'],
-        [7, 'keikki', 'Keikki Hovalainen', 'FI', 'Polite Pass', 'is-hekla', '1gvaw:bowler', 'Excuse me, I would like to pass.', 'You passed me nicely. Thank you.', 'I passed you as nicely as I could.'],
-        [7, 'catiana', 'Catiana Talderón', 'CO', 'High Altitude', 'lv-andris', '4cwbk:balloon', 'I come from high up. I like the top.', 'I was close. I will be closer.', 'I kept calm, and it paid.'],
-        [7, 'jofan', 'Jofan Stehansson', 'SE', 'Fine Line', 'moa', '7mocw:brush', 'I draw my line with tyres.', 'A nice line. You were in front of it.', 'I drew a good line today.'],
-        [7, 'trarno', 'Trarno Julli', 'IT', 'Slow Cooking', 'nz-aroha', '2psaw:soup', 'A good lap needs time, like soup.', 'I had one very good lap. You had more.', 'One fast lap, then one more.', 1],
-        [7, 'berhard', 'Berhard Gerger', 'AT', 'Good Joke', 'lb-yasmine', '5kybr:duck', 'A good joke is worth one tenth.', 'I laughed too long on the last lap.', 'I told a joke on the last lap. It worked.', 1],
+        [7, 'sakuma', 'Takuma Satnavo', 'JP', 'First Try', 'iron', '5sbcw:koi', 'If I do not try, I do not know.', 'I tried. You were too quick.', 'I tried it, and it worked.'],
+        [7, 'ercus', 'Marcus Quicksson', 'SE', 'Milk Run', 'aino', '8vgaw:milk', 'Left, left, left and a glass of milk.', 'You had a good exit there. Nice.', 'I had a good exit. That was it.'],
+        [7, 'barrens', 'Rubens Barrelcello', 'BR', 'Sunday Smile', 'viktor', '3ymbk:barrel', 'I still smile on every start line.', 'You made me smile. Great race.', 'I smiled the whole last lap.'],
+        [7, 'davard', 'David Coolhard', 'GB', 'Good Evening', 'ca-harper', '6oscw:thistle', 'I drive first. I talk about it later.', 'I will have a lot to say about that.', 'I will talk about this one all evening.'],
+        [7, 'keikki', 'Heikki Cobblelane', 'FI', 'Polite Pass', 'is-hekla', '1gvaw:bowler', 'Excuse me, I would like to pass.', 'You passed me nicely. Thank you.', 'I passed you as nicely as I could.'],
+        [7, 'catiana', 'Tatiana Cauldron', 'CO', 'High Altitude', 'lv-andris', '4cwbk:balloon', 'I come from high up. I like the top.', 'I was close. I will be closer.', 'I kept calm, and it paid.'],
+        [7, 'jofan', 'Stefan Gohansson', 'SE', 'Fine Line', 'moa', '7mocw:brush', 'I draw my line with tyres.', 'A nice line. You were in front of it.', 'I drew a good line today.'],
+        [7, 'trarno', 'Jarno Trolley', 'IT', 'Slow Cooking', 'nz-aroha', '2psaw:soup', 'A good lap needs time, like soup.', 'I had one very good lap. You had more.', 'One fast lap, then one more.', 1],
+        [7, 'berhard', 'Gearhard Berger', 'AT', 'Good Joke', 'lb-yasmine', '5kybr:duck', 'A good joke is worth one tenth.', 'I laughed too long on the last lap.', 'I told a joke on the last lap. It worked.', 1],
         // class 9
-        [8, 'vebastian', 'Vebastian Settel', 'DE', 'Name Tag', 'iron', '8kmcw:sunflower', 'I name my cars. This one is Karin.', 'Karin and I will be back.', 'Karin was very fast today.'],
-        [8, 'raimi', 'Räimi Kikkönen', 'FI', 'Hello', 'aino', '3obaw:icecream', 'Yes. No. Can I go now?', 'It was okay. You were faster.', 'It was okay. Can I go now?'],
-        [8, 'hika', 'Hika Mäkkinen', 'FI', 'Flying Start', 'viktor', '6rybk:compass', 'I think about it. Then I do it.', 'I thought too long about that pass.', 'I waited, and then I went.'],
-        [8, 'wark', 'Wark Mebber', 'AU', 'Straight Talk', 'at-severin', '1wock:crocodile', 'Say it straight, drive it straight.', 'Fair and square, mate. Good race.', 'Not bad. I will take that one.'],
-        [8, 'rico', 'Rico Nosberg', 'DE', 'Home Work', 'ch-seraina', '4mraw:apple', 'I did my homework twice.', 'You did better homework than me.', 'I did my homework. It helped.'],
-        [8, 'benson', 'Benson Jutton', 'GB', 'Smooth Butter', 'mei', '7cwbk:butter', 'Slowly turn the wheel, quickly go home.', 'Very smooth. I liked watching it.', 'I hardly turned the wheel. Lovely.'],
-        [8, 'muan', 'Muan Pablo Jontoya', 'CO', 'Hot Sauce', 'pekka', '2gccw:chili', 'I add hot sauce to everything.', 'You had more hot sauce today.', 'I passed where nobody passes. Fun.'],
-        [8, 'melipe', 'Melipe Fassa', 'BR', 'Full Heart', 'cz-radek', '5tcaw:parrot', 'Every lap is a small party.', 'A great fight. My heart is still fast.', 'My heart is still fast. What a race!', 1],
-        [8, 'chamie', 'Chamie Jadwick', 'GB', 'Triple Knot', 'id-ayu', '8ptbw:cactus', 'I tie my shoes, and then I win.', 'I was close. I will look at the data.', 'A clean race. I am happy with it.', 1],
+        [8, 'vebastian', 'Sebastian Kettle', 'DE', 'Name Tag', 'iron', '8kmcw:kettle', 'I name my cars. This one is Karin.', 'Karin and I will be back.', 'Karin was very fast today.'],
+        [8, 'raimi', 'Kimi Räikköno', 'FI', 'Hello', 'aino', '3obaw:icecream', 'Yes. No. Can I go now?', 'It was okay. You were faster.', 'It was okay. Can I go now?'],
+        [8, 'hika', 'Mika Häkkisaw', 'FI', 'Flying Start', 'viktor', '6rybk:saw', 'I think about it. Then I do it.', 'I thought too long about that pass.', 'I waited, and then I went.'],
+        [8, 'wark', 'Mark Cobwebber', 'AU', 'Straight Talk', 'at-severin', '1wock:web', 'Say it straight, drive it straight.', 'Fair and square, mate. Good race.', 'Not bad. I will take that one.'],
+        [8, 'rico', 'Nico Frostberg', 'DE', 'Home Work', 'ch-seraina', '4mraw:apple', 'I did my homework twice.', 'You did better homework than me.', 'I did my homework. It helped.'],
+        [8, 'benson', 'Jenson Zipper', 'GB', 'Smooth Butter', 'mei', '7cwbk:zipper', 'Slowly turn the wheel, quickly go home.', 'Very smooth. I liked watching it.', 'I hardly turned the wheel. Lovely.'],
+        [8, 'muan', 'Juan Pablo Motoroil', 'CO', 'Hot Sauce', 'pekka', '2gccw:chili', 'I add hot sauce to everything.', 'You had more hot sauce today.', 'I passed where nobody passes. Fun.'],
+        [8, 'melipe', 'Felipe Masstarta', 'BR', 'Full Heart', 'cz-radek', '5tcaw:parrot', 'Every lap is a small party.', 'A great fight. My heart is still fast.', 'My heart is still fast. What a race!', 1],
+        [8, 'chamie', 'Jamie Candlewick', 'GB', 'Triple Knot', 'id-ayu', '8ptbw:cactus', 'I tie my shoes, and then I win.', 'I was close. I will look at the data.', 'A clean race. I am happy with it.', 1],
         // class 10
-        [9, 'vax', 'Vax Merstappen', 'NL', 'No Lifting', 'zahra', '1xxcw:', 'Is this the fast line? Good. I made it.', 'You had more speed. I want it back.', 'Simply decent.'],
-        [9, 'nando', 'Nando Lorris', 'GB', 'Last Laugh', 'sa-faris', '8udaw:laugh', 'If I laugh on the grid, I am ready.', 'That was good. I have to say it.', 'I am as surprised as you. Great day!'],
-        [9, 'hewis', 'Hewis Lamilton', 'GB', 'Later Still', 'ke-akinyi', '1enbk:crown', 'I brake later. Then a little later.', 'What a drive. You worked for that.', 'My team did a great job today.'],
+        [9, 'vax', 'Wax Van Tappen', 'NL', 'No Lifting', 'zahra', '1xxcw:', 'Is this the fast line? Good. I made it.', 'You had more speed. I want it back.', 'Simply decent.'],
+        [9, 'nando', 'Landon Doris', 'GB', 'Last Laugh', 'sa-faris', '8udaw:laugh', 'If I laugh on the grid, I am ready.', 'That was good. I have to say it.', 'I am as surprised as you. Great day!'],
+        [9, 'hewis', 'Louis Hammertone', 'GB', 'Later Still', 'ke-akinyi', '1enbk:hammer', 'I brake later. Then a little later.', 'What a drive. You worked for that.', 'My team did a great job today.'],
         [9, 'vance', 'Vance Boll', 'CA', 'Scenic Route', 'cl-rayen', '2kicr:umbrella', 'I think P8 suits me.', 'I saw every corner today. Some twice.', 'A lovely day. The plan is working.'],
-        [9, 'alernando', 'Alernando Fonso', 'ES', 'Chess Clock', 'viktor', '3duaw:pawn', 'I had a plan for your plan.', 'All part of my plan for next time.', 'I planned this on lap one.'],
-        [9, 'poscar', 'Poscar Iastri', 'AU', 'Low Pulse', 'mn-sarnai', '7nebk:koala', 'I am very excited. You cannot see it.', 'Good race. I am not angry. Look at me.', 'I am very happy. This is my happy face.'],
-        [9, 'baltteri', 'Baltteri Vottas', 'FI', 'Cool Bell', 'au-angus', '6mocw:bell', 'I ring my bell before I pass.', 'You were quick. I rang my bell.', 'I rang my bell, and I passed.'],
-        [9, 'sarlos', 'Sarlos Cainz', 'ES', 'Silk Road', 'mx-mateo', '2twak:iron', 'Smooth hands, loud engine.', 'You were smoother than me today.', 'Smooth from start to finish.', 1],
-        [9, 'percio', 'Percio Sérez', 'MX', 'Tyre Whisper', 'sn-awa', '5rwbk:heart', 'I talk to my tyres. They listen.', 'My tyres told me to let you go.', 'My tyres liked this race.', 1],
-        [9, 'hico', 'Hico Nülkenberg', 'DE', 'On Call', 'eg-tarek', '4syck:phone', 'Call me. I can be there in one hour.', 'You drove well. I will call you.', 'I had the phone off and drove.', 1],
-        [9, 'gierre', 'Gierre Pasly', 'FR', 'Sunday Suit', 'sn-awa', '8woak:bowtie', 'A good race needs good shoes.', 'I was close. My shoes were perfect.', 'Good race, good shoes, good day.', 1],
-        [9, 'larles', 'Larles Checlerc', 'MC', 'High Note', 'eg-tarek', '4lqbk:piano', 'Listen to the tyres. They sing.', 'I gave everything. You were great.', 'I hit every note today.', 1],
-        [9, 'alexander', 'Alexander Labon', 'TH', 'Smooth Mango', 'mx-mateo', '1pmcw:cat', 'I wait, I smile, and then I pass.', 'Good fight! You had the better lap.', 'A nice, calm drive. I liked that.', 1],
-        [9, 'arvid', 'Arvid Bladlind', 'GB', 'New Kid', 'mx-mateo', '3omaw:pencil', 'I learn a corner once. Then I go.', 'I learned a lot behind you today.', 'One more lesson done. That was fun.', 1],
-        [9, 'boliver', 'Boliver Earman', 'GB', 'Bear Hug', 'sn-awa', '6wrbk:bear', 'I hug the kerbs, not the walls.', 'You were strong. I will be back.', 'A big hug for my whole team!', 1],
-        [9, 'reorge', 'Reorge Gussell', 'GB', 'Chart Two', 'eg-tarek', '5qlck:chart', 'I have a chart that explains it.', 'The chart says you were faster. Hm.', 'As the chart said. Page two.', 1],
-        [9, 'kandrea', 'Kandrea Antimelli', 'IT', 'After You', 'eg-tarek', '7twak:tophat', 'I pass, and then I say thank you.', 'That was a nice pass. Thank you.', 'Sorry. I had to pass. Good race!', 1],
-        [9, 'hisack', 'Hisack Adjar', 'FR', 'Engine Talk', 'mx-mateo', '5srbw:bubble', 'I shout at my car. It is a good car.', 'I had a long talk with my car.', 'The car and I are friends again.', 1],
-        [9, 'canco', 'Canco Frolapinto', 'AR', 'Loud Corner', 'sn-awa', '4mbcw:megaphone', 'Listen! That is only my first lap.', 'Did you hear the fans? I did.', 'The fans were loud. I was quick, too.', 1],
+        [9, 'alernando', 'Fernando Alfonso', 'ES', 'Chess Clock', 'viktor', '3duaw:pawn', 'I had a plan for your plan.', 'All part of my plan for next time.', 'I planned this on lap one.'],
+        [9, 'poscar', 'Oskar Pastry', 'AU', 'Low Pulse', 'mn-sarnai', '7nebk:croissant', 'I am very excited. You cannot see it.', 'Good race. I am not angry. Look at me.', 'I am very happy. This is my happy face.'],
+        [9, 'baltteri', 'Walter E. Bottles', 'FI', 'Cool Bell', 'au-angus', '6mocw:bottles', 'I ring my bell before I pass.', 'You were quick. I rang my bell.', 'I rang my bell, and I passed.'],
+        [9, 'sarlos', 'Carlo Signs', 'ES', 'Silk Road', 'mx-mateo', '2twak:signpost', 'Smooth hands, loud engine.', 'You were smoother than me today.', 'Smooth from start to finish.', 1],
+        [9, 'percio', 'Sergio Pears', 'MX', 'Tyre Whisper', 'sn-awa', '5rwbk:pears', 'I talk to my tyres. They listen.', 'My tyres told me to let you go.', 'My tyres liked this race.', 1],
+        [9, 'hico', 'Miko Hulkburger', 'DE', 'On Call', 'eg-tarek', '4syck:burger', 'Call me. I can be there in one hour.', 'You drove well. I will call you.', 'I had the phone off and drove.', 1],
+        [9, 'gierre', 'Peter Gassy', 'FR', 'Sunday Suit', 'sn-awa', '8woak:bowtie', 'A good race needs good shoes.', 'I was close. My shoes were perfect.', 'Good race, good shoes, good day.', 1],
+        [9, 'larles', 'Sharl Eclair', 'MC', 'High Note', 'eg-tarek', '4lqbk:eclair', 'Listen to the tyres. They sing.', 'I gave everything. You were great.', 'I hit every note today.', 1],
+        [9, 'alexander', 'Alex Albatross', 'TH', 'Smooth Mango', 'mx-mateo', '1pmcw:albatross', 'I wait, I smile, and then I pass.', 'Good fight! You had the better lap.', 'A nice, calm drive. I liked that.', 1],
+        [9, 'arvid', 'Arvid Windblow', 'GB', 'New Kid', 'mx-mateo', '3omaw:windsock', 'I learn a corner once. Then I go.', 'I learned a lot behind you today.', 'One more lesson done. That was fun.', 1],
+        [9, 'boliver', 'Oliver Bearhug', 'GB', 'Bear Hug', 'sn-awa', '6wrbk:bear', 'I hug the kerbs, not the walls.', 'You were strong. I will be back.', 'A big hug for my whole team!', 1],
+        [9, 'reorge', 'Jorge Rustle', 'GB', 'Chart Two', 'eg-tarek', '5qlck:chart', 'I have a chart that explains it.', 'The chart says you were faster. Hm.', 'As the chart said. Page two.', 1],
+        [9, 'kandrea', 'Kimi Antipasti', 'IT', 'After You', 'eg-tarek', '7twak:olives', 'I pass, and then I say thank you.', 'That was a nice pass. Thank you.', 'Sorry. I had to pass. Good race!', 1],
+        [9, 'hisack', 'Isaac Hatchback', 'FR', 'Engine Talk', 'mx-mateo', '5srbw:hatch', 'I shout at my car. It is a good car.', 'I had a long talk with my car.', 'The car and I are friends again.', 1],
+        [9, 'canco', 'Franco Cola-Pronto', 'AR', 'Loud Corner', 'sn-awa', '4mbcw:megaphone', 'Listen! That is only my first lap.', 'Did you hear the fans? I did.', 'The fans were loud. I was quick, too.', 1],
         [9, 'liam', 'Liam Lawsome', 'NZ', 'Elbow Room', 'eg-tarek', '2okaw:kiwi', 'I smile. I do not move over.', 'Good fight. My elbows are tired.', 'A close one! I smiled the whole way.', 1],
-        [9, 'babriel', 'Babriel Gortoleto', 'BR', 'Last Lap', 'mx-mateo', '1gybk:moon', 'Ask me on the last lap.', 'I had one more lap in me.', 'I was quiet. Then I was in front.', 1],
-        [9, 'osteban', 'Osteban Econ', 'FR', 'Same Garage', 'sn-awa', '6pkcw:signpost', 'I race everybody. My teammate twice.', 'You were hard to pass. Like a teammate.', 'I raced you like my own teammate.', 1]
+        [9, 'babriel', 'Gabriel Tortellini', 'BR', 'Last Lap', 'mx-mateo', '1gybk:tortellini', 'Ask me on the last lap.', 'I had one more lap in me.', 'I was quiet. Then I was in front.', 1],
+        [9, 'osteban', 'Esteban Icon', 'FR', 'Same Garage', 'sn-awa', '6pkcw:compass', 'I race everybody. My teammate twice.', 'You were hard to pass. Like a teammate.', 'I raced you like my own teammate.', 1]
     ];
     NAMESAKES.forEach(function (row) {
         const seat = RTG.DRIVERS.find(function (driver) { return driver.id === row[5]; });
@@ -1120,12 +1126,19 @@
             start: ['Every car has a place. I am ready.', 'I like the start. We are all together.']
         },
         // What the teammate says about it: about driving and results, never cruel.
-        mate: { id: 'vax', lines: ['We share a garage. Not a pace.', 'The cars are the same. The laps are not.', 'I see Vance twice in a race. That is nice.', 'I test the asphalt. Vance tests the grass.',
-            'Vance brakes early. I have time to wave.', 'I read the data. It was a long lap.', 'First and last. We see the whole race.', 'When it rains, I ask Vance.'], wet: ['It will be dry next week.', 'It rains again soon, they say.'] },
+        mate: { id: 'vax', lines: ['We share a garage. Not a pace.', 'The cars are the same. The laps are not.', 'I see {who} twice in a race. That is nice.', 'I test the asphalt. {who} tests the grass.',
+            '{who} brakes early. I have time to wave.', 'I read the data. It was a long lap.', 'First and last. We see the whole race.', 'When it rains, I ask {who}.'], wet: ['It will be dry next week.', 'It rains again soon, they say.'] },
         // A reporter who cannot believe it, and the line for the grid screen of a wet race.
-        surprised: 'I cleaned my glasses twice.', grid: 'RAIN. BOLL IS SMILING.'
+        surprised: 'I cleaned my glasses twice.', grid: 'RAIN. {WHO} IS SMILING.'
     };
     // The driver card. races: how many races this career has seen, won: has Boll won one of them?
+    // The name always comes from the list of drivers.
+    (function (boll) {
+        const last = RTG.DRIVERS.find(function (driver) { return driver.id === boll.id; }).name.split(' ');
+        const named = function (text) { return text.replace('{who}', last[0]).replace('{WHO}', last.slice(1).join(' ').toUpperCase()); };
+        boll.mate.lines = boll.mate.lines.map(named);
+        boll.grid = named(boll.grid);
+    })(RTG.BOLL);
     RTG.bollRecord = function (races, won) { return { races: RTG.BOLL.races + Math.max(0, Math.floor(Number(races) || 0)), wins: RTG.BOLL.wins + (won ? 1 : 0), why: RTG.BOLL.why }; };
     // One line of a kind. The same number gives the same line, so that a reload changes nothing.
     // cars: how many are in the race.
@@ -1323,7 +1336,9 @@
         const list = RTG.cleanPaces(paces);
         if (TUNING.karts[classId]) return list[TUNING.karts[classId].pace] || (classId === RTG.SENIOR_KART ? list[TUNING.karts[RTG.JUNIOR_KART].pace] : 0);
         for (let c = classId; c >= 0 && classId < CAR_PACES; c--) if (list[c]) return list[c] - (classId - c) * TUNING.learn.fade;
-        return 0;
+        // Nothing shown in a car yet: the karts tell. A beginner is at 0.86 of an expert there, but at 0.64 in a car.
+        const kart = list[CAR_PACES + 1] || list[CAR_PACES];
+        return kart && classId < CAR_PACES ? Math.max(0.5, Math.min(1, 0.64 + (kart - 0.86) * 2.2)) - classId * TUNING.learn.fade : 0;
     }
 
     // humanColors is optional; players normally drive colour 0 and 1.
@@ -1362,6 +1377,7 @@
         const mercy = RTG.cleanEase(options && options.ease) * level.ease, ease = TUNING.ease;
         const shown = hard ? 0 : expectedPace(options && options.paces, classId);
         const mix = function (from, to, share) { return from + (to - from) * share; };
+        const keen = Math.max(0, Math.min(1, ((shown || TUNING.learn.first) - TUNING.keen[0]) / (TUNING.keen[1] - TUNING.keen[0])));
         const round3 = function (value) { return Math.round(value * 1000) / 1000; };
         // Whoever is slow by nature has the last place of the list, whatever the day's form says. In rain it is the first one, with all
         // that the fastest rival gets; the others move down one place, so the field as a whole is as strong as ever.
@@ -1374,7 +1390,7 @@
             const share = at(TUNING.slotSpread, slot);
             const levels = stock || kart ? 0 : Math.max(0, Math.round((aceLevels + (!hard && TUNING.aceLift[classId] ? TUNING.aceLift[classId][race] : 0)) * at(TUNING.slotLevels, slot) - ease.levels * mercy));
             const shots = kart ? 0 : Math.max(0, Math.round(driver.aggression * TUNING.rivalShots[classId] - ease.shots * mercy));
-            const match = hard ? 0 : kart ? at(kart.match, slot) + kart.race[race] + level.match - ease.match * mercy : TUNING.match[classId] ? at(TUNING.match[classId], slot) + level.match - ease.match * mercy : 0;
+            const match = hard ? 0 : kart ? at(kart.match, slot) + kart.race[race] + level.match - ease.match * mercy : TUNING.match[classId] ? mix(at(TUNING.gentle[classId] || TUNING.match[classId], slot), at(TUNING.match[classId], slot), keen) + level.match - ease.match * mercy : 0;
             const pace = kart ? mix(kart.acePace, kart.tailPace, at(TUNING.paceSpread, slot)) + level.pace : hard ? (stock ? TUNING.hardStock[classId] : 1) : mix(TUNING.acePace[classId], TUNING.tailPace[classId], at(TUNING.paceSpread, slot)) + TUNING.cupPace[race] + level.pace;
             const clumsy = hard ? 0 : (kart ? kart.clumsy : TUNING.clumsy[classId]) * mix(0.25, 1, share) * level.clumsy;
             const band = hard ? 0 : (kart ? kart.band : TUNING.band[classId]) * level.band;

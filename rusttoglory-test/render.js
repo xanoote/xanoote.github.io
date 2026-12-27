@@ -657,7 +657,7 @@
             const ctx = chunk.ctx;
             const x = (c % CHUNK_TILES) * TILE;
             const y = (r % CHUNK_TILES) * TILE;
-            ctx.drawImage(RTG.art.tile(track.theme, track.grid[index], c, r, track.roadHalf), x, y);
+            ctx.drawImage(RTG.art.tile(track.theme, track.grid[index], c, r, track.roadHalf, track.arena), x, y);
             // Grass and sand lose a third of their colour; what lies on the ground keeps its own.
             ctx.globalCompositeOperation = 'saturation';
             ctx.globalAlpha = 0.34;
@@ -4285,6 +4285,20 @@
                     say(e.car, 'FINAL LAP', track.joker && !car.jokerDone ? 'TAKE THE SIDE ROAD NOW!' : lapTime, C.yellow, 2.4);
                 } else if (car.lap > 0) {
                     say(e.car, e.best && !first ? 'BEST LAP' : 'LAP ' + (car.lap + 1), lapTime, e.best && !first ? C.cyan : C.white, 1.6);
+                }
+            },
+            dying: function (e) {
+                if (isHuman(race.cars[e.car])) say(e.car, 'HEAVY DAMAGE', 'NO MORE BIG HITS', C.orange, 2.2);
+            },
+            out: function (e) {
+                const car = race.cars[e.car];
+                if (isHuman(car)) {
+                    cars[e.car].messages.length = 0;
+                    say(e.car, 'DNF', 'YOUR CAR IS BROKEN', C.red, 6);
+                } else {
+                    race.cars.forEach(function (other, i) {
+                        if (isHuman(other) && !other.finished) say(i, String(car.entry.name).toUpperCase() + ' IS OUT', '', C.yellow, 1.6);
+                    });
                 }
             },
             finish: function (e) {

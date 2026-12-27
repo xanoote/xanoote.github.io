@@ -709,7 +709,7 @@
         const right = x + w - 6;
         write(ctx, 'LAP', x + 6, 15, 7.5, DIM, 'left', 0.4);
         write(ctx, lap + ' / ' + laps, right, 15.5, 9.5, lap === laps ? AMBER : PAINT, 'right');
-        const clock = car.finished ? car.finishTime : race.time;
+        const clock = car.out ? car.outTime : car.finished ? car.finishTime : race.time;
         write(ctx, 'TIME', x + 6, 23.2, 6, DIM, 'left', 0.3);
         write(ctx, clockText(clock || 0, car.finished ? 2 : 1), right, 23.4, 8.2, PAINT, 'right');
         if (f.penalty) { // seconds for cut corners, as a red tag on the edge of the plate
@@ -772,14 +772,14 @@
         const damage = clamp(car.damage || 0, 0, 1);
         const revs = clamp(car.rpm || 0, 0, 1);
         // Damage behind, speed in front
-        const alarm = damage > 0.7 || car.flat > 0;
+        const alarm = damage >= 0.8 || car.flat > 0;
         if (!RTG.isKart(car.entry.classId)) { // karts have no damage to show
             dialFace(ctx, 65, y + 8, 12.5, 4, 0.7, '');
             if (alarm && blinkOf(f)) {
                 glowSpot(ctx, 65, y + 8, 16, 'rgba(255,60,30,0.55)', 1);
             }
             needle(ctx, 65, y + 8, 12.5, damage, '#e8dcc4');
-            write(ctx, car.flat > 0 ? 'FLAT' : 'DMG', 65, y + 17.4, 5, alarm ? (blinkOf(f) ? RED : PAINT) : DIM, 'center', 0.2);
+            write(ctx, car.out ? 'DEAD' : car.flat > 0 ? 'FLAT' : 'DMG', 65, y + 17.4, 5, alarm ? (blinkOf(f) ? RED : PAINT) : DIM, 'center', 0.2);
             glass(ctx, 65, y + 8, 12.5);
         }
 
@@ -909,6 +909,15 @@
                 g.lineWidth = l[1];
                 g.stroke();
             });
+            if (track.arena) { // the yard of a derby track
+                const p = at(track.arena.x, track.arena.y);
+                [['rgba(236,222,196,0.95)', 0], ['rgba(70,62,54,0.95)', wide * 0.25]].forEach(function (l) {
+                    g.fillStyle = l[0];
+                    g.beginPath();
+                    g.arc(p[0], p[1], track.arena.r / T * step - l[1], 0, TAU);
+                    g.fill();
+                });
+            }
             if (track.train) { // the railway, with its sleepers
                 const x = at(track.train.x, 0)[0];
                 g.lineCap = 'butt';
@@ -1036,6 +1045,7 @@
         });
         const k = view.w < 240 || RTG.raceHud.pads ? 1 : 1.35; // smaller between the plates of a phone
         put(ctx, canvas, (view.w - 52 * k) / 2, 2, 52 * k, 34 * k);
+        if (f.race.driftOnly) write(ctx, 'HOLD DRIFT TO WAIT', view.w / 2, 2 + 34 * k + 9, 8, PAINT, 'center');      // no brake yet: the drift button stops the car
         return true;
     }
 

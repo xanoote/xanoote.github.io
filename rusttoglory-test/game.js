@@ -84,6 +84,17 @@
         };
     }
 
+    // Careers from before the ladder was shortened: the junior karts, the third kart race and class 8 are gone. The driver starts
+    // the next championship that is left, with the money and the cups; who was about to drop from class 8 lands in class 7.
+    function rehome(raw) {
+        if (!raw || !isInt(raw.raceIndex, 0, RTG.TRACK_COUNT - 1)) return raw;
+        const id = classOf(raw.raceIndex), last = RTG.firstRace(id) + RTG.raceCount(id) - 1;
+        if (RTG.LADDER.includes(id)) return raw.raceIndex > last ? { ...raw, raceIndex: last } : raw;
+        const to = id === RTG.JUNIOR_KART ? RTG.SENIOR_KART : (OLD_STAGES[raw.stage] || raw.stage) === 'demote' ? id - 1 : id + 1;
+        return { ...raw, raceIndex: RTG.firstRace(to), stage: 'garage', racing: false, cup: {}, attempt: 1,
+            players: Array.isArray(raw.players) ? raw.players.map(p => ({ ...p, upgrades: null, ammo: null, damage: 0 })) : raw.players };
+    }
+
     // Anything that does not look like a career we could have written is dropped, never repaired by guessing.
     function cleanCareer(raw) {
         if (!raw || !isInt(raw.raceIndex, 0, RTG.TRACK_COUNT - 1)) return null;
@@ -117,6 +128,7 @@
             starts: isInt(raw.starts, 0, 1e6) ? raw.starts : 0,
             light: isInt(raw.light, 0, 1e6) ? raw.light : 0,
             racing: raw.racing === true && !over && stage !== 'finale',
+            ...(RTG.vax ? { vax: RTG.vax.clean(raw.vax) } : {}), // who has been here, and what he said
             attempts, seen: { disk: Boolean(raw.seen && raw.seen.disk === true) },
             mode: 'career', humans: 1, raceIndex: raw.raceIndex, stage, players: [player], cup,
             attempt: attempts[classId],
@@ -132,7 +144,7 @@
         let raw = null;
         try { raw = JSON.parse(root.localStorage.getItem(STORAGE_KEY)); } catch { /* blocked or damaged storage: start fresh */ }
         if (!raw || typeof raw !== 'object' || raw.version !== SAVE_VERSION) return save;
-        try { save.career = cleanCareer(raw.career); } catch { /* damaged career */ }
+        try { save.career = cleanCareer(rehome(raw.career)); } catch { /* damaged career */ }
         const o = raw.options || {};
         if (isInt(o.music, 0, 10)) save.options.music = o.music;
         if (isInt(o.sfx, 0, 10)) save.options.sfx = o.sfx;
@@ -265,6 +277,8 @@
     let early = null; // a confirm pressed during that moment: done as soon as it is over
 
     function go(state, params) {
+        // Now and then somebody is standing in the garage already (vax.js).
+        if (state === 'garage' && !params && RTG.vax) state = RTG.vax.door(G) || state;
         const fromRace = G.state === 'race' && state !== 'pause';
         const kart = G.session && isKart(G.classId());
         if (state !== 'race' && state !== 'pause' && !(params && params.keepRace)) dropRace();
@@ -286,7 +300,7 @@
         early = null;
         RTG.screens.changed(G);
         // Steam is seen at every change of screen, but heard only at the big ones.
-        if (['garage', 'promo', 'demote', 'podium', 'finale'].includes(state)) audio.sfx('steam', { vol: 0.6 });
+        if (['garage', 'promo', 'demote', 'podium', 'cheers', 'finale'].includes(state)) audio.sfx('steam', { vol: 0.6 });
         if (G.screen.enter) G.screen.enter(G, G.params);
         if (state !== 'pause' && !(params && params.keepRace)) audio.ambience(placeOf(state));
         const spoken = G.screen.say ? G.screen.say(G) : '';
@@ -298,9 +312,9 @@
     function placeOf(state) {
         if (state === 'race' || state === 'loading') return null;
         if (['title', 'options', 'controls', 'slot'].includes(state)) return 'title';
-        if (['podium', 'finale'].includes(state)) return 'podium';
+        if (['podium', 'cheers', 'finale'].includes(state)) return 'podium';
         const { session } = G;
-        if (!session || session.mode !== 'career' || !['garage', 'years', 'promo', 'retry', 'demote', 'disk'].includes(state)) return state !== 'garage' ? 'lobby' : isKart(G.classId()) ? 'kartbay' : 'garage' + G.classId();
+        if (!session || session.mode !== 'career' || !['garage', 'years', 'promo', 'retry', 'demote', 'disk', 'vax'].includes(state)) return state !== 'garage' ? 'lobby' : isKart(G.classId()) ? 'kartbay' : 'garage' + G.classId();
         const to = state === 'promo' ? RTG.classAbove(G.classId()) : state === 'demote' ? RTG.classBelow(G.classId()) : G.classId();
         return isKart(to) ? 'kartbay' : 'garage' + to;
     }
@@ -685,7 +699,9 @@
     }
 
     function leavePress() {
-        go(G.session.stage);
+        // The first three of a championship are cheered first.
+        const { cheers } = RTG.screens;
+        go(cheers && cheers.due(G) ? 'cheers' : G.session.stage);
     }
 
     function movesUp(table, row) {
@@ -852,12 +868,12 @@
         const raceIndex = session.raceIndex;
         const classId = classOf(raceIndex);
         const aim = goal();
-        let rows = RTG.raceResults(race).map(r => ({ ...r, entry: race.cars[r.car].entry, retired: false }));
+        let rows = RTG.raceResults(race).map(r => ({ ...r, entry: race.cars[r.car].entry, retired: !!r.out }));
         if (retired) {
             // Giving up counts as last, with nobody else losing the place they had.
             const quitters = rows.filter(r => r.entry.human && !race.cars[r.car].finished);
             quitters.forEach(r => { r.retired = true; });
-            rows = rows.filter(r => !r.retired).concat(quitters);
+            rows = rows.filter(r => !quitters.includes(r)).concat(quitters);
             rows.forEach((r, i) => { r.position = i + 1; r.points = RTG.POINTS[i]; });
         }
         if (forced) {
@@ -897,6 +913,7 @@
         }
         session.racing = false;
         const lastRace = G.lastRace = { raceIndex, classId, rows, before, aim };
+        if (coach) lastRace.kart = { ...coach.seen, crashes: diary.crashes, rescues: diary.rescues }; // for the coach's word
         if (versus) {
             // The first human home wins the round, unless nobody saw it through.
             const best = rows.find(r => r.entry.human && !r.retired);
@@ -934,8 +951,7 @@
         if (isKart(from) && !isKart(G.classId())) {
             // The young driver grows up between the karts and the first car.
             session.media = RTG.newMedia ? RTG.newMedia() : null;
-            session.ease = 0; // the first car is as kind to a kart champion as to anybody else
-            session.paces = [];
+            session.ease = 0; // no mercy left over; how fast the player is stays known, so folkrace is a fight from the first race
             setStage('years');
             go('years');
             return;
@@ -951,7 +967,7 @@
         startCup();
     }
 
-    // Another car, up or down: upgrades and shots stay with the old one, money comes along.
+    // Another car, up or down: upgrades stay with the old one, money and weapons come along, as far as the class allows weapons.
     function enterClass(classId) {
         const session = G.session;
         session.raceIndex = RTG.firstRace(classId);
@@ -959,7 +975,7 @@
         countAttempt(classId);
         for (const player of session.players) {
             player.upgrades = cleanUpgrades(null);
-            player.ammo = {};
+            player.ammo = cleanAmmo(player.ammo, classId);
             player.damage = 0;
             player.trophies[classId] = player.trophies[classId] || null;
         }
@@ -1090,7 +1106,7 @@
         if (renderer.setBigMap) [0, 1].forEach(i => renderer.setBigMap(i, false));
         go('race');
         // The go-karts race to the lighter tunes of the early cars, with engines of their own.
-        music('race' + (isKart(G.classId()) ? G.classId() === RTG.LADDER[0] ? 2 : 3 : G.classId()));
+        music('race' + (isKart(G.classId()) ? 2 : G.classId()));
         if (isKart(G.classId())) [0, 1].forEach(i => audio.setEngineType(i, G.classId()));
         lastLap = false;
         audio.setIntensity(0);
@@ -1262,6 +1278,14 @@
                         fanfare = true;
                     }
                     break;
+                case 'out':
+                    if (near.vol > 0.05) audio.sfx('explode', { vol: near.vol * 0.7, pan: near.pan });
+                    if (human) {
+                        if (!fanfare) audio.sting('badday');
+                        fanfare = true;
+                    }
+                    break;
+                case 'dying': if (human) audio.sfx('denied', { pan: near.pan }); break;
                 case 'cash': case 'nitro': case 'joker':
                     if (human) audio.sfx(e.type, { pan: near.pan });
                     else if (e.type === 'nitro' && near.vol > 0.2) audio.sfx('nitro', { vol: near.vol * 0.4, pan: near.pan });
@@ -1449,9 +1473,21 @@
         tapped.clear();
     }
 
+    // The page behind the loading bar waits for the first key or click, whichever it is. Esc does not count for a browser.
+    function firstTouch() {
+        if (G.state !== 'loading' || !G.params.ready) return false;
+        releaseKeys();
+        go('title');
+        return true;
+    }
+
     function onKeyDown(e) {
         audio.unlock();
         if (e.altKey || e.metaKey) return;
+        if (!e.repeat && !['Escape', 'ShiftLeft', 'ShiftRight', 'ControlLeft', 'ControlRight'].includes(e.code) && firstTouch()) {
+            e.preventDefault();
+            return;
+        }
         // While a name is being typed, letters are letters: no steering, no pause, no mute.
         if (G.screen.typing && G.screen.typing(G) && !e.ctrlKey) {
             const typed = e.key === 'Backspace' ? 'delete' : e.key.length === 1 ? e.key : null;
@@ -1612,6 +1648,7 @@
 
     function onPointerUp(e) {
         audio.unlock();
+        if (firstTouch()) return;
         const hot = hotAt(e);
         const id = downOn && hot && hot.id === downOn.id ? hot.id : null;
         downOn = null;
@@ -2056,7 +2093,11 @@
         // Never start with missing pictures: they are unpacked first, behind a bar.
         if (RTG.art.ready && RTG.art.ready.then) {
             go('loading');
-            RTG.art.ready.then(() => go('title'), error => {
+            RTG.art.ready.then(() => audio.allowed()).then(allowed => {
+                // The title and its song start together, so the first key or click comes before them.
+                if (allowed) go('title');
+                else G.params.ready = true;
+            }, error => {
                 document.getElementById('oops').hidden = false;
                 throw error;
             });

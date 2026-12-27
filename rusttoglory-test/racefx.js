@@ -820,9 +820,9 @@ void main() {
         const hurt = car.damage || 0;
         if (hurt > 0.25) {
             const bad = clamp((hurt - 0.55) / 0.3, 0, 1);
-            for (let n = due(memo, 'steam', (6 + (hurt - 0.25) * 30) * less * dt); n > 0; n--) {
+            for (let n = due(memo, 'steam', (6 + (hurt - 0.25) * 30) * (car.out ? 2.4 : hurt >= 0.8 ? 1.5 : 1) * less * dt); n > 0; n--) {
                 const x = car.x + cos * len * 0.3 + spread(6), y = car.y + sin * len * 0.3 + spread(6);
-                smoke(rnd() < bad ? 'engine' : 'steam', x, y, z + 7, car.vx * 0.4 + spread(12), car.vy * 0.4 + spread(12), 16, 0.65 + hurt * 0.4, level);
+                smoke(rnd() < bad ? 'engine' : 'steam', x, y, z + 7, car.vx * 0.4 + spread(12), car.vy * 0.4 + spread(12), 16, (0.65 + hurt * 0.4) * (car.out ? 1.5 : 1), level);
                 if (hurt > 0.85 && rnd() < 0.7) smoke('fire', x, y, z + 6, car.vx * 0.85 + spread(8), car.vy * 0.85 + spread(8), 14, 0.7, level);
             }
         }

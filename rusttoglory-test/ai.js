@@ -45,6 +45,10 @@
     const CLEAR = 10;             // px of extra room when steering around something
     const QUIET_TIME = 5;         // s a car is left alone after somebody shot at it
     const SIDESTEP_REACH = 60;    // px: aim point when jumping out of the way of a rocket
+    // Demolition derby: in the yard where the road crosses itself hot heads time their run so that they meet a car of the other
+    // road. sight: px from the middle, temper: from here on, early: most s that a driver gives away, least: share of the speed
+    // kept, aim: px from the prey's place when the wheel is turned at it. rest: s that a human, or this driver, is left alone after it.
+    const CHARGE = { sight: 340, temper: 0.35, early: 0.9, late: 0.3, least: 0.6, aim: 150, rest: 7, own: 5, after: 9 };
     // Level crossings. margin: s left over that a driver wants before the train comes, the calmest and the boldest one.
     // gap: px from the rails to the nose of a waiting car; ease: share of the brakes used to get there.
     const RAILS = { calm: 1.5, bold: 0.45, gap: 9, ease: 0.6, sight: 430 };
@@ -103,11 +107,11 @@
 
     // Cells where one road passes over another. Only there does a point on the map need its level to be placed.
     function crossings(track) {
-        const once = new Set(), twice = new Set();
+        const once = new Map(), twice = new Set();
         for (const t of track.path.concat(track.joker ? track.joker.path : [])) {
             const cell = t.r * track.w + t.c;
-            if (once.has(cell)) twice.add(cell);
-            once.add(cell);
+            if (once.has(cell) && once.get(cell) !== levelOf(t)) twice.add(cell);      // a crossing on the level is open road
+            once.set(cell, levelOf(t));
         }
         return twice;
     }
@@ -149,7 +153,7 @@
                 }
                 // (nx, ny) points to the driver's right.
                 const g = { x, y, tx, ty, nx: -ty, ny: tx, corner: !straight || !!tile.arc, long: !!tile.arc, level: levelOf(tile), crossing,
-                    lifted: tile.ramp || tile.level ? tile.main : -1, held: false };
+                    lifted: tile.ramp || tile.level ? tile.main : -1, main: tile.main, held: false };
                 const limit = straight ? track.roadHalf : 46;
                 const edge = rail ? RAIL_EDGE : tile.arc ? LONG.edge : EXPERT.edge;
                 g.spare = rail ? 0 : EDGE_SPARE;
@@ -246,7 +250,7 @@
         const off = relaxLine(gates), n = gates.length;
         const route = { n, gates, off, s: new Float64Array(n), ds: new Float64Array(n), kappa: new Float64Array(n),
             surface: [], ground: [], corner: new Int16Array(n), length: 0, hazards: [], cash: [], other: null,
-            columns: track.w, crossed: crossings(track) };
+            columns: track.w, crossed: crossings(track), eight: track.arena ? track.path.length : 0 };
         const px = function (i) { return gates[i].x + gates[i].nx * off[i]; };
         const py = function (i) { return gates[i].y + gates[i].ny * off[i]; };
         const raw = new Float64Array(n);
@@ -303,6 +307,10 @@
             const g = route.gates[i];
             if (crossed && g.crossing === cell && g.level !== level) continue;
             if (node >= 0 && !level && g.lifted >= 0 && Math.abs(g.lifted - node) > 2) continue;
+            if (node >= 0 && route.eight) {     // a figure of eight: not the road of the other half of the lap
+                const far = Math.abs(g.main - node);
+                if (Math.min(far, route.eight - far) > route.eight / 4) continue;
+            }
             const d = (g.x - x) * (g.x - x) + (g.y - y) * (g.y - y);
             if (d < bestDist) { bestDist = d; best = i; }
         }
@@ -447,7 +455,8 @@
                 return { route: 0, i: nearestGate(plan.routes[0], car.x, car.y, levelOf(car)), s: 0, side: 0 };
             }), drops: [], known: new Map(),
             // How often each car was shot at, and when last. Rivals share the trouble out evenly with this.
-            attacks: race.cars.map(function () { return 0; }), attackTime: race.cars.map(function () { return -99; }) };
+            attacks: race.cars.map(function () { return 0; }), attackTime: race.cars.map(function () { return -99; }),
+            charged: race.cars.map(function () { return -99; }) };     // derby: when somebody last drove at each car
             fields.set(race, field);
         }
         const clock = race.time - race.countdown;
@@ -860,7 +869,12 @@
             }
             const sway = traits.wander * (Math.sin(clock * 1.9 + phaseA) + Math.sin(clock * 1.13 + phaseB)) * 0.5;
             aimAt(spot, route, reach, lane + sway, bendWide);
-            const danger = inTheWay(spot, route, speed, reach);
+            const ram = charge(field, speed);
+            if (prey) {
+                const far = Math.hypot(prey.x - car.x, prey.y - car.y), t = far / Math.max(80, speed);
+                if (far < CHARGE.aim && !prey.entry.human) { aimX = prey.x + prey.vx * t * 0.7; aimY = prey.y + prey.vy * t * 0.7; reach = Math.max(60, far); }
+            }
+            const danger = prey ? null : inTheWay(spot, route, speed, reach);
             if (danger) reach = steerClear(danger, spot, route, reach);
             const gain = lerp(1, gate.long ? LONG.gain : EXPERT.gain, reach / fullReach);     // a close aim point already steers hard
             const tx = aimX - car.x, ty = aimY - car.y;
@@ -883,7 +897,7 @@
             const kappa = route.kappa[lookGate];
             want *= Math.sqrt(clamp(1 - Math.abs(kappa) * Math.max(0, lane * Math.sign(kappa)) * 0.8, 0.6, 1));
             const rails = railLimit(speed);      // first: whoever queues for the train may stand still
-            want = Math.min(want, swerveSpeed, trafficLimit(spot, route, speed), rails);
+            want = Math.min(want, swerveSpeed, trafficLimit(spot, route, speed), rails, ram);
             const over = speed - want;
             let throttle = Math.abs(kappa) > 1 / 420 ? traits.nerve : traits.push, brake = 0;
             if (over > 0) {
@@ -1257,6 +1271,35 @@
                 return stop > 1 ? Math.sqrt(2 * stats.brake * RAILS.ease * stop) : 0;
             }
             return Infinity;
+        }
+
+        // Derby: the speed at which this car reaches the middle of the yard together with one that comes from the side.
+        // Nobody is driven at twice in a row, and a human no more often than CHARGE.rest allows.
+        let prey = null, nextCharge = 0;
+        function charge(field, speed) {
+            const yard = track.arena, was = prey;
+            prey = null;
+            if (!yard || temper < CHARGE.temper || race.time < CHARGE.after || (race.time < nextCharge && !was) || speed < 50 || car.z > 0 || car.whirl > 0 || car.offRoad > 0) return Infinity;
+            const hx = car.vx / speed, hy = car.vy / speed, dx = yard.x - car.x, dy = yard.y - car.y, left = dx * hx + dy * hy;
+            if (left < -yard.r * 0.5 || left > CHARGE.sight || Math.abs(dy * hx - dx * hy) > 90) return Infinity;
+            let best = CHARGE.early, at = 0;
+            for (const o of race.cars) {
+                const v = Math.hypot(o.vx, o.vy);
+                if (o === car || o.finished || o.ghost > 0 || v < 50 || o.z > 0 || o.whirl > 0 || Math.abs(o.vx * hx + o.vy * hy) > 0.6 * v) continue;
+                if (o !== was && race.time - field.charged[o.index] < (o.entry.human ? CHARGE.rest : 1.5)) continue;
+                // Where the two ways cross, and when each of them is there
+                const cross = hx * o.vy - hy * o.vx, ox = o.x - car.x, oy = o.y - car.y;
+                const way = (ox * o.vy - oy * o.vx) / cross, time = (ox * hy - oy * hx) / cross;
+                if (way < 10 || way > CHARGE.sight || time < 0.05 || Math.hypot(car.x + hx * way - yard.x, car.y + hy * way - yard.y) > yard.r) continue;
+                const early = time - way / speed;
+                if (early < -CHARGE.late || Math.abs(early) > best) continue;
+                best = Math.abs(early);
+                prey = o;
+                at = early > 0 ? Math.max(CHARGE.least * speed, way / time) : Infinity;
+            }
+            if (!prey) { if (was) nextCharge = race.time + CHARGE.own; return Infinity; }
+            field.charged[prey.index] = race.time;
+            return at;
         }
 
         // Highest speed that does not end in the boot of the car in front.

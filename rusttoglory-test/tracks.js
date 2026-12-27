@@ -43,6 +43,10 @@
  *   length, top, bottom, crossings: [{ node (path index), x, y, dx (driving direction, 1 east, -1 west) }] }. No prop stands on the line.
  *   When the train comes is decided by the seed of the race, see "the freight train" in physics.js.
  *
+ *   arena: 150 = the road may cross itself once ON THE LEVEL, at right angles on two straight tiles (a figure of eight), and round that
+ *   place lies an open yard of this radius. The cell has dirs 15 and role 'cross' and belongs to two path indexes;
+ *   track.arena = { x, y, r, surface, dirs: 0, level: 0, nodes: [first, second path index] }. roadDistance and surfaceAt know it.
+ *
  * LONG BENDS (layouts with `wide`, race circuits only)
  *   tight: { 2: 1 } = the second bend from the start line has k 1 at most (a braking corner); without it the longest that fits.
  *   A bend may sweep over several tiles: a ring of radius (k - 0.5) * 96 about the tile corner (k - 1) tiles further in, k = 2 or 3.
@@ -122,21 +126,21 @@
     // ------------------------------------------------------------------ the circuits: three per class, then the go-karts, see RTG.raceCount in data.js
 
     const LAYOUTS = [
-        // 0 Folkrace: short and simple, room to bump
-        { name: 'Widowmaker Woods', laps: 5, wide: 2,
-            main: 'g E3 S6[3$--,4J,2Z] d W3[2P-] m N3[2P+] g W3[2$++,2R+] N3 E3' },
-        { name: 'Pit Of Nails', laps: 5, wide: 2,
-            main: 'g N2 E5[5$!,3J] S3 d W3[2P+] m S3 d E3[2R-] S3[2R-] g W5[4$++,2Z+,4P-] N7[3O+]' },
-        { name: 'Rusty Creek', laps: 5, wide: 2,
-            main: 'g W4[4$!] S3[2R+] E3[2R-] m S3[2P-] g E7[2Z,3$++,4J] N3 W3[2P+] d N3 g W3' },
+        // 0 Folkrace: wide roads that cross each other over bridges, room to bump
+        { name: 'Widowmaker Woods', laps: 5, wide: 2,       // the friendly one: an eight with one bridge
+            main: 'g N5[1Z] W4[2$] S3 E8[3U,4B,5D] d S5[2J,3$++] m W4[2P+] g N3' },
+        { name: 'Pit Of Nails', laps: 4, wide: 2, train: { c: 2, speed: 200, length: 560 },       // under and over the freight line
+            main: 'g N5 d W5[2J,3$--] S3 g E10[2R+,4U,5-7B,8D] d S5[2J,3$++] m W5[2P+] g N3' },
+        { name: 'Rusty Creek', laps: 4, wide: 2,       // twice over its own muddy bed
+            main: 'm E8[2J,4P+,6P-] d N3 g W3 S6[2U,3B,4D] W4[2Z,3$--] N6[2U,3B,4D] d W4[2R+] S3 m E3' },
 
-        // 1 Rokkiralli: the first real straights, and mud
-        { name: 'Bareknuckle Mile', laps: 5, wide: 2,
-            main: 'g E7[2$--,4J] S3[2P-] W3[2R-] m S3[2P-] W5[2Z,5$!] N3[2R-] g W3 N3[2P-] E4' },
-        { name: 'Broken Axle Bend', laps: 5, wide: 2, weather: 'rain',
-            main: 'd E4 S5[2P-,4$++,3J] W3[2R-] m N3[2P-] W3[2P-] S3[3$!] d W3[2R+] N5[3R+,2Z] E5' },
-        { name: 'Diesel Steps', laps: 5, wide: 2,
-            main: 'g N1 W3[2P-] N3[1$++] W3[2R+] d N3 W3[2P+] S10[5J,8P+,10$!,2Z+] m E9[5R-,8$--,2Z-,7R-] g N3' },
+        // 1 Demolition derby: figures of eight on the level, with an open yard where everybody meets
+        { name: 'Bareknuckle Mile', laps: 6, wide: 2, arena: 150,
+            main: 'd E5[1Z,2$] S3 m W3 d N6[2$++] W5[2J,3R+] S3 E3' },
+        { name: 'Broken Axle Bend', laps: 6, wide: 2, weather: 'rain', arena: 155,
+            main: 'm S5[1$--,2P+] d E3 N3 m W7[3$,5P-] d N3 E1 N2 g E3[1Z] S3' },
+        { name: 'Diesel Steps', laps: 5, wide: 2, arena: 150, train: { c: 4, speed: 200, length: 560 },       // under and over the freight line
+            main: 'g E7[2$] S3 d W6[2U,3B,4D] g N6[2Z] d W4[2J] m S3 g E3' },
 
         // 2 Dirt Autocross: many turns, little rest
         { name: 'No Mercy Zone', laps: 4, wide: 2,
@@ -218,23 +222,24 @@
             extras: 'wreck 1024,40 rock 1688,560 wreck 672,40',
             main: 'r E4[2$--] S9[1$++,4J,7R-,2Z-] s E5[2$--] N6[1$++,4O-] W8[4U,5B,6D,2Z] S3 r E11[2U,3-8B,9D,5$--] N9[1$++,3J,5R-] W15[2$++,5-9T,12O+,3Z+] s S3 E3' },
 
-        // 10 Junior karts: long, wide and flowing. Each one teaches one thing: steer, the line, lift for the tight bend, overtake, all of it
-        { name: 'Haystack Loop', laps: 2, place: 'kartfarm', wide: 3, lesson: 'steer',
-            main: 'a E6 S5 E5 S5 W8 N4 W8 N6 E5' },
+        // 10 Not in the career any more. The layouts stay, so that the numbers of the races below do not move.
+        { name: 'Harvest Ring', laps: 2, place: 'kartfarm', wide: 3,
+            main: 'a E8 S6 E5 S5 W9 N3 W4 S3 W5 N11 E5' },
         { name: 'Scrapheap Bends', laps: 2, place: 'kartscrap', wide: 2, lesson: 'line',
             main: 'a W4 S4 W4 S5 E5 N3 E5 S4 E4 N5 W2 N5 W4' },
-        { name: 'Closed Factory', laps: 2, place: 'kartfactory', wide: 3, lesson: 'lift', tight: { 3: 1, 4: 1, 5: 1, 6: 1, 7: 1, 8: 1 },
-            main: 'a E5 S4 W5 S2 E7 S2 W6 S2 W5 N10 E4' },
+        { name: 'Crane Yard', laps: 2, place: 'kartscrap', wide: 3,
+            main: 'a N8 E5 S4 E5 N4 E5 S8 W5 S4 W10 N4' },
         { name: 'Gravel Pit Park', laps: 2, place: 'kartpit', wide: 3, lesson: 'pass',
             main: 'a N6 E5 S3 E4 N3 E4 S10 W13 N4' },
         { name: 'Old Airfield', laps: 2, place: 'kartair', wide: 3, lesson: 'all',
             main: 'a E7 S4 W4 S2 E7 S4 W10 N3 W4 N7 E4' },
 
-        // 11 Senior karts: faster, so the bends are wider and a late lift costs more
-        { name: 'Harvest Ring', laps: 2, place: 'kartfarm', wide: 3,
-            main: 'a E8 S6 E5 S5 W9 N3 W4 S3 W5 N11 E5' },
-        { name: 'Crane Yard', laps: 2, place: 'kartscrap', wide: 3,
-            main: 'a N8 E5 S4 E5 N4 E5 S8 W5 S4 W10 N4' },
+        // 11 The karts, a driving school in two races: steer gently along the line, then lift before the tight bends and overtake.
+        // The third layout is not used any more.
+        { name: 'Haystack Loop', laps: 2, place: 'kartfarm', wide: 3, lesson: 'steer',
+            main: 'a E6 S5 E5 S5 W8 N4 W8 N6 E5' },
+        { name: 'Closed Factory', laps: 2, place: 'kartfactory', wide: 3, lesson: 'lift', tight: { 3: 1, 4: 1, 5: 1, 6: 1, 7: 1, 8: 1 },
+            main: 'a E5 S4 W5 S2 E7 S2 W6 S2 W5 N10 E4' },
         { name: 'Windsock', laps: 2, place: 'kartair', wide: 3, tight: { 3: 1, 4: 1 },
             main: 'a W7 S5 E6 S2 W6 S5 E12 N5 E3 N7 W8' }
     ];
@@ -337,7 +342,7 @@
         if (dirs === 5) return (x < 0 ? -x : x) - R;
         let best = 1e9;
         if ((dirs & 10) === 10) best = (y < 0 ? -y : y) - R;
-        else if ((dirs & 5) === 5) best = (x < 0 ? -x : x) - R;
+        if ((dirs & 5) === 5) best = Math.min(best, (x < 0 ? -x : x) - R);
         for (let sy = -1; sy < 2; sy += 2) {
             if (!(dirs & (sy < 0 ? N : S))) continue;
             for (let sx = -1; sx < 2; sx += 2) {
@@ -388,6 +393,13 @@
     // Px outside the road edge, <= 0 on the road (the most negative value is -roadHalf, on the centre line).
     // Exact everywhere: the search widens only while a nearer road could still exist.
     function roadDistance(track, x, y, level) {
+        const yard = track.arena;
+        if (!yard || level === 1) return tileDistance(track, x, y, level);
+        const d = Math.hypot(x - yard.x, y - yard.y) - yard.r;
+        return d < -track.roadHalf ? -track.roadHalf : Math.min(d, tileDistance(track, x, y, level));
+    }
+
+    function tileDistance(track, x, y, level) {
         const w = track.w, h = track.h, grid = track.grid, R = track.roadHalf;
         const c = Math.floor(x / T), r = Math.floor(y / T);
         const lx = x - (c + 0.5) * T, ly = y - (r + 0.5) * T;
@@ -423,6 +435,11 @@
 
     // The road tile under a point, or null beside the road. In a crossing cell without a level the ground road comes first.
     function tileAt(track, x, y, level) {
+        const yard = track.arena;
+        return roadTileAt(track, x, y, level) || (yard && level !== 1 && Math.hypot(x - yard.x, y - yard.y) <= yard.r ? yard : null);
+    }
+
+    function roadTileAt(track, x, y, level) {
         const c = Math.floor(x / T), r = Math.floor(y / T);
         if (c < 0 || r < 0 || c >= track.w || r >= track.h) return null;
         const cell = tileOn(track.grid[r * track.w + c], level);
@@ -683,6 +700,14 @@
             }
         }
 
+        // Floodlights round the yard of a derby track, wherever no road leads out of it.
+        if (track.arena) {
+            for (let k = 0; k < 8; k++) {
+                const a = Math.PI / 8 + k * Math.PI / 4;
+                put('lamp', track.arena.x + Math.cos(a) * (track.arena.r + 24), track.arena.y + Math.sin(a) * (track.arena.r + 24), a + Math.PI);
+            }
+        }
+
         // Lamps follow the road, alternating sides.
         if (look.lamps) {
             for (let i = 1; i < n; i += look.lamps) {
@@ -917,6 +942,7 @@
 
         const grid = new Array(w * h).fill(null);
         const crossings = [];
+        let arena = null;
         // A tile's facts are written into its own cell, because a crossing holds two tiles in one place.
         const lay = function (tiles, role) {
             tiles.forEach(function (t, index) {
@@ -927,6 +953,12 @@
                 if (!other) {
                     grid[at] = t.cell;
                     t.cell.first = t;
+                    return;
+                }
+                if (layout.arena && !arena && !other.level && !t.level && !other.rail && !t.rail && role === 'main') {
+                    t.cell = other;
+                    other.role = 'cross';
+                    arena = { x: (t.c + 0.5) * T, y: (t.r + 0.5) * T, r: layout.arena, surface: other.surface, dirs: 0, level: 0, role: 'arena', nodes: [other.first.where.index, index] };
                     return;
                 }
                 if (other.over || other.level === t.level || other.ramp || t.ramp) {
@@ -946,6 +978,7 @@
         const n = route.length;
         lay(route, 'main');
         for (let i = 0; i < n; i++) connect(route[i], route[(i + 1) % n]);
+        if (arena && arena.nodes.some(function (i) { const a = route[i - 1], b = route[(i + 1) % n]; return a.c !== b.c && a.r !== b.r; })) throw new Error(layout.name + ' crosses itself in a bend');
         let jokerRoute = null;
         if (side) {
             lay(side.tiles, 'joker');
@@ -1029,7 +1062,7 @@
             index, name: layout.name, classId, theme: look.theme, scene: look.scene || null, w, h, laps: layout.laps,
             path: route.map(plain),
             joker: side ? { from, to, path: side.tiles.map(plain) } : null,
-            grid, crossings, roadHalf: R, rough: look.rough, time: layout.time || null,
+            grid, crossings, arena, roadHalf: R, rough: look.rough, time: layout.time || null,
             start: { index: 0, angle },
             slots, props: [], hazards, cash,
             night: !!layout.night, time: null, // filled in by RTG.getTrack(raceIndex, seed); time: a daylight of TIMES in racelight.js
@@ -1076,8 +1109,9 @@
             for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; }
             return list;
         };
-        const always = i => !!LAYOUTS[i].night, nights = [0, 1, 2].filter(i => always(first + i)), free = [0, 1, 2].filter(i => !always(first + i) && first + i > 0);
-        let wanted = rnd() < 0.5 ? 1 : 2;
+        const always = i => !!LAYOUTS[i].night, nights = [0, 1, 2].filter(i => always(first + i)), storm = rnd() < 0.4,
+            free = [0, 1, 2].filter(i => !always(first + i) && first + i > 0 && (storm || LAYOUTS[first + i].weather !== 'rain')); // night and rain together are something special
+        let wanted = Math.min(rnd() < 0.5 ? 1 : 2, Math.max(1, free.length - 1)); // at least one of the races it could be stays in daylight
         if (classId >= EARLY) wanted = classId < FORMULA ? 1 : 0;
         nights.push(...shuffled(free).slice(0, Math.max(0, wanted - nights.length)));
         const sky = shuffled(SUNNY); // mostly sun; with the rain, snow and dust of the layouts about a third of the days is grey

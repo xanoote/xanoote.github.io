@@ -59,6 +59,24 @@
             joker: ['TAKE THE SIDE ROAD ONCE, ON ANY LAP. IT IS ORANGE ON THE MAP.'],
             signed: ['THEY PAY EVERY RACE. THEIR GOAL PAYS EXTRA.']
         },
+        // The coach of the go-karts. One thing at a time: a word about the last race, then what to try in the next one.
+        coach: {
+            name: 'Greta Grip', nick: 'One More Lap',
+            hello: ['I AM GRETA, YOUR COACH. WE LEARN ONE THING AT A TIME.'],
+            again: ['I LOST MANY RACES BEFORE I WON ONE. GO AGAIN.', 'GOOD THAT YOU CAME BACK. YOU KNOW THE ROAD NOW.'],
+            won: ['FIRST! THAT WAS CLEAN AND FAST.', 'FIRST! I STOPPED THE WATCH AND SMILED.'],
+            good: ['GOOD RACE. YOU DROVE WITH YOUR HEAD.', 'WELL DRIVEN. KEEP THAT RHYTHM.'],
+            goodWide: ['GOOD PLACE. GET CLOSER TO THE INSIDE OF THE TURNS, AND YOU WIN.'],
+            crashed: ['BUMPS COST YOU TIME. LEAVE THE OTHERS A LITTLE ROOM.', 'TOO MANY BUMPS. WAIT FOR A GAP, THEN PASS.'],
+            off: ['THE GRASS IS SLOW. LET GO OF THE GAS A LITTLE EARLIER.'],
+            line: ['YOU WERE TOO WIDE IN THE TURNS. GET CLOSE TO THE INSIDE.'],
+            poor: ['A HARD RACE. I HAD MANY OF THEM. HEAD UP.', 'YOU ARE LEARNING. IT TAKES A FEW LAPS.'],
+            left: ['YOU STOPPED EARLY. NO PROBLEM. TRY AGAIN.'],
+            steer: ['STEER GENTLY AND FOLLOW THE WHITE LINE. IT IS THE FAST WAY AROUND.'],
+            lift: ['LET GO OF THE GAS BEFORE THE TURN. PASS ON THE INSIDE.'],
+            up: ['YOU ARE READY FOR CARS. THEY ARE ROUGHER, BUT THE LINE IS THE SAME.'],
+            upWon: ['CHAMPION! NOW THE CARS. THEY ARE ROUGHER, BUT THE LINE IS THE SAME.']
+        },
         // What became of the car, by the class that was left behind.
         oldCar: [
             'YOUR OLD CAR IS A COFFEE TABLE NOW. IT NEVER LOOKED BETTER.',
@@ -1482,10 +1500,14 @@
         });
         if (!line) return;
         const lines = wrap(line, Math.min(176, left - c.x - 22), 2);
+        bubble(ctx, lines, left - 6, floor - lines.length * 9 - 9);
+    }
+
+    // What somebody says, on a paper plate that ends at `right`, with its point towards the speaker there.
+    function bubble(ctx, lines, right, by) {
         const w = Math.max(...lines.map(l => width(l))) + 14;
         const h = lines.length * 9 + 6;
-        const x = left - 6 - w;
-        const by = floor - h - 3;
+        const x = right - w;
         const mouth = by + (h >> 1);
         panel(ctx, x, by, w, h, '#cb9', '#865');
         for (const [size, fill] of [[4.6, METAL.ink], [3.6, '#c4b38f']]) {
@@ -2478,10 +2500,14 @@
             ctx.fillRect(x + at - 1, 133, 3, 6);
             ctx.fillStyle = '#ffffff';
             for (let i = 0; i < 4 && !G.reducedMotion(); i++) ctx.fillRect(x + at + 2 + Math.floor(Math.random() * 6), 131 + Math.floor(Math.random() * 9), 1, 1);
-            text(ctx, 'LOADING THE GAME', mid, 150, { align: 'center', color: DIM });
+            if (!G.params.ready) text(ctx, 'LOADING THE GAME', mid, 150, { align: 'center', color: DIM });
+            else if (G.reducedMotion() || performance.now() % 1000 < 700) text(ctx, G.touched || root.matchMedia && root.matchMedia('(pointer: coarse)').matches ? 'TAP TO START' : 'PRESS ANY KEY', mid, 150, { align: 'center', color: GOLD });
         },
         press() {},
-        key: () => true
+        key(G, act) {
+            if (G.params.ready && act !== 'back') G.go('title'); // Esc does not open the sound of a browser
+            return true;
+        }
     };
 
     // ------------------------------------------------------------------ title
@@ -3037,7 +3063,7 @@
                 neon(G, 'VERSUS', G.W >> 1, 44, REDDISH, 3);
             } else {
                 scene(G, 'lobby', 3, [{ x: 0.5, color: GREEN }, { x: 0.05, color: MAGENTA }]);
-                neon(G, (races === 5 ? 'FIVE' : 'THREE') + ' RACES', G.W >> 1, 34, GREEN);
+                neon(G, (races === 2 ? 'TWO' : 'THREE') + ' RACES', G.W >> 1, 34, GREEN);
                 neon(G, 'ONE CUP', (G.W >> 1) + 54, 74, MAGENTA); // beside the cup, not on it
             }
             plumbing(G);
@@ -3772,7 +3798,7 @@
             if (!G.partsOpen()) {
                 // One plate across the shaded shelf: a goal instead of six dead boxes.
                 const from = x - RTG.UPGRADES.length * (w + 2);
-                const sign = 'PARTS OPEN IN CLASS ' + RTG.rankOf(RTG.PARTS_FROM) + '. SAVE UP.';
+                const sign = (armory(G.classId()).length ? 'MORE PARTS OPEN IN CLASS ' + RTG.rankOf(RTG.PARTS_FROM) : 'WEAPONS IN CLASS ' + RTG.rankOf(Math.min(...RTG.WEAPONS.map(w => w.unlockClass))) + ', PARTS IN CLASS ' + RTG.rankOf(RTG.PARTS_FROM)) + '.';
                 const wd = width(sign) + 16;
                 const sx = from + ((RTG.UPGRADES.length * (w + 2) - 2 - wd) >> 1);
                 plate(ctx, sx, y + 5, wd, 15, 'steel');
@@ -3850,7 +3876,7 @@
             text(ctx, full ? upgrade || weapon ? 'FULL' : 'OK' : money(cost), bx - 8, y + 4, { align: 'right', color: full ? GOOD : cost <= player.money ? INK : '#ff7766' });
             const note = p.note && p.note.id === id ? p.note : null;
             const spoken = note && note.mood !== 'broke' && line;
-            wrap(spoken ? '"' + line + '"' : note ? note.text : (part.blurb + (weapon ? ' Refilled for every race.' : '')).toUpperCase(), bx - 10 - tx, 2)
+            wrap(spoken ? '"' + line + '"' : note ? note.text : (part.blurb + (weapon ? ' Yours until Formula, and refilled for every race.' : '')).toUpperCase(), bx - 10 - tx, 2)
                 .forEach((l, i) => text(ctx, l, tx, y + 14 + i * 9, { color: spoken ? '#ffee99' : note ? note.color : INK }));
             if (upgrade) {
                 const rows = garage.drawBars(G, player, id, level, bx, y + 4);
@@ -4413,7 +4439,7 @@
         outcome(lastRace, told) {
             const { context: k } = lastRace.press;
             const place = NTH[k.position];
-            if (k.retired) return place + ', GAVE UP';
+            if (k.retired) return place + ', DNF';
             const first = k.position === 1;
             const gap = first ? 'gapBehind' : 'gapAhead';
             const by = k[gap] !== null && k[gap].toFixed(1) + ' S ' + (first ? 'AHEAD OF 2ND' : 'BEHIND ' + NTH[k.position - 1]);
@@ -5226,7 +5252,7 @@
             const versus = G.session.mode === 'versus';
             plumbing(G);
             titleBar(G, RTG.getTrack(last.raceIndex).name.toUpperCase(), versus ? 'VS RACE' : last.lastOfCup ? 'FINAL TABLE' : 'RACE ' + (RTG.raceInCup(last.raceIndex) + 1) + ' OF ' + RTG.raceCount(last.classId));
-            headline(ctx, G.leftRace ? 'YOU LEFT THE RACE' : humans.length === 1 ? 'YOU FINISHED ' + NTH[humans[0].position] : 'P2 ' + NTH[humans[1].position] + '   P1 ' + NTH[humans[0].position], c.mid, 18, c.w, { scale: 1 });
+            headline(ctx, G.leftRace ? 'YOU LEFT THE RACE' : humans.length === 1 && humans[0].out ? 'DNF: CAR BROKEN' : humans.length === 1 ? 'YOU FINISHED ' + NTH[humans[0].position] : 'P2 ' + NTH[humans[1].position] + '   P1 ' + NTH[humans[0].position], c.mid, 18, c.w, { scale: 1 });
             results.header(G, c);
             if (versus) results.drawVersus(G, c, last, humans);
             else results.drawCup(G, c, last, humans, p.t);
@@ -5253,7 +5279,7 @@
                 text(ctx, name, c.x + 38 + pole, y + 3, { color: r.entry.human ? '#ffffff' : INK });
                 results.skull(G, ctx, name, r.entry.human, r.entry.driverId, c.x + 38 + pole, timeX - 36 - spare, y);
                 results.cutTime(ctx, r, timeOr(r.time), timeX, y);
-                text(ctx, r.retired ? 'RETIRED' : timeOr(r.time), timeX, y + 3, { align: 'right', color: r.penalty ? RUST : INK });
+                text(ctx, r.retired ? 'DNF' : timeOr(r.time), timeX, y + 3, { align: 'right', color: r.penalty ? RUST : INK });
                 text(ctx, timeOr(r.bestLap), c.r - 4, y + 3, { align: 'right', color: DIM });
             });
             panel(ctx, c.x, 153, c.w, 30);
@@ -5296,7 +5322,7 @@
                 text(ctx, name, c.x + 38 + pole, y + 3, { color: r.human ? '#ffffff' : INK });
                 results.skull(G, ctx, name, r.human, r.driverId, c.x + 38 + pole, at.race - 20, y);
                 text(ctx, NTH[run.position], at.race, y + 3, { align: 'right', color: run.position <= 3 ? METALS[['gold', 'silver', 'bronze'][run.position - 1]] : DIM });
-                text(ctx, run.retired ? 'OUT' : timeOr(run.time), at.time, y + 3, { align: 'right', color: run.penalty ? RUST : DIM });
+                text(ctx, run.retired ? 'DNF' : timeOr(run.time), at.time, y + 3, { align: 'right', color: run.penalty ? RUST : DIM });
                 results.cutTime(ctx, run, timeOr(run.time), at.time, y);
                 text(ctx, '+' + run.points, at.points, y + 3, { align: 'right', color: INK });
                 text(ctx, String(r.points), at.total, y + 3, { align: 'right', color: i < 3 ? GOOD : INK });
@@ -5582,22 +5608,23 @@
             bits = [];
         },
         say(G) {
-            const next = RTG.CLASSES[G.classId() + 1];
-            const fresh = newWeapons(G.classId() + 1).map(w => w.name).join(', ');
-            return 'You move up to ' + next.name + '. New car: ' + next.carName + '. ' + (G.classId() + 1 === RTG.PARTS_FROM ? 'Car parts are for sale now. ' : '') + (firstSponsor(G.classId() + 1) ? 'Your first sponsor is waiting. ' : '') + (fresh ? 'New weapons: ' + fresh + '. ' : '') + (G.partsOpen() ? 'Money is kept, upgrades are gone.' : 'Money is kept.');
+            const to = RTG.classAbove(G.classId()), next = RTG.CLASSES[to];
+            const fresh = newWeapons(to).map(w => w.name).join(', ');
+            return 'You move up to ' + next.name + '. New car: ' + next.carName + '. ' + (to === RTG.PARTS_FROM ? 'Car parts are for sale now. ' : '') + (firstSponsor(to) ? 'Your first sponsor is waiting. ' : '') + (fresh ? 'New weapons: ' + fresh + '. ' : '') + (G.partsOpen() ? 'Money is kept, upgrades are gone.' : 'Money is kept.');
         },
         update: swapScene,
         draw(G, ctx) {
             const c = column(G);
             const classId = G.classId();
             const was = RTG.CLASSES[classId];
-            const next = RTG.CLASSES[classId + 1];
+            const to = RTG.classAbove(classId);
+            const next = RTG.CLASSES[to];
             const player = G.session.players[0];
-            backdrop(G, 'garage' + (classId + 1));
-            titleBar(G, next.name.toUpperCase(), 'CLASS ' + RTG.rankOf(classId + 1) + ' OF ' + RTG.LADDER.length);
+            backdrop(G, 'garage' + to);
+            titleBar(G, next.name.toUpperCase(), 'CLASS ' + RTG.rankOf(to) + ' OF ' + RTG.LADDER.length);
             headBand(G);
             stencil(ctx, 'YOU MOVE UP', c.mid, 20, c.w);
-            swapCars(G, classId, classId + 1, c.mid, FLOOR.car);
+            swapCars(G, classId, to, c.mid, FLOOR.car);
             const metal = player.trophies[classId];
             if (metal) {
                 const cup = RTG.art.trophy(metal);
@@ -5605,13 +5632,13 @@
             }
             drawBits(ctx);
             const gain = key => '+' + Math.max(0, Math.round((next.base[key] / was.base[key] - 1) * 100)) + '% ';
-            const fresh = newWeapons(classId + 1);
-            const news = (classId + 1 === RTG.PARTS_FROM ? ['CAR PARTS'] : [])
-                .concat(firstSponsor(classId + 1) ? ['SPONSOR'] : []).concat(fresh.length > 2 ? ['WEAPONS'] : fresh.map(w => w.name.toUpperCase()));
+            const fresh = newWeapons(to);
+            const news = (to === RTG.PARTS_FROM ? ['CAR PARTS'] : [])
+                .concat(firstSponsor(to) ? ['SPONSOR'] : []).concat(fresh.length > 2 ? ['WEAPONS'] : fresh.map(w => w.name.toUpperCase()));
             facts(G, c, 172, [
                 [next.carName.toUpperCase(), GOLD],
                 [gain('top') + 'SPEED  ' + gain('accel') + 'ACCEL  ' + gain('brake') + 'BRAKES', '#99ddff'],
-                [(news.length ? 'NEW: ' + news.join(' + ') + '. ' : '') + money(player.money) + ' KEPT' + (G.partsOpen() ? ', UPGRADES GONE' : ''), news.length ? '#ff9977' : INK]
+                [(news.length ? 'NEW: ' + news.join(' + ') + '. ' : '') + money(player.money) + ' KEPT' + (G.partsOpen() ? ', UPGRADES GONE' : '') + (shots(player) && armory(classId + 1).length ? ', WEAPONS KEPT' : ''), news.length ? '#ff9977' : INK]
             ]);
             wrap(TALK.oldCar[classId], c.w - 12, 2).forEach((l, i) => text(ctx, l, c.mid, 215 + i * 10, { align: 'center' }));
             button(G, 'next', 'GARAGE', c.mid - 84, 237, 168, 17);
@@ -5659,19 +5686,20 @@
             p.home = G.reducedMotion();
             bits = [];
         },
-        say: G => 'You drop one class, to ' + RTG.CLASSES[G.classId() - 1].name + '. All money is kept. The upgrades stay with the old car.',
+        say: G => 'You drop one class, to ' + RTG.CLASSES[RTG.classBelow(G.classId())].name + '. All money is kept. The upgrades stay with the old car.',
         update: swapScene,
         draw(G, ctx) {
             const c = column(G);
             const classId = G.classId();
             const player = G.session.players[0];
-            const next = RTG.CLASSES[classId - 1];
-            backdrop(G, 'garage' + (classId - 1));
-            titleBar(G, next.name.toUpperCase(), 'CLASS ' + RTG.rankOf(classId - 1) + ' OF ' + RTG.LADDER.length);
+            const to = RTG.classBelow(classId);
+            const next = RTG.CLASSES[to];
+            backdrop(G, 'garage' + to);
+            titleBar(G, next.name.toUpperCase(), 'CLASS ' + RTG.rankOf(to) + ' OF ' + RTG.LADDER.length);
             headBand(G);
             stencil(ctx, 'ONE STEP BACK', c.mid, 20, c.w);
             hazard(ctx, 0, 50, G.W);
-            swapCars(G, classId, classId - 1, c.mid, FLOOR.car);
+            swapCars(G, classId, to, c.mid, FLOOR.car);
             drawBits(ctx);
             facts(G, c, 172, [
                 [next.carName.toUpperCase() + ', ' + money(player.money) + ' KEPT', GOOD],
@@ -5688,13 +5716,32 @@
 
     // ------------------------------------------------------------------ the go-karts: a driving school, so few words and no money
 
-    // What each race is there to teach, in one short sentence. track.lesson in tracks.js names it.
-    const LESSONS = {
-        steer: 'STEER GENTLY. STAY ON THE ROAD.', line: 'START WIDE. TOUCH THE INSIDE. RUN WIDE.', lift: 'LET GO OF THE GAS BEFORE THE TURN.',
-        pass: 'STAY CLOSE BEHIND. PASS ON THE INSIDE.', all: 'THE FINAL. USE ALL YOU KNOW.'
-    };
-    const HEAVIER = ['THE KART IS HEAVY. LIFT EARLIER.', 'WAIT FOR A GAP. THEN PASS.', 'THE LAST KART RACE. SMOOTH AND FAST.'];
-    const lessonOf = G => LESSONS[G.track().lesson] || HEAVIER[RTG.raceInCup(G.session.raceIndex) % HEAVIER.length];
+    // What each race is there to teach, in one short sentence for the start. track.lesson in tracks.js names it.
+    const LESSONS = { steer: 'STEER GENTLY. FOLLOW THE WHITE LINE.', lift: 'LET GO OF THE GAS BEFORE THE TURN.' };
+    const lessonOf = G => LESSONS[G.track().lesson] || '';
+
+    // How the last race looked from the fence. G.lastRace.kart holds what was counted on the way (karts.js, game.js).
+    function coachSaw(G) {
+        const last = G.lastRace, row = last && RTG.isKart(last.classId) && last.rows.find(r => r.entry.human), k = last && last.kart;
+        if (!row) return null;
+        if (G.leftRace || row.retired) return 'left';
+        const wide = k && k.turns > 3 && k.wide > k.turns * 0.5;
+        if (row.position <= 3) return row.position === 1 ? 'won' : wide ? 'goodWide' : 'good';
+        if (k && (k.crashes > 3 || k.rescues > 0)) return 'crashed';
+        if (k && k.turns > 3 && k.off > k.turns * 0.35) return 'off';
+        return wide ? 'line' : 'poor';
+    }
+    const COACH_FACE = { won: 'laugh', good: 'laugh', up: 'laugh', upWon: 'laugh', crashed: 'grave', off: 'grave', line: 'grave', poor: 'grave', left: 'grave' };
+    const coachLine = (G, about) => TALK.coach[about][(G.session.attempt + G.session.starts) % TALK.coach[about].length];
+
+    // She stands on the right, her feet out of the picture, and speaks over the nose of the kart.
+    function coachStands(G, about, c, floor) {
+        const ctx = G.ctx, img = RTG.art.coach(COACH_FACE[about] || 'calm');
+        if (!img) return;
+        const w = Math.round(wide(img)), h = Math.round(high(img));
+        put(ctx, img, c.r - w, floor - h);
+        bubble(ctx, wrap(coachLine(G, about), Math.min(170, c.w - w - 24), 3), c.r - w - 2, floor - h + 6);
+    }
 
     function paddockRoom(G, amount) {
         if (RTG.PICS && RTG.PICS.kartbay) backdrop(G, 'kartbay', amount);
@@ -5707,7 +5754,12 @@
             G.music('garage');
             p.t = 0;
         },
-        say: G => RTG.CLASSES[G.classId()].name + '. ' + (isCareer(G) ? lessonOf(G) : ''),
+        say: G => RTG.CLASSES[G.classId()].name + '. ' + (isCareer(G) ? [paddock.news(G), G.track().lesson].filter(Boolean).map(about => coachLine(G, about)).join(' ') : ''),
+        // The first seconds belong to the last race.
+        news(G) {
+            if (RTG.raceInCup(G.session.raceIndex)) return coachSaw(G);
+            return G.session.attempt > 1 ? 'again' : 'hello';
+        },
         update(G, dt) {
             G.params.t += dt;
             if (G.params.t > 0.5) G.warmUp();
@@ -5716,15 +5768,14 @@
             const c = column(G), classId = G.classId(), races = RTG.raceCount(classId), track = G.track(), { players } = G.session, two = players.length === 2;
             paddockRoom(G);
             titleBar(G, RTG.CLASSES[classId].name.toUpperCase(), 'RACE ' + (RTG.raceInCup(G.session.raceIndex) + 1) + ' OF ' + races);
-            players.forEach((player, i) => carSide(G, classId, player, two ? c.x + 70 + (1 - i) * 164 : c.x + 92, FLOOR.car));
+            players.forEach((player, i) => carSide(G, classId, player, two ? c.x + 70 + (1 - i) * 164 : c.x + 84, isCareer(G) ? 200 : FLOOR.car)); // nearer, so that the coach's words stay above the helmet
             glass(ctx, c.r - 100, 20, 100, 78);
             trackMap(G, track, c.r - 100, 20, 100, 52, 8);
             text(ctx, fit(track.name.toUpperCase(), 94), c.r - 50, 74, { align: 'center', color: GOLD });
             text(ctx, track.laps + ' LAPS', c.r - 50, 86, { align: 'center' });
             if (isCareer(G)) {
-                const line = lessonOf(G);
-                glass(ctx, c.x, 184, c.w, 20);
-                text(ctx, line, c.mid, 190, { align: 'center', color: '#ffffff' });
+                const news = paddock.news(G);
+                coachStands(G, news && G.params.t < 5 ? news : track.lesson, c, 206);
             }
             players.forEach((player, i) => {
                 const o = G.outlook(i), y = 210 + i * 12;
@@ -5752,25 +5803,26 @@
             p.home = G.reducedMotion();
             bits = [];
         },
-        say: () => 'Well driven. You move up.',
+        say: G => 'You move up. ' + coachLine(G, 'up'),
         update(G, dt) {
             G.params.t += dt;
             moveBits(dt);
             if (G.params.t < 2.5) confetti(G);
         },
         draw(G, ctx) {
-            const c = column(G), classId = G.classId(), next = RTG.classAbove(classId), player = G.session.players[0], place = G.outlook(0).place, metal = player.trophies[classId];
+            const c = column(G), classId = G.classId(), player = G.session.players[0], place = G.outlook(0).place, metal = player.trophies[classId];
             paddockRoom(G);
             titleBar(G, RTG.CLASSES[classId].name.toUpperCase(), G.playerName(0));
             headBand(G);
             stencil(ctx, 'YOU MOVE UP', c.mid, 20, c.w);
-            carSide(G, RTG.isKart(next) ? next : classId, player, c.mid - 20, FLOOR.car, {});
+            carSide(G, classId, player, c.x + 84, FLOOR.car, {});
+            coachStands(G, metal === 'gold' ? 'upWon' : 'up', c, 184);
             if (metal) {
                 const cup = RTG.art.trophy(metal);
-                put(ctx, cup, c.x + 10, FLOOR.car - Math.round(high(cup)));
+                put(ctx, cup, c.x + 200, FLOOR.car - Math.round(high(cup)));
             }
             drawBits(ctx);
-            facts(G, c, 186, [[NTH[place] + ' IN THE CHAMPIONSHIP', GOLD], [RTG.isKart(next) ? 'NEXT: ' + RTG.CLASSES[next].name.toUpperCase() + '. HEAVIER AND FASTER.' : 'YOU KNOW HOW TO RACE NOW.', '#ffffff']]);
+            facts(G, c, 186, [[NTH[place] + ' IN THE CHAMPIONSHIP', GOLD], ['NEXT: ' + RTG.CLASSES[RTG.classAbove(classId)].name.toUpperCase(), '#ffffff']]);
             button(G, 'next', 'GO ON', c.mid - 84, 233, 168, 19);
         },
         press(G) {
@@ -5784,15 +5836,16 @@
             G.music('garage');
             bits = [];
         },
-        say: () => 'Good try. Drive the championship again.',
+        say: G => 'Good try. Drive the championship again. ' + coachLine(G, coachSaw(G) || 'again'),
         draw(G, ctx) {
             const c = column(G), classId = G.classId(), o = G.outlook(0);
             paddockRoom(G);
             titleBar(G, RTG.CLASSES[classId].name.toUpperCase(), G.playerName(0));
             headBand(G);
             stencil(ctx, o.place < 6 ? 'SO CLOSE' : 'GOOD TRY', c.mid, 20, c.w);
-            carSide(G, classId, G.session.players[0], c.mid - 20, FLOOR.car);
-            facts(G, c, 186, [[NTH[o.place] + '. THE TOP 3 MOVE UP.', GOLD], ['YOU KNOW THE ROADS NOW. TRY AGAIN!', '#ffffff']]);
+            carSide(G, classId, G.session.players[0], c.x + 84, FLOOR.car);
+            coachStands(G, coachSaw(G) || 'again', c, 184);
+            facts(G, c, 186, [[NTH[o.place] + ' IN THE CHAMPIONSHIP', GOLD], ['THE TOP 3 MOVE UP', '#ffffff']]);
             button(G, 'next', 'TRY AGAIN', c.mid - 84, 233, 168, 19);
         },
         press(G) {
@@ -5929,8 +5982,8 @@
             career.players.forEach((player, i) => {
                 const y = 54 + i * 44;
                 panel(ctx, c.x, y, c.w, 41, '#112', color(player.colorId).main);
-                for (let k = 0; k < 10; k++) {
-                    const metal = player.trophies[k];
+                for (let k = 0; k < RTG.LADDER.length; k++) {
+                    const metal = player.trophies[RTG.LADDER[k]];
                     const x = c.x + 6 + k * 20;
                     if (metal) {
                         const cup = RTG.art.trophy(metal);
@@ -5952,11 +6005,11 @@
             emblem(ctx, career.players[0].team, c.x + 40, 102);
             // All ten cars drive past, the first wreck in front. Each is painted when its turn comes, not all in one frame.
             const lane = Math.max(960, G.W + 110);
-            for (let i = 0; i < 10; i++) {
+            for (let i = 0; i < RTG.LADDER.length; i++) {
                 const way = p.t * 46 - i * 96;
                 if (way < 0) break;
                 const owner = career.players[i % career.humans];
-                const img = RTG.art.carSide(i, owner.colorId, {}, owner.team.number);
+                const img = RTG.art.carSide(RTG.LADDER[i], owner.colorId, {}, owner.team.number);
                 const s = Math.min(1, 92 / wide(img));
                 put(ctx, img, Math.round(way % lane - 100), Math.round(229 - high(img) * s), Math.round(wide(img) * s), Math.round(high(img) * s));
             }
@@ -6072,9 +6125,8 @@
                 panel(ctx, mid - 76, y, 152, 36);
                 keyHelp(ctx, two ? DUO_KEYS[i] : SOLO_KEYS, mid - 72, y + 4, armed, car.stats.nitro);
             }
-            if (two && car.finished && race.phase !== 'finished') note(ctx, 'WAITING FOR PLAYER ' + (2 - i), mid, v.y + 98);
+            if (two && car.finished && race.phase !== 'finished' && !(car.out && race.time - car.outTime < 3)) note(ctx, 'WAITING FOR PLAYER ' + (2 - i), mid, v.y + 98);
         });
-        if (race.phase === 'finished' && overTime > 1) note(ctx, G.touched ? 'TAP TO CONTINUE' : two ? 'PRESS ENTER' : 'PRESS SPACE', G.W >> 1, 98, GOLD);
     }
 
     // Go-karts: one short sentence before the start, and later a word of praise. Never both, and nothing else.
@@ -6093,6 +6145,8 @@
                 keyArrow(ctx, 'right', mid + 5, y + 17);
                 text(ctx, 'STEER', mid + 22, y + 20);
             }
+        } else if (isCareer(G) && race.track.lesson === 'lift' && car.lap === 1 && car.position > 1 && !car.finished && race.time - car.lapStart > 3 && race.time - car.lapStart < 7) {
+            note(ctx, 'NOW PASS ON THE INSIDE', mid, v.y + v.h - (v.w < 370 ? 65 : 21), GOLD); // the second thing to learn waits for the second lap
         } else if (G.praise > 0 && race.phase !== 'finished' && !car.finished) {
             ctx.globalAlpha = Math.min(1, G.praise * 3);
             text(ctx, 'CLEAN TURN', mid, v.y + 62, { font: 'plate', align: 'center', color: GOOD });
@@ -6160,6 +6214,9 @@
     }
 
     RTG.screens = { shutter, steam, changed, loading, title, slot, team, event, setup, controls, options, garage, results, press, podium, promo, retry, demote, disk, finale, pause, raceOverlay, toast, paintFace, years, kart: { garage: paddock, promo: kartUp, retry: kartAgain } };
+    // What the screens in files of their own (podium.js, vax.js) are built from.
+    RTG.screens.kit = { clamp, GOLD, METALS, NTH, FLOOR, text, width, fit, wrap, flag, headline, button, titleBar, glass, panel, strip, plate, backdrop, column, shade, portrait, carSide, put, wide, high, kept, lay, puff, burst, confetti, moveBits, drawBits, isCareer,
+        clearBits: () => { bits = []; } };
     // The race HUD writes in the same letters: picture(str, { font, scale, color, gradient, shadow }) is a canvas with `edge` layout pixels around the text.
     RTG.screens.letters = { picture: lettering, width, heights: { small: TYPE.small.height, plate: TYPE.plate.height, big: TYPE.big.height }, edge: EDGE };
 })(typeof window !== 'undefined' ? window : globalThis);

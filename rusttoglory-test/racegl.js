@@ -901,6 +901,7 @@
 
         function carLights(view, out) {
             const beam = core.sky && core.sky.beams !== undefined ? core.sky.beams : 1; // by day the headlights are off
+            const far = beam > 1 ? 1.3 : 1, tail = beam > 1 ? 1.5 : 1; // rain at night: they reach further and burn brighter
             for (let i = 0; i < race.cars.length; i++) {
                 const car = race.cars[i];
                 const look = looks[i];
@@ -931,7 +932,7 @@
                         const at = place(lamp, 0.5); // just ahead of the bumper: nothing of the car stands in the beam
                         out.push({
                             x: at[0], y: at[1], z: z + 6, r: 3.2 * k, g: 2.7 * k, b: 1.9 * k,
-                            radius: own ? 175 : 145, angle: car.a, cone: beams.length > 1 ? 0.33 : 0.4, shadow: true, prio: own ? 2 : 1, size: 3
+                            radius: (own ? 175 : 145) * far, angle: car.a, cone: beams.length > 1 ? 0.33 : 0.4, shadow: true, prio: own ? 2 : 1, size: 3
                         });
                     }
                 }
@@ -946,12 +947,12 @@
                     const near = place([lamps[0][0], (lamps[0][1] + lamps[lamps.length - 1][1]) / 2], 2.5);
                     out.push({ x: near[0], y: near[1], z: z + 5, r: 0.55 * beam, g: 0.45 * beam, b: 0.3 * beam, radius: 20, angle: car.a, cone: 1.3, shadow: false, prio: own ? 1 : 0, size: 5 });
                 }
-                const red = 0.6 + look.brake * 1.6;
+                const red = (0.6 + look.brake * 1.6) * tail;
                 const tails = top.points.tails;
                 const behind = place([tails[0][0], (tails[0][1] + tails[tails.length - 1][1]) / 2], -2.5);
                 out.push({
                     x: behind[0], y: behind[1], z: z + 5, r: 1.5 * red, g: 0.13 * red, b: 0.06 * red,
-                    radius: 34 + look.brake * 22, angle: 0, cone: 0, shadow: false, prio: own ? 1 : 0, size: 3
+                    radius: (34 + look.brake * 22) * tail, angle: 0, cone: 0, shadow: false, prio: own ? 1 : 0, size: 3
                 });
                 if (look.model.top.neon) {
                     const c = rgb(look.model.top.neon);

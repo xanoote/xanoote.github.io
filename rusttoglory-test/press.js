@@ -1115,9 +1115,9 @@
         ['humble', 'That I am sorry. They worked hard for this.', 'NO FINISH: DRIVER SAYS SORRY TO CREW'],
         ['bold', 'That the next race will be better.', 'NO FINISH: "NEXT RACE WILL BE BETTER"'],
         ['funny', 'That we saved some fuel.', 'NO FINISH, BUT THE TEAM SAVED FUEL']);
-    q('strict', 'retired', 'You stopped before the finish. Was it possible to continue?',
-        ['humble', 'Maybe. I am not sure that I was right.', 'NO FINISH: "MAYBE I WAS WRONG"'],
-        ['bold', 'Yes, but I saved the car for the next race.', 'NO FINISH: CAR SAVED FOR THE NEXT RACE'],
+    q('strict', 'retired', 'You did not reach the finish. Was it your own fault?',
+        ['humble', 'Yes. I must take better care of the car.', 'NO FINISH: "IT WAS MY OWN FAULT"'],
+        ['bold', 'No. That is racing. We come back.', 'NO FINISH: "THAT IS RACING"'],
         ['spicy', 'I sat in the car. You did not.', 'NO FINISH: DRIVER ANGRY WITH REPORTER']);
 
     // ---- penalties
@@ -1201,13 +1201,13 @@
         ['funny', 'Yes. My socks are still wet.', '{driver} HAS WET SOCKS']);
     // To finish behind Vance Boll is front page news, of the friendly kind.
     q('all', 'boll', '{ahead} finished in front of you and says: "{aheadProud}" What do you say?',
-        ['humble', 'Well done, {aheadFirst}. I mean it.', 'LOST TO BOLL: "WELL DONE"'],
-        ['bold', 'That was the one time. Look again soon.', 'LOST TO BOLL: "ONLY ONE TIME"'],
-        ['funny', 'I want a photo with {aheadFirst}.', 'LOST TO BOLL, ASKS FOR A PHOTO']);
+        ['humble', 'Well done, {aheadFirst}. I mean it.', 'LOST TO {aheadFirst}: "WELL DONE"'],
+        ['bold', 'That was the one time. Look again soon.', 'LOST TO {aheadFirst}: "ONLY ONE TIME"'],
+        ['funny', 'I want a photo with {aheadFirst}.', 'LOST TO {aheadFirst}, ASKS FOR A PHOTO']);
     q('all', 'boll', '{ahead} was {bollPlace} today, and you were {pos}. Where did you lose the race?',
-        ['humble', 'Everywhere. {aheadFirst} drove well.', 'LOST TO BOLL "EVERYWHERE"'],
-        ['bold', 'I lost it once. I win it next time.', 'LOST TO BOLL: "I WIN NEXT TIME"'],
-        ['funny', 'I looked up. It must have rained.', 'LOST TO BOLL: "IT MUST HAVE RAINED"']);
+        ['humble', 'Everywhere. {aheadFirst} drove well.', 'LOST TO {aheadFirst} "EVERYWHERE"'],
+        ['bold', 'I lost it once. I win it next time.', 'LOST TO {aheadFirst}: "I WIN NEXT TIME"'],
+        ['funny', 'I looked up. It must have rained.', 'LOST TO {aheadFirst}: "IT MUST HAVE RAINED"']);
     q('all', 'took', 'Weapons hit you {hitsTaken} today. Did that decide your race?',
         ['humble', 'A little. But I also made mistakes myself.', '"I ALSO MADE MISTAKES MYSELF"'],
         ['spicy', 'Yes. Some drivers can only shoot, not drive.', '"SOME DRIVERS CAN ONLY SHOOT"'],

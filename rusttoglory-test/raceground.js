@@ -95,6 +95,7 @@ void main(){ vec2 t=gl_FragCoord.xy/uSize; o=vec4(texture(uPic,vec2(t.x,t.y*.5))
 uniform sampler2D uG0,uG1,uNoise;
 uniform vec3 uRect;            // world x, y of the first texel, units per texel
 uniform vec3 uGrid;            // tiles wide, tiles high, half road width
+uniform vec4 uArena;           // x, y, radius and surface of the yard round a crossing on the level (radius 0 = none)
 uniform ivec2 uTile; uniform int uMode;   // mode: 0 ground, 1 raised road, 2 tunnel roof
 #if OUT == 0
 out vec4 o0;
@@ -133,6 +134,8 @@ void main(){
     vec2 q=abs(p+warp-(vec2(c)+.5)*96.)-48.; float box=max(q.x,q.y);
     float sw=ss(5.,-5.,box); wa=max(wa,sw*vec4(equal(ivec4(surf),ivec4(0,1,2,3)))); wb=max(wb,sw*vec4(equal(ivec4(surf),ivec4(4,5,6,7))));
     if((f&64)!=0&&r.d<was) tun=max(box,0.); else if(r.d<was) tun=1e3; }
+  if(uMode==0&&uArena.z>0.){ float yard=length(p-uArena.xy)-uArena.z, sw=ss(24.,-24.,yard+(n1-.5)*30.); int k=int(uArena.w);
+    r.d=min(r.d,yard); if(yard<-20.) mainroad=0.; wa=max(wa,sw*vec4(equal(ivec4(k),ivec4(0,1,2,3)))); wb=max(wb,sw*vec4(equal(ivec4(k),ivec4(4,5,6,7)))); }
   
 #if OUT == 0
   o0=vec4(min(r.d,1e3),r.lat,r.s,r.line);
@@ -1173,6 +1176,7 @@ void main(){ vec4 n=noi(vW*2.8), m=noi(vW); float k;
             bind(1, gl.TEXTURE_2D, me.g0, at.uG0);
             bind(2, gl.TEXTURE_2D, me.g1, at.uG1);
             gl.uniform3f(at.uGrid, t.w, t.h, t.roadHalf);
+            { const y = t.arena; gl.uniform4f(at.uArena, y ? y.x : 0, y ? y.y : 0, y ? y.r : 0, y ? SURFACES.indexOf(y.surface) : 0); }
             gl.uniform2i(at.uTile, c, r);
             gl.uniform1i(at.uMode, mode);
             gl.drawArrays(gl.TRIANGLES, 0, 3);

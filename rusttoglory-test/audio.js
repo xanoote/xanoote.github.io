@@ -1926,6 +1926,18 @@ const mood = 0.95 + 0.1 * Math.random();
     }
 
     RTG.audio = {
+        // May the page make sound already? Browsers keep it silent until the first key or click. Asked with a throwaway context.
+        allowed() {
+            const Ctx = root.AudioContext || root.webkitAudioContext;
+            if (!Ctx || rig || state.muted) return Promise.resolve(true);
+            try {
+                const probe = new Ctx();
+                return new Promise(done => setTimeout(() => {
+                    done(probe.state === 'running');
+                    probe.close().catch(() => {});
+                }, 250));
+            } catch (err) { return Promise.resolve(true); }
+        },
         // Call from any key, click or touch handler, as often as you like.
         unlock() {
             if (state.failed) return;

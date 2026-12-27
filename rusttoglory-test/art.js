@@ -1484,6 +1484,17 @@
         return [at(c, r - 1, 1), at(c + 1, r, 2), at(c, r + 1, 4), at(c - 1, r, 8)];
     }
 
+    /** The yard round a crossing on the level, on top of the roads that lead through it. */
+    function yardShape(yard, dirs, c, r, R) {
+        const roads = roadShape(dirs, R), dx = (c + 0.5) * TILE - yard.x, dy = (r + 0.5) * TILE - yard.y;
+        return (x, y, o) => {
+            roads(x, y, o);
+            const far = Math.hypot(x + dx, y + dy), d = far - yard.r;
+            o.ring = 0;
+            if (d < o.d) { o.d = d; o.nx = (x + dx) / (far || 1); o.ny = (y + dy) / (far || 1); o.along = 0; }
+        };
+    }
+
     function drawTile(theme, info, vc, vr, R, joins, bend) {
         const f = noiseFields(), g = GROUND[theme] || GROUND.club, b = new Buf(TILE, TILE);
         const shape = bend || (info ? roadShape(info.dirs, R) : null);
@@ -1603,11 +1614,15 @@
         }
     }
 
-    art.tile = (theme, info, c, r, roadHalf) => {
+    art.tile = (theme, info, c, r, roadHalf, yard) => {
         const vc = c & 3, vr = r & 3, R = roadHalf || 36;
         const joins = info ? neighbourSurfaces(theme, info, c, r) : null;
         const mixed = joins && joins.some(Boolean) ? joins : null;
         const key = 'tile' + theme + vc + vr + (info ? info.surface + info.dirs + '/' + R + (mixed ? mixed.join() : '') : '');
+        if (yard && !(info && info.arc) && Math.hypot((c + 0.5) * TILE - yard.x, (r + 0.5) * TILE - yard.y) < yard.r + 80) {
+            const tile = info || yard;
+            return memo(key + 'yard' + [c, r, yard.x, yard.y, yard.r, yard.surface], () => drawTile(theme, tile, vc, vr, R, mixed, yardShape(yard, tile.dirs, c, r, R)));
+        }
         if (info && info.arc) return memo(key + 'arc' + [c, r, info.arc.x, info.arc.y, info.arc.rad], () => drawTile(theme, info, vc, vr, R, null, arcShape(info.arc, c, r, R)));
         return memo(key, () => drawTile(theme, info, vc, vr, R, mixed));
     };
@@ -3319,7 +3334,7 @@
     // The namesakes of real drivers wear closed helmets, so nobody's face is shown: all from the side, in the same light. The shells are
     // painted in pure red and blue, so their paint can be told from glass and rubber; it is dyed here and keeps every shine and scratch.
     // look.helmet = pattern, dye of the shell, dye of the band, shell (a, b ...), dye of the thin line, colon, painted emblem (EMBLEM_AT).
-    // Vax alone has a picture of his own, RTG.PICS.helmet_vax: that helmet is his sign in the whole game and is never dyed or drawn again.
+    // Wax Van Tappen (driver id vax) alone has a picture of his own, RTG.PICS.helmet_vax: that helmet is his sign in the whole game and is never dyed or drawn again.
     const HELMET_DYES = { o: [218, 104, 30], y: [226, 172, 40], g: [70, 122, 50], t: [22, 140, 132], b: [46, 104, 190], v: [112, 66, 158], p: [214, 74, 130], w: [226, 220, 204], k: [38, 38, 44], r: [186, 32, 28], c: [158, 92, 56], s: [126, 134, 144], m: [140, 200, 156],
         i: [214, 230, 244], e: [22, 104, 240], n: [212, 238, 34], u: [184, 98, 46], d: [18, 82, 54], q: [84, 38, 136], l: [196, 202, 214] };
     // [which dye, outline in a box of 256 x 214, line width or nothing for a filled shape]
@@ -3333,8 +3348,11 @@
         [[1, 'M150 0C126 30 124 60 134 90 150 130 160 170 166 214H256V0Z'], [2, 'M147 0C123 30 121 60 131 90 147 130 157 170 163 214', 5]],
         [[1, 'M10 74C40 32 80 16 126 16 172 17 200 38 218 70', 15], [2, 'M0 168C80 186 160 184 256 168', 4], [1, 'M0 180C80 198 160 196 256 180', 14]]
     ];
-    const EMBLEM_AT = 'umbrella crown koala pawn chart bell iron phone heart cat pencil bear tophat bowtie megaphone robin moon moose wolf fox hedgehog boar reindeer bee snail crab rocket owl frog mug moka drum lantern clover plane trumpet toolbox pillow mouse stopwatch greyhound polarbear beetle trophy disco rooster guitar camera lobster eagle suitcase record turtle beaver alarm seal elephant hare squirrel swan sausage badger flame pizza penguin backpack falcon waffle raven dragon kangaroo camel crane koi milk toucan thistle bowler balloon brush soup duck sunflower icecream snowflake crocodile apple butter chili parrot kiwi laugh piano signpost compass bubble cactus lemon star'.split(' ');
+    const EMBLEM_AT = 'umbrella crown koala pawn chart bell iron phone heart cat pencil bear tophat bowtie megaphone robin moon moose wolf fox hedgehog boar reindeer bee snail crab rocket owl frog mug moka drum lantern clover plane trumpet toolbox pillow mouse stopwatch greyhound polarbear beetle trophy disco rooster guitar camera lobster eagle suitcase record turtle beaver alarm seal elephant hare squirrel swan sausage badger flame pizza penguin backpack falcon waffle raven dragon kangaroo camel crane koi milk toucan thistle bowler balloon brush soup duck sunflower icecream snowflake crocodile apple butter chili parrot kiwi laugh piano signpost compass bubble cactus lemon star croissant eclair kettle zipper web burger pears bottles albatross hammer olives hatch tortellini windsock saw barrel'.split(' ');
     const HEAD = { small: [32, 32, 1, 3.200, 30], press: [48, 56, 10, 1.500, 36, -1, 0.2, 51.500, 57.800], bust: [64, 72, 14, 1.700, 45, 0, 0, 64, 72] }; // canvas, corner and width of the helmet, box of the shoulders
+    // The go-karts: the player's helmet by colour (RTG.COLORS), and the rivals' by the name of the design karts.js paints on them from above.
+    const KART_HELMETS = { own: ['1rwak', '1bwak', '1ykak', '1gwak', '1wkas', '1owak', '1vwak', '1kwas'],
+        band: '1boaw', umbrella: '3isaw:umbrella', leaf: '1wgag', sun: '6yuau', stripes: '4wrar', split: '2wtat', checks: '6lkak' };
     const helmetOf = (who) => {
         const id = who && typeof who === 'object' ? who.pic || who.id || who.look && who.look.pic : who, driver = (RTG.DRIVERS || []).find((d) => d.id === id);
         return driver && driver.look.helmet && pictures.has('helmets') ? { id, code: driver.look.helmet } : null;
@@ -3437,7 +3455,11 @@
         o.stroke(egg);
         o.restore();
     }
-    /** The helmet alone, `size` wide, for tables: only for a driver whose helmet is a picture of his own (Vax), else null. */
+    /** A loaded picture of RTG.PICS, or undefined. */
+    art.picture = (name) => pictures.get(name);
+    /** The closed helmet of a driver with a name of his own, from the side, `width` real pixels wide; null for everybody else. */
+    art.helmetAlone = (id, width) => { const who = helmetOf(id); return who ? memo('helmetalone' + id + Math.round(width), () => helmetAlone(who.id, who.code, width)) : null; };
+    /** The helmet alone, `size` wide, for tables: only for a driver whose helmet is a picture of his own (Wax Van Tappen), else null. */
     art.helmetSign = (id, size) => pictures.has('helmet_' + id) ? memo('helmetsign' + id + size + RTG.HD, () => {
         const c = helmetAlone(id, '', size * RTG.HD);
         c.hd = RTG.HD;
@@ -3451,11 +3473,17 @@
         return c;
     });
 
+    /** The coach of the go-karts, cut out, 84 pixels wide. mood = 'calm', 'laugh' or 'grave'. Null without the picture. */
+    art.coach = (mood) => {
+        const pic = pictures.get('coach_' + mood) || pictures.get('coach_calm');
+        return pic ? memo('coach' + mood + RTG.HD, () => cutOut('coach_' + (pictures.has('coach_' + mood) ? mood : 'calm'), 0, 0, pic.width, pic.height, 84, Math.round(84 * pic.height / pic.width))) : null;
+    };
+
     /** size: none = 32 x 32, 'press' = 48 x 56, 'bust' = 64 x 72 without a backdrop. The canvas carries `hd`. */
     art.portrait = (who, size) => {
         // Young drivers are only ever seen in a closed helmet. { kart: colour } = a player in the go-karts.
         const kid = who && typeof who === 'object' && who.kart !== undefined ? who : (RTG.DRIVERS || []).find((d) => d.young && (d.id === who || d === who));
-        if (kid) return RTG.karts.helmet(kid.kart !== undefined ? '' : kid.look.helmet, ...(FRAMES[size] || FRAMES.small).slice(0, 2), kid.kart !== undefined ? kid.kart : kid.color, size === 'bust');
+        if (kid) return helmet(kid.kart !== undefined ? { id: 'kart' + kid.kart, code: KART_HELMETS.own[kid.kart] } : { id: kid.id, code: KART_HELMETS[kid.look.helmet] }, HEAD[size] ? size : 'small');
         const driver = helmetOf(who);
         if (driver) return helmet(driver, HEAD[size] ? size : 'small');
         const wanted = whoIs(who), stand = STAND_IN[PLACE[wanted][0]], id = stand && !pictures.has(PLACE[wanted][0]) ? stand[SHEETS[PLACE[wanted][0]].indexOf(wanted)] : wanted, form = FRAMES[size] ? size : 'small', [sheet, x, y, wide] = PLACE[id], late = /[567]$/.test(sheet), [w, h, ox, oy, sw, sh] = late && form === 'small' ? [32, 32, 40, 8, 176, 176] : FRAMES[form]; // late: painted last, with smaller heads and in a softer light

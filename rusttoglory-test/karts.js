@@ -5,7 +5,6 @@
  *
  * RTG.karts.top(classId)                  layers like art.carTop (416 x 256, nose to the right, no light in them)
  * RTG.karts.topParts(classId, up, number) overlay like art.carTopParts: number and helmet. up.helmet = look.helmet in data.js
- * RTG.karts.helmet(design, size, color)   helmet from the side as a canvas. No face is ever drawn.
  * RTG.karts.thing(name)                   'bale', 'board0'..'board3', 'dash', 'cone' as canvases with .hd = pixels per world pixel
  * RTG.karts.marks(track)                  painted help for the lesson of a track: [{ x, y, a, image }]
  */
@@ -316,53 +315,6 @@
         return list;
     }
 
-    /** A closed helmet from the side, w x h layout pixels, as a canvas with .hd. */
-    function helmet(design, w, h, colorId, open) {
-        return memo(['helmet', design, w, h, colorId, open].join(), function () {
-            const hd = 4, c = canvasOf(w * hd, h * hd), g = c.getContext('2d'), k = Math.min(w, h) * hd / 64, team = (RTG.COLORS || [])[colorId || 0] || { main: '#cc3333' };
-            c.hd = hd;
-            if (!open) { // a warm afternoon behind it, out of focus
-                const sky = g.createLinearGradient(0, 0, 0, c.height);
-                [[0, '#6f8a94'], [0.55, '#a99a78'], [0.72, '#6d5f45'], [1, '#3c3326']].forEach(([at, fill]) => sky.addColorStop(at, fill));
-                g.fillStyle = sky; g.fillRect(0, 0, c.width, c.height);
-            }
-            g.translate(c.width / 2, c.height * 0.5); g.scale(k, k); g.translate(-32, -31);
-            // Collar and shoulders of the suit
-            const suit = g.createLinearGradient(6, 50, 58, 66);
-            suit.addColorStop(0, team.light || team.main); suit.addColorStop(0.4, team.main); suit.addColorStop(1, team.dark || '#222');
-            g.fillStyle = suit; g.beginPath(); g.moveTo(4, 74); g.quadraticCurveTo(7, 57, 22, 53); g.lineTo(42, 53); g.quadraticCurveTo(56, 57, 60, 74); g.fill();
-            g.fillStyle = '#17171b'; g.beginPath(); g.roundRect(19, 48, 26, 8, 3); g.fill();
-            const shell = new Path2D('M10 32C9 15 21 6 34 7C49 8 57 19 56 31C56 38 55 45 51 49C47 52 38 52 32 51C24 50 15 49 12 44C10 41 10 37 10 32Z');
-            g.save(); g.clip(shell);
-            const f = DESIGNS[design], base = f ? null : team.main;
-            // The paint of the view from above, laid on: x runs from the back (-1) to the front (1), y gives the height
-            for (let y = 5; y < 54; y += 0.5) for (let x = 8; x < 58; x += 0.5) {
-                const u = (x - 32) / 24, up = (31 - y) / 25, v = Math.sqrt(Math.max(0, 1 - Math.max(0, up) * Math.max(0, up))) * (up < 0 ? 1 : 0.95), p = f ? f(u, design === 'umbrella' ? 0.2 : v) : null;
-                g.fillStyle = p ? 'rgb(' + p.map(Math.round).join() + ')' : v < 0.45 ? '#e4e2dc' : base;
-                g.fillRect(x, y, 0.6, 0.6);
-            }
-            if (design === 'umbrella') { // the sticker
-                g.save(); g.translate(22, 24); g.rotate(-0.12);
-                for (let i = 0; i < 4; i++) { g.fillStyle = i % 2 ? '#ece9e0' : '#ce2a2e'; g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, 5, Math.PI * (1 + i / 4), Math.PI * (1.25 + i / 4)); g.fill(); }
-                g.strokeStyle = '#26262a'; g.lineWidth = 0.8; g.beginPath(); g.moveTo(0, 0); g.lineTo(0, 5); g.arc(1.2, 5, 1.2, Math.PI, 0, true); g.stroke(); g.restore();
-            }
-            // Round: light from the upper left, dark below, scratches
-            const lit = g.createRadialGradient(24, 16, 2, 32, 30, 32);
-            [[0, 'rgba(255,252,238,0.6)'], [0.25, 'rgba(255,250,235,0.12)'], [0.6, 'rgba(10,10,20,0.12)'], [1, 'rgba(6,6,14,0.72)']].forEach(([at, fill]) => lit.addColorStop(at, fill));
-            g.fillStyle = lit; g.fillRect(6, 4, 54, 52);
-            for (let i = 0; i < 26; i++) { g.strokeStyle = i % 2 ? 'rgba(255,255,255,0.18)' : 'rgba(20,16,14,0.3)'; g.lineWidth = 0.25; const x = 12 + grain(i, 1, 61) * 40, y = 10 + grain(i, 2, 61) * 38; g.beginPath(); g.moveTo(x, y); g.lineTo(x + 1 + grain(i, 3, 61) * 4, y + grain(i, 4, 61) - 0.5); g.stroke(); }
-            g.restore();
-            g.strokeStyle = '#0c0c10'; g.lineWidth = 1; g.stroke(shell);
-            // Visor: closed and dark, with the sky in it
-            const eye = new Path2D('M31 23C39 20 50 21 55 25C57 29 57 34 55 37C47 39 38 39 31 36C28 32 28 27 31 23Z'), glass = g.createLinearGradient(30, 20, 50, 40);
-            [[0, '#3f515c'], [0.3, '#9db4b8'], [0.42, '#26313a'], [1, '#07080c']].forEach(([at, fill]) => glass.addColorStop(at, fill));
-            g.fillStyle = glass; g.fill(eye); g.lineWidth = 1.6; g.strokeStyle = '#121216'; g.stroke(eye);
-            g.fillStyle = '#8b8b90'; g.beginPath(); g.arc(29.5, 30, 1.7, 0, 7); g.fill();
-            g.fillStyle = '#101014'; for (const y of [42, 44.6]) g.fillRect(47, y, 6, 1.3);
-            return c;
-        });
-    }
-
     /**
      * Watches one driver. Call the function it returns after every step of the race: true = this bend was taken well.
      * Well: on the road all the way through, nothing hit, good speed, and from race 2 on also close to the inside.
@@ -370,9 +322,10 @@
     function coach(race, car) {
         const line = RTG.racingLine(race.track), n = line.length, close = !race.track.lesson || race.track.lesson === 'steer' ? -99 : 15;
         const inBend = i => line[(i + n) % n].corner ? Math.sign(line[(i + n) % n].bend) : 0;
+        const seen = { turns: 0, wide: 0, off: 0 }; // bends driven, bends where the inside was missed, bends with a wheel off the road
         let at = 0, best = Infinity, now = null, wait = 0;
         line.forEach(function (p, i) { const d = Math.hypot(p.x - car.x, p.y - car.y); if (d < best) { best = d; at = i; } });
-        return function () {
+        const look = function () {
             wait = Math.max(0, wait - 1 / 60);
             if (race.phase === 'countdown' || car.finished) return false;
             const far = i => Math.hypot(line[(i + n) % n].x - car.x, line[(i + n) % n].y - car.y);
@@ -381,19 +334,23 @@
             const p = line[at], side = inBend(at);
             let good = false;
             if (now && side !== now.side) {
+                if (now.steps > 25) { seen.turns += 1; seen.wide += now.inside <= 15; seen.off += now.off; }
                 good = now.ok && wait === 0 && now.inside > close && now.steps > 25 && now.pace / now.steps > 0.72 * car.stats.top;
                 if (good) wait = 4;
                 now = null;
             }
             if (side) {
-                now = now || { side, ok: true, inside: -99, steps: 0, pace: 0 };
+                now = now || { side, ok: true, off: false, inside: -99, steps: 0, pace: 0 };
                 now.inside = Math.max(now.inside, side * ((car.x - p.x) * -Math.sin(p.a) + (car.y - p.y) * Math.cos(p.a) + p.side));
                 now.steps += 1;
                 now.pace += car.speed || Math.hypot(car.vx, car.vy);
+                if (car.offRoad > 0.15) now.off = true;
                 if (car.offRoad > 0.15 || race.events.some(e => e.type === 'bump' && (e.car === car.index || e.other === car.index))) now.ok = false;
             }
             return good;
         };
+        look.seen = seen;
+        return look;
     }
 
     /** 32 headings of 48 x 48 like art.car, for browsers without the good graphics. */
@@ -417,7 +374,7 @@
     }
 
     RTG.karts = {
-        turned, coach, helmet,
+        turned, coach,
         top: classId => memo('top' + classId, () => build(classId)),
         topParts, marks,
         thing: name => THINGS[name] ? memo(name, THINGS[name]) : null,
