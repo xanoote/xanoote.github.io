@@ -114,6 +114,13 @@
         runway: { theme: 'circuit', rough: 'grass', roadHalf: 45, corner: 'tyres', scene: 'runway', density: 1.6, row: ['barn', 'truck', 'tank', 'barn', 'tent', 'barn'], circuit: true, scatter: [['bush', 6], ['barrel', 2], ['tree', 1], ['wreck', 1]] },
         hedge: { theme: 'circuit', rough: 'grass', roadHalf: 45, corner: 'tyres', scene: 'hedge', density: 7, row: ['house', 'barn', 'house', 'truck', 'barn'], circuit: true, scatter: [['bush', 9], ['tree', 6], ['pine', 1]] },
         drizzle: { theme: 'circuit', rough: 'grass', roadHalf: 45, corner: 'tyres', scene: 'drizzle', density: 4, row: ['house', 'mill', 'house', 'stack', 'house', 'barn'], circuit: true, scatter: [['tree', 6], ['bush', 5], ['barrel', 1]] },
+        // Rally: people who walked far into the woods to see it
+        pines: { theme: 'forest', scene: 'pines', rough: 'grass', roadHalf: 45, corner: 'bale', crowd: 14, woods: true, density: 8, clump: 0.85, spread: 90,
+            big: [['house', 2], ['tent', 4], ['truck', 3]], scatter: [['pine', 9], ['tree', 2], ['bush', 2], ['rock', 2]] },
+        valley: { theme: 'farm', scene: 'valley', rough: 'grass', roadHalf: 45, corner: 'bale', crowd: 14, density: 2.2, clump: 0.7, spread: 110, fences: 6,
+            big: [['barn', 2], ['house', 2], ['tent', 3], ['truck', 3]], scatter: [['bush', 6], ['tree', 6], ['rock', 3]] },
+        pass: { theme: 'winter', scene: 'pass', rough: 'snow', roadHalf: 45, corner: 'bale', crowd: 14, woods: true, slip: 10, density: 3, clump: 0.8, spread: 90,
+            big: [['house', 4], ['tent', 3], ['truck', 3]], scatter: [['snowpine', 8], ['rock', 5], ['bush', 1]] },
         // Go-kart tracks, made at home where there was room. theme: the older place that lends its colours and its air.
         kartfarm: { theme: 'farm', scene: 'kartfarm', rough: 'grass', roadHalf: 45, corner: 'bale', crowd: 3, density: 0.9, clump: 0.6, spread: 110, fences: 3,
             big: [['barn', 2], ['house', 1], ['truck', 1]], scatter: [['bale', 5], ['tree', 3], ['bush', 4]] },
@@ -185,13 +192,13 @@
         { name: 'Drizzlewick Park', laps: 3, place: 'drizzle', wide: 3, margin: 2, weather: 'rain', tight: { 2: 1, 5: 1, 6: 2, 7: 2, 10: 1, 13: 2 },
             main: 'a E6 S3 E5 S8[4$++] W5 N4 W4 S6[3$--] W8[4$++] N5 E4 N4 W6[3$--] N4 E8' },
 
-        // 6 Hillclimb Sprint: narrow asphalt switchbacks
-        { name: 'Widowmaker Pass', laps: 4, wide: 2, careful: [2, 18, 23, 24, 25],
-            main: 'a E4[2$++] N6[4$++,5O-,3J] W3 S3[1$--] E6[2U,3B,4D] N6[2P-,4$--,3Z-] W11[3-6T,8$++,8J] S3 E3 S3[2$++] W3 S3 E4' },
-        { name: 'Vulture Ledge', laps: 5, wide: 2, weather: 'rain',
-            main: 'a E6[3Z] N3 W5[4$++,3J] N3 E5[4$--,3J] N3 W3 S12[2U,3-9B,10D,5$++] W7[2$++,4P+,5O-,2Z] N3[1$--] E4' },
-        { name: 'Granite Knives', laps: 5, wide: 2, careful: [5, 42, 43],
-            main: 'a E7[2$--] S3 W4[2Z+] S3 E5[3J] S5[2O-] W3 N3 r W3 S4[2Z-] a W5[2$--,3J] N12[4-9T,2Z] E3' },
+        // 6 Rally: long and rough. Forest gravel with crests, a wet valley, a mountain pass in the snow
+        { name: 'Thousand Pines', laps: 3, wide: 2, place: 'pines',
+            main: 'g E8[2Z,5J] S5[3R+] W4[2P-] S4 d E9[3J,6Z] S5[2R-,4$++] m W9[3P+,6R-] N2 g W8[3J,5$--] N12[3Z,6J,9R+] E4' },
+        { name: 'Soggy Hollow', laps: 3, wide: 2, place: 'valley', weather: 'rain',
+            main: 'm W5[2R+] S4[2P-] W6[2J,4$--] g N8[3Z,6R+] E4[2P+] N4 m E10[3J,6P-,8R+] S3 g E4[2$++] S8[3Z,5J] m W3 N3[1P-] W4' },
+        { name: 'Cold Coffee Pass', laps: 3, wide: 2, place: 'pass', weather: 'snow',
+            main: 'a E7[3Z] n N5[2R+] W4 N4[2J] a E9[3-6T,8$--] n S6[3R-] E4 S8[3J,5R-] a W10[3U,4-6B,7D] n N2 W9[3Z,6J] i N3 a E3' },
 
         // 7 National Rally: snowy forest roads
         { name: 'Frozen Fist', laps: 5, wide: 2, weather: 'snow', careful: [6, 12, 27, 28, 46],

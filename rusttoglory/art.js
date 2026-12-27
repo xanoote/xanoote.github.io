@@ -2384,7 +2384,7 @@
     // hubs = wheel centres and radius of the rim. num = centre and height of the number, logo = box for the sponsor.
     // hood = where a bigger engine stands, rack = the bottles, sill = plate between the wheels, roof = launcher, pipe = exhaust tip.
     // Which painted car each class drives. Swap a car by changing its name here; `butcher` is kept for a boss or bonus car: art.carSide('butcher', ...).
-    const CLASS_CAR = ['sedan', 'derby', 'rat', 'joker', 'tour', 'brit', 'hill', 'winter', 'alpine', 'raid'];
+    const CLASS_CAR = ['sedan', 'derby', 'rat', 'joker', 'tour', 'brit', 'rally', 'winter', 'alpine', 'raid'];
 
     const LOOK = {
         sedan: { seed: 10, hubs: [[112, 272, 24], [327, 269, 26]], num: [147, 208, 21], mark: [221, 209, 56], logo: [180, 239, 78, 15], hood: [376, 166], rack: [72, 180], sill: [154, 262, 288], roof: [222, 106], pipe: null, extent: [28, 484], fire: [[43, 145]], fume: [[42, 136, '#363636']], lamps: [[466, 189, 40, '#ffc060', 0.44]] },
@@ -2394,7 +2394,7 @@
         joker: { seed: 3, hubs: [[68, 260, 22], [252, 263, 27]], ground: [299, 309], num: [152, 201, 22], mark: [197, 207, 38], logo: [130, 232, 76, 13], hood: [358, 160], rack: [44, 190], sill: [122, 254, 206], roof: [244, 98], pipe: [45, 252, 0.6], extent: [14, 486], lamps: [[348, 200, 34, '#e8f0ff', 0.4], [462, 161, 30, '#e8f0ff', 0.36]] },
         tour: { seed: 4, scoop: true, hubs: [[67, 265, 21], [252, 261, 26]], ground: [303, 309], num: [147, 224, 21], mark: [190, 224, 50], logo: [128, 252, 78, 14], hood: [352, 176], rack: [44, 206], sill: [106, 268, 216], roof: [214, 128], pipe: [104, 281, 0.6], extent: [26, 488], lamps: [[342, 211, 34, '#ffd9a0', 0.42], [361, 206, 30, '#ffd9a0', 0.42], [451, 174, 28, '#ffd9a0', 0.36], [466, 169, 26, '#ffd9a0', 0.36]] },
         brit: { seed: 5, scoop: true, hubs: [[61, 261, 20], [276, 264, 25]], ground: [298, 309], num: [168, 222, 21], mark: [212, 220, 50], logo: [150, 250, 78, 14], hood: [368, 162], rack: [44, 204], sill: [102, 268, 230], roof: [200, 114], pipe: [92, 281, 0.6], extent: [28, 488], lamps: [[366, 214, 36, '#e8f0ff', 0.42], [466, 184, 28, '#e8f0ff', 0.36]] },
-        hill: { seed: 6, hubs: [[90, 271, 22], [324, 263, 26]], num: [180, 236, 18], mark: [226, 232, 50], logo: [172, 258, 76, 13], hood: [368, 200], rack: [80, 214], sill: [130, 280, 280], roof: [244, 164], pipe: [52, 256, 0.7], extent: [20, 492], lamps: [[401, 213, 34, '#e8f0ff', 0.4], [424, 218, 20, '#e8f0ff', 0.3]] },
+        rally: { seed: 6, scoop: true, hubs: [[67, 262, 20], [246, 263, 26]], ground: [299, 310], num: [162, 211, 21], mark: [206, 216, 50], logo: [150, 248, 78, 14], hood: [330, 158], rack: [47, 191], sill: [117, 270, 207], roof: [190, 110], pipe: [44, 252, 0.6], extent: [26, 488], lamps: [[352, 165, 28, '#ffe070', 0.45], [381, 160, 28, '#ffe070', 0.45], [421, 151, 28, '#ffe070', 0.45], [447, 146, 28, '#ffe070', 0.45], [348, 202, 24, '#e8f0ff', 0.3]] },
         winter: { seed: 7, hubs: [[66, 270, 23], [277, 261, 27]], ground: [309, 309], num: [147, 222, 19], mark: [191, 219, 56], logo: [150, 250, 78, 14], hood: [338, 176], rack: [62, 188], sill: [122, 264, 222], roof: [222, 118], pipe: [31, 271, 0.6], extent: [26, 486], fume: [[336, 156, '#606060']], lamps: [[364, 206, 26, '#ffd020', 0.4], [380, 203, 26, '#ffd020', 0.4], [465, 189, 30, '#ffd020', 0.4], [381, 171, 28, '#ffd020', 0.4], [400, 168, 28, '#ffd020', 0.4], [419, 165, 28, '#ffd020', 0.4], [438, 162, 28, '#ffd020', 0.4]] },
         alpine: { seed: 8, hubs: [[80, 254, 25], [265, 263, 28]], ground: [298, 309], num: [150, 196, 19], mark: [194, 214, 62], logo: [142, 240, 78, 15], hood: [356, 180], rack: [58, 184], sill: [134, 264, 208], roof: [228, 121], pipe: [50, 256, 0.7], extent: [34, 474], fume: [[392, 156, '#4a4a4a']], lamps: [[352, 212, 44, '#ffb020', 0.42], [351, 246, 32, '#ffb020', 0.42], [456, 192, 40, '#ffb020', 0.42]] },
         raid: { seed: 9, hubs: [[64, 269, 19], [126, 268, 23], [340, 266, 27]], num: [134, 160, 24], mark: [188, 160, 60], logo: [122, 194, 90, 16], hood: [396, 162], rack: [96, 124], sill: [180, 262, 292], roof: [250, 104], pipe: null, extent: [26, 486], fire: [[93, 111], [117, 113]], fume: [[92, 102, '#303030'], [116, 104, '#303030']], lamps: [[402, 206, 32, '#ffb050', 0.45], [470, 203, 28, '#ffb050', 0.4], [328, 106, 18, '#ffb050', 0.45], [348, 109, 16, '#ffb050', 0.4]] }
@@ -2638,7 +2638,7 @@
         garage1: { ambient: [0.34, 0.35, 0.41], lamps: [{ at: [720, 70], reach: 660, color: [255, 122, 50], power: 1.35, flicker: 0.15 }, { at: [220, -70], reach: 350, color: [222, 232, 248], power: 1.2, flicker: 0 }] },
         garage4: { ambient: [0.33, 0.31, 0.42], lamps: [{ at: [730, 120], reach: 680, color: [176, 60, 255], power: 1.5, flicker: 0.1 }, { at: [260, -70], reach: 350, color: [240, 240, 218], power: 1.2, flicker: 0 }] },
         garage5: { ambient: [0.38, 0.38, 0.45], lamps: [{ at: [640, 20], reach: 640, color: [255, 176, 96], power: 1.3, flicker: 0 }, { at: [300, -90], reach: 380, color: [232, 238, 246], power: 1.2, flicker: 0 }, { at: [180, 40], reach: 300, color: [120, 160, 210], power: 0.5, flicker: 0 }] },
-        garage6: { ambient: [0.36, 0.36, 0.4], lamps: [{ at: [740, 130], reach: 660, color: [255, 120, 44], power: 1.3, flicker: 0.7 }, { at: [240, -70], reach: 350, color: [255, 222, 172], power: 1.2, flicker: 0 }] },
+        garage6: { ambient: [0.36, 0.39, 0.5], lamps: [{ at: [660, 20], reach: 640, color: [255, 184, 100], power: 1.35, flicker: 0.05 }, { at: [240, -90], reach: 380, color: [170, 196, 240], power: 1.05, flicker: 0 }] },
         garage7: { ambient: [0.36, 0.36, 0.42], lamps: [{ at: [-60, 40], reach: 420, color: [255, 190, 64], power: 1.1, flicker: 0.1 }, { at: [240, -70], reach: 350, color: [240, 242, 230], power: 1.25, flicker: 0 }, { at: [740, 240], reach: 560, color: [255, 56, 36], power: 0.8, flicker: 0.3 }] },
         garage8: { ambient: [0.34, 0.36, 0.45], lamps: [{ at: [720, 100], reach: 640, color: [255, 190, 124], power: 1.2, flicker: 0 }, { at: [240, -70], reach: 350, color: [232, 238, 255], power: 1.2, flicker: 0 }] },
         garage9: { ambient: [0.38, 0.33, 0.36], lamps: [{ at: [750, 110], reach: 700, color: [255, 106, 52], power: 1.55, flicker: 0 }, { at: [240, -70], reach: 350, color: [255, 232, 196], power: 1.2, flicker: 0 }, { at: [-70, 30], reach: 330, color: [255, 60, 150], power: 0.7, flicker: 0.2 }] },
@@ -2791,7 +2791,7 @@
     //
     // pics.js holds five layers per car, 416 x 256 pixels, nose to the right, 384 pixels from bumper to bumper, without light or shadow.
 
-    const TOP_CAR = ['sedan', 'derby', 'rat', 'joker', 'tour', 'brit', 'hill', 'winter', 'alpine', 'raid'];
+    const TOP_CAR = ['sedan', 'derby', 'rat', 'joker', 'tour', 'brit', 'rally', 'winter', 'alpine', 'raid'];
 
     // rear and front axle, half track, tyre length and width; pipes = mouth and direction of each exhaust
     // Written by a script, together with the picture: head lamps that work, then tail lamps, as [x, y, width] on the edge of the car.
@@ -2802,7 +2802,7 @@
         joker: [[[370, 81, 20], [370, 175, 20]], [[84, 65, 14], [84, 188, 14]]],
         tour: [[[377, 88.5, 21], [377, 168.5, 21]], [[66, 87, 20], [66, 169, 20]]],
         brit: [[[361, 84, 20], [361, 172, 20]], [[54.5, 66, 13], [54.5, 190, 13]]],
-        hill: [[[369.5, 87, 21], [370, 171, 21]], [[54, 74.5, 20], [54, 181.5, 20]]],
+        rally: [[[351, 93, 17], [351, 116, 17], [351, 140, 17], [351, 163, 17]], [[48.5, 76.5, 13], [48.5, 177.5, 13]]],
         winter: [[[376.5, 83, 21], [376.5, 179, 21]], [[49.5, 63, 12], [50, 199, 12]]],
         alpine: [[[379.5, 81, 19], [379, 179, 19]], [[53, 64, 10], [52, 198, 12]]],
         raid: [[[399, 87.5, 20], [399, 168.5, 20]], [[19, 69, 14], [19, 187, 14]]]
@@ -2816,7 +2816,7 @@
         joker: { length: 400, wheels: [[132, 84, 72, 34], [308, 84, 72, 34]], pipes: [[84, 180, -1, 0.1]] },
         tour: { slick: true, length: 350, axles: [114, 299], track: 80, tyre: [58, 26], pipes: [[190, 187, -0.6, 0.8]] }, // length: drawn larger, because the wing and the splitter stand out
         brit: { slick: true, length: 372, axles: [103, 304], track: 85, tyre: [62, 28], pipes: [[50, 186, -1, 0.2]] },
-        hill: { axles: [112, 298], track: 83, tyre: [68, 30], pipes: [[54, 128, -1, 0]] },
+        rally: { length: 372, axles: [95, 315], track: 80, tyre: [58, 26], pipes: [[46, 186, -1, 0.2]] },
         winter: { axles: [108, 318], track: 84, tyre: [68, 30], pipes: [[44, 192, -1, 0.2]], steam: [[318, 101], [326, 130], [314, 177]] },
         alpine: { axles: [115, 310], track: 85, tyre: [68, 30], pipes: [[46, 196, -1, 0.2]], steam: [[318, 124]] },
         raid: { axles: [64, 126, 338], track: 80, tyre: [60, 32], pipes: [[43, 98, -1, 0], [240, 38, 0.2, -1]] }
@@ -2886,7 +2886,7 @@
         joker: { roof: [154, 128, 84, 100], mark: [310, 45, 40], engine: [318, 128], tank: [76, 128], flank: 78 },
         tour: { roof: [180, 128, 100, 84], engine: [318, 128], tank: [84, 128], flank: 59, scoop: true },
         brit: { roof: [150, 128, 100, 84], engine: [304, 128], tank: [56, 128], flank: 72, scoop: true },
-        hill: { roof: [178, 128, 82, 80], engine: [308, 128], tank: [102, 128], flank: 80 },
+        rally: { roof: [155, 128, 66, 84], engine: [304, 128], tank: [66, 128], flank: 72, scoop: true },
         winter: { roof: [160, 128, 98, 88], engine: [296, 128], tank: [54, 128], flank: 86 },
         alpine: { roof: [172, 128, 98, 86], engine: [316, 122], tank: [58, 128], flank: 84 },
         raid: { roof: [216, 128, 126, 92], engine: [354, 128], tank: [94, 160], flank: 74 }
@@ -4853,9 +4853,9 @@
             haze: [[130, 60, '#333a48', 0.2]], beam: [[532, 70, 150, 330, '#e8ecf0', 0.2]], rain: [[380, 236, 278, 200, 46]], lamp: [[868, 204, 150]], glow: [[430, 312, 40, '#ffb050', 0.5, 0.7], [551, 322, 26, '#ffb050', 0.45, 0.9], [868, 204, 120, '#ffb060', 0.2, 0.5]],
             pool: [[520, 500, 260, 90], [560, 580, 190, 44]], smoke: [[950, 380, 60, 0.4, '#77757a', 0.3]], drip: [[700, 150, 560], [330, 130, 520]]
         },
-        garage6: {
-            haze: [[290, 50, '#4c535c', 0.2], [420, 50, '#34373d', 0.14]], beam: [[316, 134, 150, 320, '#ffe6b8', 0.3]], smoke: [[622, 466, 130, 0.65, '#66646a', 0.42], [1002, 408, 110, 0.6, '#4a4040', 0.4]], fire: [[976, 398, 50, 48]], glow: [[1002, 436, 120, '#ff6a1a', 0.5, 4], [860, 259, 80, '#20e0e8', 0.28, 1.2]],
-            lamp: [[1008, 346, 90]], pool: [[720, 556, 200, 64], [930, 560, 110, 60]], drip: [[655, 96, 520], [381, 112, 560]]
+        garage6: { // service camp in the forest: fog between the trees, one lamp under the tent roof
+            haze: [[250, 70, '#3c4c66', 0.3], [330, 60, '#33415a', 0.22]], beam: [[869, 246, 130, 260, '#ffd9a0', 0.24]], lamp: [[869, 236, 150]], glow: [[271, 291, 44, '#ffe0a0', 0.5, 0.6], [869, 236, 120, '#ffb060', 0.22, 0.5]],
+            pool: [[330, 590, 120, 34], [830, 570, 200, 50]], smoke: [[300, 380, 170, 0.25, '#55637a', 0.24]]
         },
         garage7: {
             haze: [[140, 60, '#3a3c44', 0.3], [420, 60, '#3c3e46', 0.18]], beam: [[276, 134, 160, 320, '#f0f2e8', 0.3]], smoke: [[790, 150, 130, 0.9, '#77757a', 0.5]], steam: [[655, 478, -190, -70, '#8a888e'], [560, 420, -120, -90, '#77757a']], lamp: [[70, 210, 100], [1068, 230, 100]],

@@ -1532,7 +1532,7 @@
         garage3: { beds: { neon: 0.5, engineRoom: 0.4 }, now: [['clang', 8, 0.3, 1.2], ['hiss', 12, 0.25]] },
         garage4: { beds: { wind: 0.6 }, now: [['clang', 5, 0.4, 0.6], ['spark', 7, 0.4]] },
         garage5: { beds: { rain: 0.5, neon: 0.2 }, now: [['drip', 4, 0.5], ['clang', 11, 0.3]] },
-        garage6: { beds: { engineRoom: 0.9 }, now: [['hiss', 5, 0.45], ['clang', 7, 0.35, 0.8]] },
+        garage6: { beds: { wind: 0.55 }, now: [['drip', 7, 0.3, 1.2], ['clang', 12, 0.25]] },
         garage7: { beds: { wind: 0.7, fire: 0.5 }, now: [['drip', 6, 0.35, 1.3], ['clang', 13, 0.25]] },
         garage8: { beds: { neon: 0.45, wind: 0.5 }, now: [['spark', 10, 0.3], ['hiss', 9, 0.3]] },
         garage9: { beds: { fire: 0.6, wind: 0.6 }, now: [['clang', 6, 0.4, 0.5], ['whoosh', 10, 0.5, 0.8]] },

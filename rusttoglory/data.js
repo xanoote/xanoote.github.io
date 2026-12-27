@@ -99,8 +99,8 @@
         // computer drivers: a beginner needs 1.4 times as long as an expert, so the first classes must leave room for that.
         // pace: share of the car's speed the ace and the slowest driver dare to use. clumsy: chance per bend that the slowest
         // one runs wide or spins; the ace has a quarter of it. band: tempo a rival gives up when far ahead of the best human.
-        acePace: [1, 1, 1, 0.97, 0.97, 0.97, 0.90, 0.91, 0.92, 0.95],
-        tailPace: [0.95, 0.95, 0.90, 0.80, 0.80, 0.80, 0.67, 0.61, 0.61, 0.67],
+        acePace: [1, 1, 1, 0.97, 0.97, 0.97, 0.97, 0.91, 0.92, 0.95],
+        tailPace: [0.95, 0.95, 0.90, 0.80, 0.80, 0.80, 0.80, 0.61, 0.61, 0.67],
         // How pace lies between the two, strong to weak. The third one is already beatable, so a place on the podium is open.
         paceSpread: [0, 0.2, 0.55, 0.65, 0.75, 0.87, 1],
         cupPace: [0, 0, 0.01],      // added in race 2 and 3 of a cup, when the player's first upgrades are on
@@ -110,7 +110,7 @@
         // best human (never above its own pace from the tables above), strong to weak. Accidents do not count, see MATCH in
         // ai.js. floor and limit: laps ahead of the player where a rival begins to give up tempo, and how much at most. The
         // front three hardly do, so whoever throws away ten seconds has lost the podium; the rest can be caught.
-        match: [[1.02, 1, 0.975, 0.955, 0.935, 0.915, 0.88], [1.02, 1, 0.985, 0.97, 0.955, 0.94, 0.91], [1.03, 1.005, 0.985, 0.965, 0.945, 0.92, 0.88], [1.035, 1.01, 0.98, 0.955, 0.925, 0.885, 0.81], [1.04, 1.015, 0.985, 0.96, 0.93, 0.89, 0.82], [1.07, 1.045, 1.025, 1.0, 0.965, 0.915, 0.84]],
+        match: [[1.02, 1, 0.975, 0.955, 0.935, 0.915, 0.88], [1.02, 1, 0.985, 0.97, 0.955, 0.94, 0.91], [1.03, 1.005, 0.985, 0.965, 0.945, 0.92, 0.88], [1.035, 1.01, 0.98, 0.955, 0.925, 0.885, 0.81], [1.04, 1.015, 0.985, 0.96, 0.93, 0.89, 0.82], [1.07, 1.045, 1.025, 1.0, 0.965, 0.915, 0.84], [1.085, 1.045, 1.015, 0.99, 0.95, 0.9, 0.83]],
         // The same for somebody slow or new, class 0 to 2: a wider field. keen: the shown pace where it is all this one, and all match.
         gentle: [[1.02, 0.99, 0.94, 0.92, 0.89, 0.86, 0.79], [1.02, 0.995, 0.96, 0.935, 0.91, 0.87, 0.80], [1.025, 0.994, 0.965, 0.94, 0.913, 0.873, 0.80]],
         keen: [0.7, 0.88],
@@ -123,7 +123,7 @@
         aceLift: [[3, 3, 3], [3, 3, 3], [1, 2, 2]],
         // The player's pace as a share of an expert's lap (par, s, stock car). first: what is expected of somebody new. trust:
         // weight of the newest race. fade: pace a player loses when the car gets faster. tempo: a rival's tempo for a share of 1 (power 1.1).
-        learn: { par: [16.8, 19.6, 21.1, 13.1, 13.4, 15.6, 17.8, 21.5, 22.5, 16.6, 17.8, 19.1, 20.5, 18.8, 23.5, 25, 24.3, 23.6], first: 0.72, trust: 0.6, fade: 0.03, tempo: 1.08 },
+        learn: { par: [16.8, 19.6, 21.1, 13.1, 13.4, 15.6, 17.8, 21.5, 22.5, 16.6, 17.8, 19.1, 20.5, 18.8, 23.5, 25, 24.3, 23.6, 20.5, 20.6, 21.5], first: 0.72, trust: 0.6, fade: 0.03, tempo: 1.08 },
         // EASY, NORMAL and HARD: added to pace, factor on clumsy and band, how much of the ease counts, added to match.
         // HARD promises no mercy, so nothing there may depend on how the player is doing.
         difficulty: [
@@ -133,9 +133,9 @@
         // Go-karts: no money, no parts, no shots, and rivals who drive a clean, calm race. The numbers mean the same as in the
         // tables above; the lists hold one value per slot, strong to weak, or per race.
         karts: {
-            10: { aceSkill: 0.62, tailSkill: 0.24, acePace: 1, tailPace: 0.86, clumsy: 0.05, band: 0.2, pace: 6,
+            10: { aceSkill: 0.62, tailSkill: 0.24, acePace: 1, tailPace: 0.86, clumsy: 0.05, band: 0.2, pace: 7,
                 match: [1.0, 0.99, 0.985, 0.975, 0.945, 0.9, 0.8], race: [-0.005, 0, 0, 0.01, 0.01], first: 0.86, par: [36.1, 37.2, 39.2, 37.6, 40] },
-            11: { aceSkill: 0.66, tailSkill: 0.26, acePace: 1, tailPace: 0.86, clumsy: 0.05, band: 0.18, pace: 7,
+            11: { aceSkill: 0.66, tailSkill: 0.26, acePace: 1, tailPace: 0.86, clumsy: 0.05, band: 0.18, pace: 8,
                 match: [1.005, 1.0, 0.99, 0.975, 0.94, 0.89, 0.8], race: [0, -0.02], first: 0.815, par: [28.7, 31.9] }
         },
         ease: { max: 6, pace: 0.025, band: 0.02, match: 0.015, levels: 0.6, shots: 0.3, step: [-1, -0.6, -0.3, 0.4, 0.9, 1, 1.1, 1.2] }
@@ -177,9 +177,9 @@
             base: { accel: 262, top: 280, grip: 590, brake: 385, turn: 3.7, mass: 1.0 }
         },
         {
-            id: 6, name: 'Hillclimb Sprint', short: 'HILL', carName: 'Wing And Prayer', theme: 'mountain', drive: 'awd', len: 26, wid: 14, hit: [33, 15.5],
-            blurb: 'The wing holds you down; the prayer is for the corners.',
-            base: { accel: 240, top: 278, grip: 670, brake: 355, turn: 4.0, mass: 0.9 }
+            id: 6, name: 'Rally', short: 'RALLY', carName: 'Hedge Cutter', theme: 'forest', drive: 'awd', len: 25, wid: 14, hit: [32, 16], soft: 0.75,
+            blurb: 'Four lamps, four driven wheels and no idea what is behind the hill.',
+            base: { accel: 300, top: 285, grip: 820, brake: 420, turn: 4.1, mass: 1.0 }
         },
         {
             id: 7, name: 'National Rally', short: 'NATIONAL', carName: 'Black Ice', theme: 'winter', drive: 'awd', len: 24, wid: 13, hit: [29, 14],

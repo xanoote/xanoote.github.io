@@ -27,6 +27,7 @@
             ['up-champion', c => c.cupPlace === 1, 'CHAMPION. SIMPLY DECENT.', clap],
             ['up-derby', c => c.classId === 1, 'YOU MOVED UP. HERE THEY HIT BACK. LEAVE ROOM, AND KEEP DRIVING.', thumb],
             ['up-british', c => c.classId === 5, 'LONG STRAIGHTS NOW. BRAKE EARLY, GO EARLY. AND THEY WILL LEAN ON YOUR DOOR.', thumb],
+            ['up-rally', c => c.classId === 6, 'BACK TO THE MUD. SLIDE BEFORE THE BEND, NOT IN IT. LIFT WHEN THE ROAD ENDS IN SKY.', thumb],
             ['up-clean', c => c.classId > 2 && !c.rough, 'NO HOLES AND NO MUD HERE. NOW EVERY SMALL MISTAKE COUNTS.', crossed],
             ['up-third', c => c.cupPlace === 3, 'THIRD PLACE MOVES UP, TOO. YOU FOUGHT FOR IT.', clap],
             ['up-far', c => c.classId > 4, 'I REMEMBER YOU IN THE MUD. LOOK WHERE YOU ARE NOW.', clap],
