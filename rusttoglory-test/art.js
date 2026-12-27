@@ -3458,6 +3458,42 @@
     /** A loaded picture of RTG.PICS, or undefined. */
     art.picture = (name) => pictures.get(name);
     /** The closed helmet of a driver with a name of his own, from the side, `width` real pixels wide; null for everybody else. */
+    /**
+     * The paint of a driver's helmet for a picture of a whole person, seen half from the front: { colorAt(u, v), emblem(ctx, x, y, rx, ry) },
+     * u and v from -1 to 1 across the helmet. The patterns are the same ones as from the side, laid over that view.
+     */
+    art.helmetPaint = (id) => {
+        const who = helmetOf(id);
+        return who ? memo('helmetpaint' + id, () => {
+            const code = who.code, dyes = [HELMET_DYES[code[1]], HELMET_DYES[code[2]], HELMET_DYES[code[4]]], mask = readable(256, 214), m = mask.getContext('2d');
+            for (const [dye, path, line] of PATTERNS[code[0] - 1]) {
+                const shape = new Path2D(path);
+                m.fillStyle = m.strokeStyle = dye === 1 ? '#f00' : '#0f0';
+                m.lineWidth = (line || 0) * 1.2;
+                if (line) m.stroke(shape); else m.fill(shape);
+            }
+            const a = m.getImageData(0, 0, 256, 214).data, at = EMBLEM_AT.indexOf(code.slice(6));
+            return {
+                colorAt: (u, v) => {
+                    const i = (Math.max(0, Math.min(213, (v + 1) * 107 | 0)) * 256 + Math.max(0, Math.min(255, (u + 1) * 128 | 0))) * 4, one = a[i] / 255, two = a[i + 1] / 255;
+                    return dyes[0].map((c, n) => c * (1 - one - two) + dyes[1][n] * one + dyes[2][n] * two);
+                },
+                emblem: (ctx, x, y, rx, ry) => { // on the side of the shell, which turns away from us
+                    if (at < 0 || !pictures.has('emblems')) return;
+                    const size = ry * 0.68, k = pictures.get('emblems').width / 12;
+                    ctx.save();
+                    ctx.beginPath();
+                    ctx.ellipse(x, y, rx * 0.96, ry * 0.96, 0, 0, 7);
+                    ctx.clip();
+                    ctx.globalCompositeOperation = 'source-atop';
+                    ctx.translate(x - rx * 0.52, y + ry * 0.26);
+                    ctx.transform(0.74, 0.06, 0, 1, 0, 0);
+                    ctx.drawImage(pictures.get('emblems'), at % 12 * k, Math.floor(at / 12) * k, k, k, -size / 2, -size / 2, size, size);
+                    ctx.restore();
+                }
+            };
+        }) : null;
+    };
     art.helmetAlone = (id, width) => { const who = helmetOf(id); return who ? memo('helmetalone' + id + Math.round(width), () => helmetAlone(who.id, who.code, width)) : null; };
     /** The helmet alone, `size` wide, for tables: only for a driver whose helmet is a picture of his own (Wax Van Tappen), else null. */
     art.helmetSign = (id, size) => pictures.has('helmet_' + id) ? memo('helmetsign' + id + size + RTG.HD, () => {

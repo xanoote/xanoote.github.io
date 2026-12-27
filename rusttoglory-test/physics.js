@@ -369,6 +369,7 @@
             height: 0,          // the same without the step: 0..1 along a ramp
             cuts: 0, cutPenalty: 0,     // corner cuts so far, and the seconds they cost at the finish
             missed: false,      // skipped too much: on road that gives no credit
+            jokerLate: false,
             jokerNode: -1,      // index in track.joker.path while on the joker route, else -1
             ammo: {}, front: null, rear: null,      // shots on board and the selected weapons
             flat: 0, hitImmune: 0, lockedBy: -1,
@@ -1648,15 +1649,28 @@
 
     // ---------------------------------------------------------------- order and results
 
+    // On the last lap and past the turn-off without the joker road: its penalty is certain now.
+    function jokerGone(race, car) {
+        const L = race.layout;
+        return !!race.track.joker && !car.jokerDone && car.jokerNode < 0 && car.tile > (race.laps - 1) * L.n + (L.from - race.track.start.index + L.n) % L.n;
+    }
+
     // Penalty seconds count in the live order as the distance the car covers in that time.
     function netProgress(race, car) {
-        return car.cutPenalty ? car.progress - car.cutPenalty * Math.max(0.3, car.progress / Math.max(1, race.time)) : car.progress;
+        const penalty = car.cutPenalty + (car.jokerLate ? jokerPenalty() : 0);
+        return penalty ? car.progress - penalty * Math.max(0.3, car.progress / Math.max(1, race.time)) : car.progress;
     }
 
     function isAhead(race, a, b) {
         if (a.out !== b.out) return b.out;       // behind everybody who gets home; the one who came furthest first
         if (a.out) return a.progress !== b.progress ? a.progress > b.progress : a.index < b.index;
-        if (a.finished !== b.finished) return a.finished;
+        if (a.finished !== b.finished) {
+            // Over the line with a penalty still running: the other one can get home before that.
+            const home = a.finished ? a : b, on = a.finished ? b : a;
+            const pace = Math.max(0.3, on.progress / Math.max(1, race.time));
+            const first = home.finishTime <= race.time || home.finishTime <= race.time + (race.laps * race.layout.n - netProgress(race, on)) / pace;
+            return first === a.finished;
+        }
         if (a.finished) return a.finishTime !== b.finishTime ? a.finishTime < b.finishTime : a.index < b.index;
         const A = netProgress(race, a), B = netProgress(race, b);
         return A !== B ? A > B : a.index < b.index;
@@ -1771,6 +1785,9 @@
             car.slip = car.vy * cos - car.vx * sin;
             if (!car.finished && car.z === 0) takeCash(race, car);
             updateProgress(race, car);
+            const late = !car.finished && jokerGone(race, car);
+            if (late && !car.jokerLate) race.events.push({ type: 'jokermissed', car: car.index });
+            if (!car.finished) car.jokerLate = late;
         }
         if (race.weapons) updateWeapons(race, inputs);
         if (race.phase === 'finished') return;

@@ -4338,6 +4338,14 @@
                     shakeCar(e.car, 1 + force * 2);
                 }
             },
+            go: function () {
+                if (track.joker) race.cars.forEach(function (car, i) {
+                    if (isHuman(car)) say(i, 'JOKER LAP', 'TAKE THE SIDE ROAD ONCE. MISS IT: +' + RTG.JOKER_PENALTY + ' SECONDS', C.orange, 4);
+                });
+            },
+            jokermissed: function (e) {
+                if (isHuman(race.cars[e.car])) say(e.car, 'JOKER ROAD MISSED', '+' + RTG.JOKER_PENALTY + ' SECONDS AT THE FINISH', C.red, 3);
+            },
             joker: function (e) {
                 if (isHuman(race.cars[e.car])) {
                     say(e.car, 'JOKER DONE', '', C.green, 1.5);

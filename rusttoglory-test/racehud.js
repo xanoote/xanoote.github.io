@@ -721,9 +721,9 @@
         write(ctx, clockText(car.bestLap > 0 ? car.bestLap : -1, 2), right, 30.6, 7, COLD, 'right');
         if (joker) {
             const late = !car.jokerDone && lap === laps && !car.finished;
-            const color = car.jokerDone ? GREEN : late && !blinkOf(f) ? RED : '#e88a34';
+            const color = car.jokerDone ? GREEN : car.jokerLate || late && !blinkOf(f) ? RED : '#e88a34';
             write(ctx, 'JOKER', x + 6, 38.4, 6, color, 'left', 0.3);
-            write(ctx, car.jokerDone ? 'DONE' : late ? 'NOW!' : 'TO DO', right, 38.4, 6.4, color, 'right');
+            write(ctx, car.jokerDone ? 'DONE' : car.jokerLate ? '+' + RTG.JOKER_PENALTY + ' S' : late ? 'NOW!' : 'TO DO', right, 38.4, 6.4, color, 'right');
         }
         ctx.globalAlpha = 1;
         const chased = race.phase === 'racing' && race.timeLeft > 0 && !car.finished;
@@ -1050,6 +1050,21 @@
     }
 
     // Battered road sign with the shape of the bend
+    // The turn-off to the joker road, shown on every lap until it has been taken.
+    function drawJoker(ctx, view, f) {
+        const j = f.track.joker, car = f.car, path = f.track.path, n = path.length;
+        if (!j || car.jokerDone || car.finished || car.jokerNode >= 0 || f.race.phase !== 'racing' || f.race.time < 5) return false;
+        const ahead = (j.from - (car.tile || 0) % n + n) % n;
+        if (ahead > 3) return false;
+        const at = path[j.from], from = path[(j.from + n - 1) % n], to = j.path[0];
+        drawBend(ctx, view, { coming: { soon: true, bend: { inX: at.c - from.c, inY: at.r - from.r, outX: to.c - at.c, outY: to.r - at.r } } });
+        const last = car.lap >= (f.race.laps || f.track.laps) - 1;
+        const words = last ? 'JOKER ROAD: LAST CHANCE' : 'JOKER ROAD', y = view.w < 240 ? 34 : 47, w = Math.ceil(width(ctx, words, 9, 0.3)) + 16;
+        plate(ctx, Math.round((view.w - w) / 2), y, w, 15, last ? 'alarm' : '');
+        write(ctx, words, view.w / 2, y + 10.8, 9, last && !blinkOf(f) ? PAINT : AMBER, 'center', 0.3);
+        return true;
+    }
+
     function drawBend(ctx, view, f) {
         if (!f.coming) {
             return;
@@ -1296,7 +1311,7 @@
         drawDash(ctx, v, f);
         drawWeapons(ctx, v, f);
         drawMap(ctx, v, f);
-        if (!drawTrain(ctx, v, f)) drawBend(ctx, v, f);
+        if (!drawTrain(ctx, v, f) && !drawJoker(ctx, v, f)) drawBend(ctx, v, f);
         // Messages stay in the half of the view where the car is not.
         const mine = memory[f.slot];
         const carY = seenAt(f, car.x, car.y)[1];

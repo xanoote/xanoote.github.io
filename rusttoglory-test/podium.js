@@ -72,15 +72,27 @@
         c.width = w; c.height = h;
         const ctx = c.getContext('2d', { willReadFrequently: true });
         ctx.imageSmoothingQuality = 'high';
+        // Wax Van Tappen's own helmet is painted looking to the left, so his whole body turns that way.
+        const turned = row.driverId === 'vax' && RTG.art.picture('helmet_vax34'), across = x => turned ? img.width - x : x;
+        if (turned) { ctx.save(); ctx.translate(2 * PAD + img.width * k, 0); ctx.scale(-1, 1); }
         ctx.drawImage(img, PAD, PAD, img.width * k, img.height * k);
-        const [hx, hy, rx, ry] = s.helmet, at = v => v * k + PAD, look = driver.look || {};
+        if (turned) ctx.restore();
+        if (pose.pic === 'pf_a2') { // a grey smudge of the picture between the legs
+            const x0 = Math.round(Math.min(across(60), across(130)) * k + PAD), y0 = Math.round(550 * k + PAD), bit = ctx.getImageData(x0, y0, Math.ceil(70 * k), Math.ceil(26 * k)), d = bit.data;
+            for (let i = 0; i < d.length; i += 4) if (d[i] - Math.min(d[i + 1], d[i + 2]) < 26 && d[i] > 50) d[i + 3] = 0;
+            ctx.putImageData(bit, x0, y0);
+        }
+        const [side, hy, rx, ry] = s.helmet, hx = across(side), at = v => v * k + PAD, look = driver.look || {};
         // Wax Van Tappen's suit is always black, like his helmet is always the same.
         const own = row.driverId === 'vax';
         const team = RTG.COLORS[row.colorId] || RTG.COLORS[0], suit = rgb(own ? '#24242b' : team.main);
         const young = driver.young ? YOUNG[look.helmet] || [team.main, '#dedcd2'] : null, shell = rgb(young ? young[0] : team.main), band = rgb(young ? young[1] : '#e2e0d8');
+        const paint = !young && !turned && row.driverId && RTG.art.helmetPaint(row.driverId);
         const top = at(hy + ry), cup = s.cup ? at(s.cup) : 0;
         if (!pose.own) dye(ctx, w, h, (x, y) => {
             const u = (x - at(hx)) / (rx * k), v = (y - at(hy)) / (ry * k), far = u * u + v * v;
+            if (turned && Math.abs(u) < 1.3 && v < 1.5 && v > -1.3) return suit;
+            if (paint && y < top && (far < 1.25 || v < 0 && v > -1.25 && Math.abs(u) < 1.2)) return paint.colorAt(u, v);
             if (far < 1.25 && y < top) return far > 0.42 && far < 0.72 && v < 0.12 && u < 0.62 ? band : shell;
             return suit;
         });
@@ -100,13 +112,14 @@
             p.putImageData(data, 0, 0);
             ctx.drawImage(part, 0, 0);
         }
-        const helmet = !driver.young && row.driverId && RTG.art.helmetAlone(row.driverId, rx * 2.28 * k);
-        if (helmet) {
-            // The helmet of the picture goes, the driver's own comes, standing on the same collar.
+        if (paint) paint.emblem(ctx, at(hx), at(hy), rx * k, ry * k);
+        if (turned) {
+            // The helmet of the picture goes, his own comes, on the same collar.
+            const tall34 = ry * 2.02 * k, wide34 = tall34 * turned.width / turned.height;
             ctx.save();
             ctx.globalCompositeOperation = 'destination-out';
             ctx.beginPath();
-            ctx.ellipse(at(hx), at(hy - ry * 0.04), rx * 1.06 * k, ry * 1.02 * k, 0, 0, 7);
+            ctx.ellipse(at(hx), at(hy - ry * 0.04), rx * 1.04 * k, ry * 1.0 * k, 0, 0, 7);
             ctx.fill();
             if (pose.own || pose.clear) ctx.clearRect(at(hx - rx * 1.5), 0, rx * 3 * k, at(hy + ry * 0.2)); // nothing else is up there
             else { // the arms are close: only what lies right above
@@ -117,10 +130,10 @@
             ctx.globalCompositeOperation = 'destination-over';
             ctx.fillStyle = '#0c0c10';
             ctx.beginPath();
-            ctx.ellipse(at(hx - rx * 0.05), at(hy + ry * 0.74), rx * 0.62 * k, ry * 0.42 * k, 0, 0, 7);
+            ctx.ellipse(at(hx + rx * 0.1), at(hy + ry * 0.7), rx * 0.62 * k, ry * 0.42 * k, 0, 0, 7);
             ctx.fill();
             ctx.globalCompositeOperation = 'source-over';
-            ctx.drawImage(helmet, at(hx) - helmet.width * 0.5, at(hy + ry * 1.02) - helmet.height, helmet.width, helmet.height);
+            ctx.drawImage(turned, at(hx) - wide34 * 0.5, at(hy + ry * 1.02) - tall34, wide34, tall34);
             ctx.restore();
         }
         // The light comes from above and behind; the feet stand in the dirt of the place.
@@ -138,7 +151,7 @@
         b.fillStyle = '#05050a';
         b.fillRect(0, 0, w, h);
         const point = ([x, y]) => [(x * k + PAD) / hd, (y * k + PAD) / hd];
-        const out = { img: c, black, w: w / hd, h: h / hd, foot: point(s.foot), bottle: s.bottle && point(s.bottle) };
+        const out = { img: c, black, w: w / hd, h: h / hd, foot: point([across(s.foot[0]), s.foot[1]]), bottle: s.bottle && point([across(s.bottle[0]), s.bottle[1]]), turned: !!turned };
         if (made.size > 12) made.clear();
         made.set(key, out);
         return out;
@@ -183,7 +196,7 @@
             const push = clamp(1.25 - (p.t - CORK) / 3.4, 0.25, 1);
             for (let i = 0; i < 5; i++) {
                 const a = -0.98 + Math.sin(p.t * 5) * 0.1 + (Math.random() - 0.5) * 0.24, v = (120 + Math.random() * 46) * push;
-                p.foam.push({ x: p.nozzle[0], y: p.nozzle[1], vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0.7 + Math.random() * 0.5, size: 0.25 + Math.random() * 0.75 });
+                p.foam.push({ x: p.nozzle[0], y: p.nozzle[1], vx: Math.cos(a) * v * (p.spray || 1), vy: Math.sin(a) * v, life: 0.7 + Math.random() * 0.5, size: 0.25 + Math.random() * 0.75 });
             }
         }
         for (const q of p.foam) { q.life -= dt; q.vy += 190 * dt; q.vx *= 1 - dt * 0.7; q.x += q.vx * dt; q.y += q.vy * dt; }
@@ -267,6 +280,7 @@
                 ctx.drawImage(body.img, -body.foot[0], -body.foot[1], body.w, body.h);
                 if (flicker < 1) { ctx.globalAlpha = 1 - flicker; ctx.drawImage(body.black, -body.foot[0], -body.foot[1], body.w, body.h); }
                 ctx.restore();
+                if (n === 2) p.spray = body.turned ? -1 : 1;
                 if (n === 2 && body.bottle) p.nozzle = [x - body.foot[0] + body.bottle[0], y - body.foot[1] + body.bottle[1]];
             }
             if (n > 1) {
@@ -278,7 +292,7 @@
         });
         if (p.foam.length) {
             const [nx, ny] = p.nozzle;
-            if (t < CORK + 3) for (let i = 0; i < 4; i++) { const age = (t * 2.4 + i / 4) % 1; K.puff(ctx, nx + age * 22, ny - age * 26, 2 + age * 8, 0.32 * (1 - age), i, '#d8d4c8', age); }
+            if (t < CORK + 3) for (let i = 0; i < 4; i++) { const age = (t * 2.4 + i / 4) % 1; K.puff(ctx, nx + age * 22 * (p.spray || 1), ny - age * 26, 2 + age * 8, 0.32 * (1 - age), i, '#d8d4c8', age); }
             ctx.fillStyle = '#f4efe0';
             for (const q of p.foam) {
                 ctx.globalAlpha = Math.min(0.85, q.life * 1.6);

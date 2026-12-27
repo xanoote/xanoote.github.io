@@ -50,7 +50,8 @@
         // Before the race that decides, or a hard track: one true tip
         hard: [
             ['hard-train', c => c.track.train, 'A FREIGHT TRAIN CROSSES THIS TRACK. WHEN THE LAMPS BLINK, WAIT. THE TRAIN WILL NOT.', crossed],
-            ['hard-place', c => c.last && c.sure > 0 && c.sure < 8 && K.NTH[c.sure], 'FINISH {n} OR BETTER, AND YOU MOVE UP. YOU CAN DO THAT.', thumb], // game.js: outlook
+            ['hard-win', c => c.last && c.sure === 1, 'WIN THIS RACE, AND YOU MOVE UP. YOU CAN DO THAT.', thumb],
+            ['hard-place', c => c.last && c.sure > 1 && c.sure < 8 && K.NTH[c.sure], 'FINISH {n} OR BETTER, AND YOU MOVE UP. YOU CAN DO THAT.', thumb], // game.js: outlook
             ['hard-safe', c => c.last && c.sure === 8, 'YOU MOVE UP TODAY, WHATEVER HAPPENS. SO DRIVE FOR FUN.', thumb],
             ['hard-tyres', c => c.tyres, 'YOU HAVE MONEY AND OLD TYRES. NEW TYRES HELP IN EVERY CORNER.', crossed],
             ['hard-joker', c => c.track.joker, 'STUCK BEHIND SOMEBODY? THAT IS THE TIME FOR THE JOKER LAP.', crossed],
@@ -243,7 +244,7 @@
         K.backdrop(G, kart ? 'kartbay' : 'garage' + classId, kart ? 0.12 : 0.3);
         const shape = (RTG.PODIUM_SHAPE || {})[p.news.pic] ? p.news.pic : 'pf_a3';
         const body = RTG.podium.figure({ key: 'him', driverId: ID, colorId: 0 }, { pic: shape, own: true }, 246, kart ? 0.12 : 0.24);
-        const come = Math.pow(clamp(1 - p.t * 2.4, 0, 1), 2), x = c.x + 72 - come * 60, still = G.reducedMotion() ? 0 : 1;
+        const come = Math.pow(clamp(1 - p.t * 2.4, 0, 1), 2), x = c.r - 72 + come * 60, still = G.reducedMotion() ? 0 : 1;
         if (body) {
             ctx.save();
             ctx.imageSmoothingEnabled = true;
@@ -254,7 +255,7 @@
             ctx.drawImage(body.img, -body.foot[0], -body.foot[1], body.w, body.h);
             ctx.restore();
         }
-        const left = c.x + 142, w = c.r - left;
+        const left = c.x, w = c.w - 142; // he stands on the right and looks at his words
         if (p.t > 0.25) words(G, ctx, p, left, 118, w, 5, 0.4);
         K.button(G, 'next', 'THANK YOU', left, 234, w, 19);
     }

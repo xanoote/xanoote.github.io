@@ -56,7 +56,7 @@
             full: ['THAT IS THE MAXIMUM. PICK SOMETHING ELSE.'],
             patched: ['I FIXED THE WORST FOR FREE. THE REST COSTS.'],
             repaired: ['ALL FIXED. TRY TO KEEP IT THAT WAY.', 'STRAIGHT AGAIN. ALMOST AS GOOD AS NEW.'],
-            joker: ['TAKE THE SIDE ROAD ONCE, ON ANY LAP. IT IS ORANGE ON THE MAP.'],
+            joker: ['TAKE THE ORANGE ROAD ON THE MAP ONCE. MISS IT: +8 SECONDS.'],
             signed: ['THEY PAY EVERY RACE. THEIR GOAL PAYS EXTRA.']
         },
         // The coach of the go-karts. One thing at a time: a word about the last race, then what to try in the next one.
@@ -5369,10 +5369,10 @@
             humans.forEach((r, i) => {
                 const o = G.outlook(r.entry.human - 1);
                 const why = [];
+                if (r.penalty) why.push(['MISSED THE JOKER ROAD: +' + r.penalty + ' SECONDS', RUST]);
                 if (r.goalPaid) why.push(['GOAL REACHED: +' + money(r.goalPaid), GOOD]);
                 // Seconds in the table are explained at once, beside the goal: a red or orange time must not stand alone.
                 if (r.cutPenalty > 0 && !r.retired) why.push(['CUT CORNERS: ' + cutLabel(r) + (r.cutPenalty === 1 ? ' SECOND' : ' SECONDS'), BAD]);
-                if (r.penalty) why.push(['MISSED THE JOKER ROAD: +' + r.penalty + ' SECONDS', RUST]);
                 const kept = news && news.promise;
                 if (kept) why.push([(kept.kept ? 'PROMISE KEPT: ' : 'PROMISE BROKEN: ') + kept.label + ', ' + (kept.fansChange > 0 ? '+' : '') + kept.fansChange + ' FANS', kept.kept ? GOOD : BAD]);
                 const duel = news && news.feud;
