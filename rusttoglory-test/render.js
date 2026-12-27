@@ -65,7 +65,7 @@
     const NIGHT_MOOD = { land: '#323a70', road: '#7880bc' };
     // Races by daylight (track.time in tracks.js): the pictures keep nearly all of their colours.
     const DAY_MOODS = {
-        day: { land: '#fffae8', road: '#fff6e6' }, longday: { land: '#fff0d0', road: '#fff0d8' }, overcast: { land: '#e4e8ec', road: '#e2e6ea' },
+        day: { land: '#fffae8', road: '#fff6e6' }, highsun: { land: '#fffcee', road: '#fffaee' }, longday: { land: '#fff0d0', road: '#fff0d8' }, overcast: { land: '#e4e8ec', road: '#e2e6ea' },
         rainday: { land: '#bcc4cc', road: '#c4ccd4' }, gold: { land: '#f4c088', road: '#ffd8a4' }, snowday: { land: '#e0e6f0', road: '#e6eaf0' }, dustday: { land: '#e8cca0', road: '#f4d8ac' }
     };
     function moodOf(track) {
@@ -761,6 +761,157 @@
             }
         }
 
+        // ---------------------------------------------------------------- the freight train, see physics.js
+        //
+        // Painted once as flat pictures: rails and planks for the ground, the engine, three wagons and a warning post.
+
+        let trainArt = null;
+
+        function setupTrain() {
+            trainArt = null;
+            const line = track.train;
+            if (!line) {
+                return;
+            }
+            const cross = line.crossings[0];
+            const half = track.roadHalf;
+            const bed = painter(48, mapH);
+            for (let y = 0; y < mapH; y += 2) {
+                const planks = Math.abs(y - cross.y) < half + 4;
+                for (let i = 0; i < (planks ? 0 : 9); i++) {
+                    bed.box(['#2e2a2c', '#4a443f', '#3a3430', '#5a5248'][Math.floor(rnd() * 4)], 6 + Math.floor(rnd() * 36), y, 2, 2);
+                }
+                if (planks) {
+                    bed.box('#1a1210', 3, y, 42, 2);
+                    for (let i = 0; i < 9; i++) {
+                        bed.box((y + i * 14) % 44 < 2 ? '#1a1210' : ['#6a5138', '#57422e', '#7a6044'][(i * 5 + (y + i * 14) / 44 | 0) % 3], 4 + i * 4.5, y, 4, 2);
+                    }
+                }
+            }
+            for (let y = 2; y < mapH; y += 8) {
+                if (Math.abs(y - cross.y) >= half + 6) {
+                    bed.box('#1c1512', 9, y, 30, 4);
+                    bed.box('#4c3a2a', 9, y, 30, 3);
+                }
+            }
+            for (const x of [15, 31]) {
+                bed.box('#17110f', x - 1, 0, 4, mapH);
+                bed.box('#8f8a88', x, 0, 2, mapH);
+                bed.box('#d8d6d8', x, 0, 1, mapH);
+            }
+            addDecal(bed.canvas, line.x - 24, 0);
+            const wagon = function (long, body, light, dark, load) {
+                const p = painter(34, long + 4);
+                p.box('rgba(6,4,18,0.45)', 4, 4, 30, long);
+                p.box('#17110f', 14, 0, 2, long + 4);
+                p.box('#17110f', 1, 2, 28, long - 1);
+                p.box(body, 2, 3, 26, long - 3);
+                p.box(light, 2, 3, 2, long - 3);
+                p.box(dark, 25, 3, 3, long - 3);
+                for (let i = 0; i < long * 1.3; i++) {
+                    p.box(rnd() < 0.5 ? '#6e3a20' : '#3a1f16', 2 + Math.floor(rnd() * 25), 3 + Math.floor(rnd() * (long - 5)), 1 + Math.floor(rnd() * 3), 1);
+                }
+                load(p, long);
+                return p.canvas;
+            };
+            const engine = wagon(110, '#6a2a22', '#9a4634', '#35140f', function (p) {
+                p.box('#2a2628', 6, 6, 18, 60);
+                for (const y of [10, 26]) {
+                    p.box('#77777c', 8, y, 14, 14);
+                    p.box('#0c0a0c', 10, y + 2, 10, 10);
+                    p.box('#77777c', 14, y + 2, 2, 10);
+                    p.box('#77777c', 10, y + 6, 10, 2);
+                }
+                for (let y = 44; y < 60; y += 4) {
+                    p.box('#a8623a', 8, y, 5, 3);
+                    p.box('#a8623a', 17, y, 5, 3);
+                }
+                p.box('#120c0c', 9, 61, 4, 4);
+                p.box('#120c0c', 17, 61, 4, 4);
+                p.box('#823428', 3, 70, 24, 20);
+                p.box('#3a3638', 6, 73, 18, 13);
+                p.box('#10161a', 4, 88, 22, 2);
+                for (let i = 0; i < 14; i++) {
+                    p.box(i & 1 ? '#b8892c' : '#161214', 2 + i * 1.9, 102 + (i < 7 ? i / 2 : (13 - i) / 2), 2, 7);
+                }
+                p.box('#ffe9b8', 12, 98, 6, 3);
+            });
+            trainArt = {
+                engine: engine,
+                wagons: [
+                    wagon(86, '#4a4e54', '#8b9098', '#23262a', function (p, long) {
+                        for (let y = 8; y < long; y += 18) { p.box('#7c4428', 2, y, 26, 2); }
+                        p.box('#5a4630', 13, 5, 4, long - 8);
+                        p.box('#8d8f9a', 10, 38, 10, 10);
+                        p.box('#8a2f22', 12, 40, 6, 6);
+                    }),
+                    wagon(86, '#7c4428', '#a8683c', '#4a2818', function (p, long) {
+                        p.box('#0c0a0c', 5, 6, 20, long - 9);
+                        for (let i = 0; i < 190; i++) { p.box(['#1d1a1e', '#2b282d', '#3a373d'][i % 3], 5 + Math.floor(rnd() * 18), 6 + Math.floor(rnd() * (long - 11)), 2, 2); }
+                    }),
+                    wagon(86, '#3f4f38', '#61754f', '#212b1d', function (p, long) {
+                        for (let y = 10; y < long; y += 10) { p.box('#26301f', 2, y, 26, 1); }
+                        p.box('#6a5138', 13, 4, 4, long - 6);
+                        p.box('#8a4a2a', 5, 20, 7, 12);
+                        p.box('#0c0a0c', 19, 50, 6, 8);
+                    })
+                ],
+                post: (function () {
+                    const p = painter(21, 34);
+                    p.box('#1a1216', 9, 8, 3, 25);
+                    p.box('#8d8f9a', 10, 8, 1, 25);
+                    for (let i = -6; i <= 6; i++) {
+                        for (const s of [-1, 1]) {
+                            p.box('#1a1216', 9 + i, 6 + i * s * 0.7, 4, 4);
+                        }
+                    }
+                    for (let i = -6; i <= 6; i++) {
+                        for (const s of [-1, 1]) {
+                            p.box(Math.abs(i) > 3 ? '#a83222' : '#d8d0be', 9 + i, 7 + i * s * 0.7, 3, 2);
+                        }
+                    }
+                    p.box('#1a1216', 1, 15, 19, 7);
+                    return p.canvas;
+                })()
+            };
+        }
+
+        function trainLamp() {
+            return race.train.warn ? Math.floor(race.train.clock / 0.4) % 2 : -1;
+        }
+
+        function drawTrain(ctx, cam, w, h) {
+            const train = race.train;
+            if (!trainArt || !train) {
+                return;
+            }
+            const x = Math.round(train.x - 15 - cam.px);
+            if (train.on && x > -40 && x < w + 40) {
+                const pitch = (train.length - 114) / 5;
+                for (let i = 5; i >= 0; i--) {
+                    const y = Math.round(train.y - (i ? 114 + pitch * i : 112) - cam.py);
+                    if (y < h && y > -120) {
+                        ctx.drawImage(i ? trainArt.wagons[(i + train.pass) % 3] : trainArt.engine, x, y);
+                    }
+                }
+            }
+            const c = track.train.crossings[0];
+            const lamp = trainLamp();
+            for (const side of [-1, 1]) {
+                const px = Math.round(c.x - c.dx * 34 - 10 - cam.px);
+                const py = Math.round(c.y + side * (track.roadHalf + 17) - 32 - cam.py);
+                ctx.drawImage(trainArt.post, px, py);
+                for (const k of [0, 1]) {
+                    ctx.fillStyle = lamp === k ? '#ff4a2c' : '#4a1410';
+                    ctx.fillRect(px + 2 + k * 12, py + 16, 5, 5);
+                    if (lamp === k) {
+                        ctx.fillStyle = '#ffd8c0';
+                        ctx.fillRect(px + 3 + k * 12, py + 17, 2, 2);
+                    }
+                }
+            }
+        }
+
         // Here and there somebody burns a flare, spread around the track; more of them the better known the team is.
         function setupFlares() {
             const wanted = Math.min(Math.ceil(crowd.length / 6), 3 + fanLevel * 2);
@@ -1085,6 +1236,7 @@
             }
 
             setupProps();
+            setupTrain();
             setupFlares();
             boards = props.filter(function (p) {
                 return p.type === 'sign';
@@ -2908,6 +3060,18 @@
             lights.length = 0;
             const wet = track.weather === 'rain';
             const dusk = track.darkNight ? 1 : DAY_MOODS[track.time] ? 0.5 : 0.85;
+            if (trainArt && race.train) {
+                const c = track.train.crossings[0];
+                const lamp = trainLamp();
+                if (lamp >= 0) {
+                    for (const side of [-1, 1]) {
+                        addLight(c.x - c.dx * 34 - 6 + lamp * 12, c.y + side * (track.roadHalf + 17) - 13, '#f32', 90, 0.8 * dusk, true);
+                    }
+                }
+                if (race.train.y > -60 && race.train.y < mapH + 60) {
+                    addLight(race.train.x, race.train.y + 45, '#ffd', 150, 0.8 * dusk, true);
+                }
+            }
             for (const b of blasts) {
                 const left = 1 - b.age / BLAST_TIME;
                 addLight(b.x, b.y, '#f83', 260, left * dusk, true);
@@ -3694,6 +3858,13 @@
             if (track.joker) {
                 special(track.joker.path, '#d80');
             }
+            if (track.train) {
+                const x = 4 + Math.floor((track.train.x / TILE - c0) * step);
+                for (let y = 1; y < h - 1; y += 2) {
+                    ctx.fillStyle = y % 4 === 1 ? '#c96' : '#643';
+                    ctx.fillRect(x - 1, y, 2, 1);
+                }
+            }
             const line = at(track.path[track.start.index]);
             const across = Math.abs(Math.cos(track.start.angle)) > 0.5;
             ctx.fillStyle = '#fff';
@@ -3714,6 +3885,13 @@
             ctx.globalAlpha = big ? 0.7 : 1;
             ctx.drawImage(map.canvas, x, y);
             ctx.globalAlpha = 1;
+            const train = race.train;
+            if (train && train.on) {
+                const a = clamp(Math.round((train.y - train.length - map.top) * map.scale), 1, map.h - 1);
+                const b = clamp(Math.round((train.y - map.top) * map.scale), 1, map.h - 1);
+                ctx.fillStyle = '#f43';
+                ctx.fillRect(x + Math.round((train.x - map.left) * map.scale) - 1, y + a, 3, b - a);
+            }
             const dot = function (i, size) {
                 const car = race.cars[i];
                 const dx = x + clamp(Math.round((car.x - map.left) * map.scale), 2, map.w - 3);
@@ -4406,6 +4584,7 @@
                 }
                 drawParticles(ctx, cam, view.w, view.h, UNDER, 0);
                 drawStanding(ctx, cam, view);
+                drawTrain(ctx, cam, view.w, view.h);
                 drawObjects(ctx, cam, view.w, view.h, true, false);
                 drawJunk(ctx, cam, view.w, view.h);
                 drawParticles(ctx, cam, view.w, view.h, OVER, 0);

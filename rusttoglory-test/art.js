@@ -1135,6 +1135,7 @@
      * upgrades (optional): { engine, armor, nitro: 0..3, weapons: truthy }; without it the car is stock.
      */
     art.car = (classId, colorId, upgrades) => {
+        if (RTG.isKart(classId)) return RTG.karts.turned(classId, colorId);
         const id = Math.max(0, Math.min(9, classId | 0)), u = upgrades || {}, level = (k) => Math.max(0, Math.min(3, u[k] | 0));
         const up = { engine: level('engine'), armor: level('armor'), nitro: level('nitro'), weapons: u.weapons ? 1 : 0 };
         const key = id + '|' + colorId + '|' + up.engine + up.armor + up.nitro + up.weapons;
@@ -1471,7 +1472,7 @@
         if (!owns(lastTrack)) {
             lastTrack = null;
             for (let i = 0; !lastTrack && RTG.getTrack && i < (RTG.TRACK_COUNT || 0); i++) {
-                const cls = RTG.CLASSES && RTG.CLASSES[Math.floor(i / 3)];
+                const cls = RTG.CLASSES && RTG.CLASSES[RTG.classOf(i)];
                 if (cls && cls.theme === theme && owns(RTG.getTrack(i))) lastTrack = RTG.getTrack(i);
             }
         }
@@ -2368,14 +2369,14 @@
     // hubs = wheel centres and radius of the rim. num = centre and height of the number, logo = box for the sponsor.
     // hood = where a bigger engine stands, rack = the bottles, sill = plate between the wheels, roof = launcher, pipe = exhaust tip.
     // Which painted car each class drives. Swap a car by changing its name here; `butcher` is kept for a boss or bonus car: art.carSide('butcher', ...).
-    const CLASS_CAR = ['sedan', 'grave', 'witch', 'maddog', 'tour', 'mega', 'hill', 'winter', 'alpine', 'raid'];
+    const CLASS_CAR = ['sedan', 'derby', 'rat', 'joker', 'tour', 'mega', 'hill', 'winter', 'alpine', 'raid'];
 
     const LOOK = {
         sedan: { seed: 10, hubs: [[112, 272, 24], [327, 269, 26]], num: [147, 208, 21], mark: [221, 209, 56], logo: [180, 239, 78, 15], hood: [376, 166], rack: [72, 180], sill: [154, 262, 288], roof: [222, 106], pipe: null, extent: [28, 484], fire: [[43, 145]], fume: [[42, 136, '#363636']], lamps: [[466, 189, 40, '#ffc060', 0.44]] },
-        grave: { seed: 0, hubs: [[99, 268, 22], [320, 275, 24]], num: [173, 217, 21], mark: [226, 231, 60], logo: [168, 252, 84, 17], hood: [368, 203], rack: [66, 196], sill: [150, 272, 290], roof: [268, 163], pipe: null, extent: [28, 494] },
+        derby: { seed: 0, hubs: [[71, 253, 21], [253, 262, 27]], ground: [289, 309], num: [168, 196, 26], mark: [256, 189, 36], logo: [130, 230, 76, 13], hood: [364, 147], rack: [40, 167], sill: [116, 249, 214], roof: [246, 71], pipe: [38, 233, 0.5], extent: [16, 488], lamps: [[335, 230, 30, '#ffc040', 0.42], [471, 183, 26, '#ffc040', 0.36]] },
         butcher: { seed: 1, hubs: [[101, 254, 27], [322, 263, 28]], num: [83, 178, 26], logo: [160, 200, 88, 28], hood: [330, 164], rack: [40, 158], sill: [150, 258, 285], roof: [176, 107], pipe: [146, 259, 0.5], extent: [24, 505] },
-        witch: { seed: 2, hubs: [[105, 264, 27], [321, 278, 26]], num: [170, 225, 21], mark: [224, 241, 58], logo: [160, 262, 84, 16], hood: null, rack: [60, 206], sill: [150, 279, 290], roof: [236, 165], pipe: null, extent: [30, 492] },
-        maddog: { seed: 3, hubs: [[101, 268, 24], [310, 270, 25]], num: [178, 201, 22], mark: [230, 213, 66], logo: [172, 240, 88, 17], hood: [386, 170], rack: [74, 158], sill: [148, 262, 278], roof: [226, 110], pipe: null, extent: [40, 470] },
+        rat: { seed: 2, hubs: [[54, 252, 24], [280, 254, 29]], ground: [298, 309], num: [152, 192, 22], mark: [204, 201, 54], logo: [128, 232, 84, 14], hood: [318, 122], rack: [30, 194], sill: [108, 262, 226], roof: [196, 104], pipe: [178, 272, 0.6], extent: [28, 488], lamps: [[362, 197, 44, '#ffc848', 0.46], [449, 171, 38, '#ffc848', 0.4]] },
+        joker: { seed: 3, hubs: [[68, 260, 22], [252, 263, 27]], ground: [299, 309], num: [152, 201, 22], mark: [197, 207, 38], logo: [130, 232, 76, 13], hood: [358, 160], rack: [44, 190], sill: [122, 254, 206], roof: [244, 98], pipe: [45, 252, 0.6], extent: [14, 486], lamps: [[348, 200, 34, '#e8f0ff', 0.4], [462, 161, 30, '#e8f0ff', 0.36]] },
         tour: { seed: 4, scoop: true, hubs: [[67, 265, 21], [252, 261, 26]], ground: [303, 309], num: [147, 224, 21], mark: [190, 224, 50], logo: [128, 252, 78, 14], hood: [352, 176], rack: [44, 206], sill: [106, 268, 216], roof: [214, 128], pipe: [104, 281, 0.6], extent: [26, 488], lamps: [[342, 211, 34, '#ffd9a0', 0.42], [361, 206, 30, '#ffd9a0', 0.42], [451, 174, 28, '#ffd9a0', 0.36], [466, 169, 26, '#ffd9a0', 0.36]] },
         mega: { seed: 5, hubs: [[81, 268, 21], [323, 264, 27]], num: [176, 222, 20], mark: [224, 220, 56], logo: [178, 248, 78, 14], hood: null, rack: [68, 192], sill: [134, 262, 276], roof: [224, 124], pipe: [38, 255, 0.8], extent: [28, 486], lamps: [[401, 216, 40, '#ffb040', 0.42], [476, 206, 36, '#ffb040', 0.36], [404, 164, 24, '#ff5a1a', 0.4]] },
         hill: { seed: 6, hubs: [[90, 271, 22], [324, 263, 26]], num: [180, 236, 18], mark: [226, 232, 50], logo: [172, 258, 76, 13], hood: [368, 200], rack: [80, 214], sill: [130, 280, 280], roof: [244, 164], pipe: [52, 256, 0.7], extent: [20, 492], lamps: [[401, 213, 34, '#e8f0ff', 0.4], [424, 218, 20, '#e8f0ff', 0.3]] },
@@ -2383,6 +2384,10 @@
         alpine: { seed: 8, hubs: [[80, 254, 25], [265, 263, 28]], ground: [298, 309], num: [150, 196, 19], mark: [194, 214, 62], logo: [142, 240, 78, 15], hood: [356, 180], rack: [58, 184], sill: [134, 264, 208], roof: [228, 121], pipe: [50, 256, 0.7], extent: [34, 474], fume: [[392, 156, '#4a4a4a']], lamps: [[352, 212, 44, '#ffb020', 0.42], [351, 246, 32, '#ffb020', 0.42], [456, 192, 40, '#ffb020', 0.42]] },
         raid: { seed: 9, hubs: [[64, 269, 19], [126, 268, 23], [340, 266, 27]], num: [134, 160, 24], mark: [188, 160, 60], logo: [122, 194, 90, 16], hood: [396, 162], rack: [96, 124], sill: [180, 262, 292], roof: [250, 104], pipe: null, extent: [26, 486], fire: [[93, 111], [117, 113]], fume: [[92, 102, '#303030'], [116, 104, '#303030']], lamps: [[402, 206, 32, '#ffb050', 0.45], [470, 203, 28, '#ffb050', 0.4], [328, 106, 18, '#ffb050', 0.45], [348, 109, 16, '#ffb050', 0.4]] }
     };
+
+    // The go-karts stand here with their driver. No parts and no skull, so most places are never used.
+    LOOK.kartjr = { seed: 11, hubs: [[102, 268, 26], [381, 272, 25]], num: [225, 266, 16], logo: [180, 262, 78, 14], hood: null, rack: [72, 180], sill: [154, 262, 288], roof: [222, 106], pipe: null, extent: [28, 482] };
+    LOOK.kartsr = { seed: 12, hubs: [[98, 268, 27], [384, 274, 24]], num: [226, 269, 18], logo: [180, 262, 78, 14], hood: null, rack: [72, 180], sill: [154, 262, 288], roof: [222, 106], pipe: null, extent: [26, 484] };
 
     /** The cut-outs have hard steps along their outline: let the outermost pixel fade. */
     function softEdge(ctx) {
@@ -2403,15 +2408,14 @@
         softEdge(ctx);
         if (!colorId) return c;
         const img = ctx.getImageData(0, 0, CAR_W, CAR_H), d = img.data, rgb = (s) => { const v = hex(s); return [v >> 16 & 255, v >> 8 & 255, v & 255]; };
-        const [main, dark, light] = carColor(colorId).map(rgb), grime = [70, 56, 46], pink = id === 'witch';
+        const [main, dark, light] = carColor(colorId).map(rgb), grime = [70, 56, 46];
         for (let i = 0; i < d.length; i += 4) {
             if (d[i + 3] < 40) continue;
             const r = d[i], g = d[i + 1], b = d[i + 2], top = Math.max(r, g, b), low = Math.min(r, g, b), span = top - low;
             if (r !== top || span < 18) continue;
-            if (pink && r > 200 && b > 130) continue; // the lightning is neon, not paint
             const hue = (g - b) / span * 60; // -60 = magenta, 0 = red, 60 = yellow
-            const isPaint = Math.min(1, Math.max(0, (hue - (pink ? -58 : -26)) / 8), Math.max(0, (15 - hue) / 6)) * Math.min(1, Math.max(0, (span / top - 0.32) / 0.16));
-            if (isPaint < 1 && !pink && hue < 14 && hue > -45) { // half worn off: rust or bare metal shows, not pink
+            const isPaint = Math.min(1, Math.max(0, (hue + 26) / 8), Math.max(0, (15 - hue) / 6)) * Math.min(1, Math.max(0, (span / top - 0.32) / 0.16));
+            if (isPaint < 1 && hue < 14 && hue > -45) { // half worn off: rust or bare metal shows, not pink
                 const p = i >> 2, l = r * 0.3 + g * 0.59 + b * 0.11 + 4, rust = Math.min(1, Math.max(0, (speckle(p % CAR_W, p / CAR_W | 0, 63) - 0.35) * 4));
                 d[i] = l * (1.02 + rust * 0.4); d[i + 1] = l * (1 - rust * 0.1); d[i + 2] = l * (0.97 - rust * 0.34);
             }
@@ -2505,7 +2509,7 @@
         }
         if (up.armor) armourPlate(b, L.sill[0], L.sill[1], L.sill[2] - L.sill[0], 13, L.seed);
         if (up.armor > 1) for (let x = L.sill[0] + 10; x < L.sill[2] - 4; x += 20) { b.poly([[x - 6, L.sill[1] + 12], [x + 7, L.sill[1] + 26], [x + 7, L.sill[1] + 12]], INK); b.poly([[x - 3, L.sill[1] + 13], [x + 5, L.sill[1] + 22], [x + 5, L.sill[1] + 13]], 0x8b9099); }
-        if (up.armor > 2) for (let k = 0; k < 4; k++) thorn(b, L.roof[0] - 40 + k * 15, L.roof[1] + (id === 'maddog' ? -4 : 3), 13 + (k & 1) * 4, -4);
+        if (up.armor > 2) for (let k = 0; k < 4; k++) thorn(b, L.roof[0] - 40 + k * 15, L.roof[1] + 3, 13 + (k & 1) * 4, -4);
         return b.canvas();
     }
 
@@ -2527,26 +2531,26 @@
         return b.canvas();
     });
 
-    /** The supercharger, borrowed from the class 2 wreck and washed clean of its green light. */
+    /** The supercharger, borrowed from an old wreck and washed clean of its green light. */
     const blower = () => memo('blower', () => {
         const c = makeCanvas(84, 62), ctx = c.getContext('2d');
         ctx.beginPath(); // cut along its outline
         [[8, 16], [22, 5], [56, 2], [72, 5], [72, 22], [58, 27], [70, 36], [74, 46], [72, 54], [62, 60], [44, 58], [4, 48], [2, 38], [12, 30], [18, 26]].forEach(([x, y], k) => ctx[k ? 'lineTo' : 'moveTo'](x, y));
         ctx.clip();
-        ctx.drawImage(pictures.get('car_witch'), -341, -150);
+        ctx.drawImage(pictures.get('part_blower'), 0, 0);
         const img = ctx.getImageData(0, 0, 84, 62), d = img.data;
         for (let i = 0; i < d.length; i += 4) { const v = d[i] * 0.45 + d[i + 1] * 0.3 + d[i + 2] * 0.25; d[i] = v * 0.8; d[i + 1] = v * 0.77; d[i + 2] = v * 0.78; }
         ctx.putImageData(img, 0, 0);
         return c;
     });
 
-    /** One of the class 0 wreck's own exhausts, cut out along its outline. */
+    /** An old wreck's exhaust, cut out along its outline. */
     const stack = () => memo('stack', () => {
         const c = makeCanvas(46, 106), ctx = c.getContext('2d');
         ctx.beginPath();
         [[1, 6], [10, 1], [21, 9], [29, 26], [41, 62], [45, 100], [31, 104], [25, 68], [15, 28], [6, 17]].forEach(([x, y], k) => ctx[k ? 'lineTo' : 'moveTo'](x, y));
         ctx.clip();
-        ctx.drawImage(pictures.get('car_grave'), -103, -136);
+        ctx.drawImage(pictures.get('part_stack'), 0, 0);
         return c;
     });
 
@@ -2554,7 +2558,7 @@
     const stacksOf = (id, engine) => {
         const L = LOOK[id], [x, y] = L.hood || [L.rack[0] + 70, L.rack[1] + 10], list = [];
         if (L.scoop) return engine ? [{ x: L.pipe[0] + 14, y: L.pipe[1] + 46, k: 0.5 }] : []; // only the mouth of the pipe at the sill
-        if (engine && id !== 'witch') for (let k = 0; k <= engine; k++) list.push({ x: x - 24 - k * 13, y: y + 8, k: 0.5 + engine * 0.05 + (k * 7 % 5) * 0.025 });
+        if (engine) for (let k = 0; k <= engine; k++) list.push({ x: x - 24 - k * 13, y: y + 8, k: 0.5 + engine * 0.05 + (k * 7 % 5) * 0.025 });
         return list;
     };
 
@@ -2625,6 +2629,7 @@
         garage9: { ambient: [0.38, 0.33, 0.36], lamps: [{ at: [750, 110], reach: 700, color: [255, 106, 52], power: 1.55, flicker: 0 }, { at: [240, -70], reach: 350, color: [255, 232, 196], power: 1.2, flicker: 0 }, { at: [-70, 30], reach: 330, color: [255, 60, 150], power: 0.7, flicker: 0.2 }] },
         garage3: { ambient: [0.36, 0.33, 0.44], lamps: [{ at: [690, 40], reach: 640, color: [255, 44, 150], power: 1.35, flicker: 0.2 }, { at: [232, -60], reach: 340, color: [255, 224, 176], power: 1.25, flicker: 0 }] },
         garage2: { ambient: [0.32, 0.34, 0.4], lamps: [{ at: [575, 10], reach: 600, color: [60, 255, 120], power: 1.4, flicker: 0.15 }, { at: [225, -80], reach: 350, color: [255, 224, 190], power: 1.15, flicker: 0 }, { at: [1080, 40], reach: 900, color: [190, 60, 255], power: 0.75, flicker: 0 }] },
+        kartbay: { day: true, ambient: [0.9, 0.88, 0.84], lamps: [{ at: [200, -160], reach: 620, color: [255, 246, 224], power: 0.55, flicker: 0 }] },
         other: { ambient: [0.42, 0.42, 0.48], lamps: [{ at: [330, -90], reach: 420, color: [196, 214, 255], power: 1.2, flicker: 0 }, { at: [560, 200], reach: 300, color: [255, 150, 70], power: 0.7, flicker: 0.6 }] }
     };
     let roomNow = 'other', calmNow = false; // set by art.animate: the room that was drawn last is the one the car stands in
@@ -2683,7 +2688,7 @@
     }
 
     function alive(ctx, id, t, up) {
-        if (up.engine && id !== 'witch') { // soot from the stacks, steam from the block
+        if (up.engine) { // soot from the stacks, steam from the block
             const row = stacksOf(id, up.engine), beat = hash(Math.floor(t * 12), LOOK[id].seed, 76), [hx, hy] = LOOK[id].hood || [row[0].x + 20, row[0].y];
             for (let k = 0; k < 12; k++) {
                 const a = wrap1(t * 0.36 + k / 12), white = k % 6 === 5, p = row[k % row.length], r = 6 + a * 24, px = (white ? hx + 24 : p.x - 37 * p.k) - a * a * 64 + Math.sin(t + k * 2) * 5, py = (white ? hy - 8 : p.y - 100 * p.k) - a * 74;
@@ -2694,32 +2699,9 @@
             ctx.globalCompositeOperation = 'source-over';
             ctx.globalAlpha = 1;
         }
-        const own = pictures.get('glow_' + id), shared = pictures.get('glow_witch'), add = () => { ctx.globalCompositeOperation = 'lighter'; }, plain = () => { ctx.globalCompositeOperation = 'source-over'; };
+        const own = pictures.get('glow_' + id), shared = pictures.get('part_fire'), add = () => { ctx.globalCompositeOperation = 'lighter'; }, plain = () => { ctx.globalCompositeOperation = 'source-over'; };
         const glow = (x, y, r, c, a) => { ctx.globalAlpha = a; ctx.drawImage(softLight(c), x - r, y - r, 2 * r, 2 * r); ctx.globalAlpha = 1; };
         const n = Math.floor(t * 12), beat = hash(n, LOOK[id].seed, 74);
-        if (id === 'grave' && own) { // the smoke rolls away over and over: two copies, half a turn apart
-            for (const k of [0, 0.5]) {
-                const u = wrap1(t * 0.22 + k), grow = 1 + u * 0.22;
-                ctx.globalAlpha = Math.sin(u * Math.PI);
-                ctx.drawImage(own, 0, 0, 200, 158, 200 - 200 * grow - u * 14, 158 - 158 * grow - u * 10, 200 * grow, 158 * grow);
-            }
-            ctx.globalAlpha = 1;
-            add();
-            for (const [x, y] of [[105, 138], [182, 136]]) { glow(x, y, 26 + beat * 10, '#ff7a20', 0.75); glow(x, y, 9, '#fff0a0', 0.8); }
-            plain();
-            for (let k = 0; k < 9; k++) { const a = wrap1(t * 0.5 + hash(k, 1, 75)), x = (k & 1 ? 105 : 182) - a * (30 + k * 6), y = 136 - a * (24 + hash(k, 2, 75) * 60) + Math.sin(t * 3 + k) * 3; ember(ctx, x, y, 3.4 - a * 1.6, a < 0.4 ? '#ffd070' : '#ff7420', 1 - a); }
-            add(); glow(398, 243, 30, '#ffe0a0', 0.3); glow(466, 238, 34, '#ffe0a0', 0.26); plain();
-        } else if (id === 'witch' && own) {
-            add();
-            lick(ctx, own, [0, 196, 52, 70], 51, 54, t, 1); lick(ctx, own, [250, 106, 200, 86], 98, 76, t, 2);
-            glow(44, 250, 60 + beat * 14, '#ff7a20', 0.3); glow(360, 166, 60 + beat * 12, '#22ff88', 0.2 + (up.engine * 0.05));
-            const hum = 0.8 + Math.sin(t * 2.4) * 0.14 + (t % 6.1 < 0.12 ? -0.6 : 0);
-            ctx.globalAlpha = hum; ctx.drawImage(own, 80, 272, 432, 68, 80, 272, 432, 68); ctx.globalAlpha = 1;
-            glow(235, 306, 120, '#ff30b0', hum * 0.24); glow(430, 304, 90, '#ff30b0', hum * 0.24); glow(400, 246, 26, '#ff60d0', hum * 0.5); glow(474, 234, 24, '#ff60d0', hum * 0.5);
-            plain();
-        } else if (id === 'maddog' && own) {
-            add(); const weak = t % 5.3 > 4.9 && beat > 0.4 ? 0.15 : 1; ctx.globalAlpha = weak; ctx.drawImage(own, 0, 0); glow(452, 194, 70, '#ffc040', 0.34 * weak); plain();
-        }
         const L = LOOK[id];
         (L.fume || []).forEach(([x, y, color], j) => {
             for (let k = 0; k < 18; k++) { const a = wrap1(t * 0.2 + k / 18 + j * 0.37); art.smoke(ctx, x - a * a * 58 + Math.sin(t * 0.8 + k * 2 + j) * 7 * a, y - a * Math.min(125, y - 16), 12 + a * 46, Math.min(1, a * 9) * Math.min(1, (1 - a) * 1.7), k + j * 3, color, t * 0.24 + k); }
@@ -2734,7 +2716,7 @@
         const pipe = LOOK[id].pipe;
         if (pipe && shared) { // coughs of fire; a bigger engine coughs harder
             const [x, y, k] = pipe, size = k * (0.8 + up.engine * 0.12), on = id === 'butcher' || id === 'mega' || t % 3.1 < 0.5 + up.engine * 0.3 || t % 3.1 > 2.2 && t % 3.1 < 2.4;
-            if (on) { add(); lick(ctx, shared, [0, 196, 51, 66], 51, 54, t, 3, x - 51 * size, y - 54 * size, size); glow(x - 12, y, 40 * k + beat * 12, '#ff7a20', 0.4); plain(); }
+            if (on) { add(); lick(ctx, shared, [0, 0, 51, 66], 51, 54, t, 3, x - 51 * size, y - 54 * size, size); glow(x - 12, y, 40 * k + beat * 12, '#ff7a20', 0.4); plain(); }
         }
     }
 
@@ -2747,7 +2729,7 @@
      * upgrades.mark: 'rival' paints the favourites' skull instead of the player's.
      */
     art.carSide = (classId, colorId, upgrades, number, sponsorId) => {
-        const cls = Math.max(0, Math.min(9, classId | 0)), id = classId === 'butcher' ? classId : CLASS_CAR[cls], u = upgrades || {}, up = {};
+        const cls = Math.max(0, Math.min(9, classId | 0)), id = classId === 'butcher' ? classId : RTG.isKart(classId) ? classId === RTG.JUNIOR_KART ? 'kartjr' : 'kartsr' : CLASS_CAR[cls], u = upgrades || {}, up = {};
         for (const k of ['engine', 'gearbox', 'tyres', 'brakes', 'armor', 'nitro']) up[k] = Math.max(0, Math.min(3, u[k] | 0));
         up.weapons = u.weapons ? 1 : 0;
         const n = Math.floor(Number(number)), label = n >= 1 && n <= 99 ? String(n) : String(13 + cls * 7), sponsor = sponsorId || u.sponsor || '', rival = u.mark === 'rival';
@@ -2759,7 +2741,7 @@
             ctx.drawImage(car, 0, 0);
             ctx.globalCompositeOperation = 'multiply';
             const [r, g, b] = light.ambient.map((v) => Math.round(v * 255)), dusk = ctx.createLinearGradient(0, 110, 0, CAR_ROAD);
-            dusk.addColorStop(0, `rgb(${r},${g},${b})`); dusk.addColorStop(1, `rgb(${r * 0.3 | 0},${g * 0.28 | 0},${b * 0.34 | 0})`);
+            dusk.addColorStop(0, `rgb(${r},${g},${b})`); dusk.addColorStop(1, light.day ? `rgb(${r * 0.8 | 0},${g * 0.78 | 0},${b * 0.78 | 0})` : `rgb(${r * 0.3 | 0},${g * 0.28 | 0},${b * 0.34 | 0})`);
             ctx.fillStyle = dusk; ctx.fillRect(0, 0, CAR_W, CAR_H);
             ctx.globalCompositeOperation = 'destination-in'; ctx.drawImage(car, 0, 0);
             set = { body, floor: floorUnder(car, id, light), lights: light.lamps.map((k) => ({ img: lightOn(car, k), flicker: k.flicker })), out: makeCanvas(CAR_W, CAR_H) };
@@ -2794,15 +2776,15 @@
     //
     // pics.js holds five layers per car, 416 x 256 pixels, nose to the right, 384 pixels from bumper to bumper, without light or shadow.
 
-    const TOP_CAR = ['sedan', 'grave', 'witch', 'maddog', 'tour', 'mega', 'hill', 'winter', 'alpine', 'raid'];
+    const TOP_CAR = ['sedan', 'derby', 'rat', 'joker', 'tour', 'mega', 'hill', 'winter', 'alpine', 'raid'];
 
     // rear and front axle, half track, tyre length and width; pipes = mouth and direction of each exhaust
     // Written by a script, together with the picture: head lamps that work, then tail lamps, as [x, y, width] on the edge of the car.
     const LAMPS = {
         sedan: [[[389.5, 80.5, 25], [389.5, 175.5, 25]], [[26, 77.5, 23], [26, 178.5, 23]]],
-        grave: [[[382.5, 78, 22], [381, 180, 22]], [[48, 60, 16], [48, 197.5, 17]]],
-        witch: [[[371.5, 81, 20], [372, 179.5, 22]], [[54, 74, 19], [54, 180.5, 16]]],
-        maddog: [[[387.5, 81, 20], [389, 184.5, 19]], [[29.5, 57, 12], [30, 201, 12]]],
+        derby: [[[397, 84, 18], [397, 172, 18]], [[13, 69, 15], [13, 182, 15]]],
+        rat: [[[364, 89.5, 16], [364, 166.5, 16]], [[35, 102, 14], [35, 154, 14]]],
+        joker: [[[370, 81, 20], [370, 175, 20]], [[84, 65, 14], [84, 188, 14]]],
         tour: [[[377, 88.5, 21], [377, 168.5, 21]], [[66, 87, 20], [66, 169, 20]]],
         mega: [[[377, 79.5, 20], [376, 181.5, 20]], [[49.5, 61.5, 11], [49.5, 198.5, 12]]],
         hill: [[[369.5, 87, 21], [370, 171, 21]], [[54, 74.5, 20], [54, 181.5, 20]]],
@@ -2811,11 +2793,12 @@
         raid: [[[399, 87.5, 20], [399, 168.5, 20]], [[19, 69, 14], [19, 187, 14]]]
     };
 
+    // wheels, if they differ or stand outside the body: rear pair, front pair as [x, distance from the middle, length, width]; dark: how light their rubber is in the open sun
     const CHASSIS = {
         sedan: { axles: [104, 316], track: 76, tyre: [66, 28], pipes: [[43, 178, -1, 0.2]] },
-        grave: { axles: [100, 306], track: 87, tyre: [66, 28], pipes: [[322, 100, -0.6, -0.4], [322, 146, -0.6, 0.4]] },
-        witch: { axles: [106, 306], track: 81, tyre: [66, 28], pipes: [[44, 98, -1, 0], [44, 158, -1, 0]], neon: '#ff30b0' },
-        maddog: { axles: [102, 306], track: 93, tyre: [70, 31], pipes: [[30, 176, -1, 0.2]] },
+        derby: { wheels: [[101, 74, 74, 34], [326, 75, 72, 34]], pipes: [[24, 172, -1, 0.1]] },
+        rat: { length: 370, wheels: [[90.5, 78, 84, 42], [341.5, 72, 58, 30]], dark: 0.42, pipes: [[309, 79, 0.3, -1], [126, 53, -1, 0], [305, 191, 0.2, 1], [126, 202, -1, 0]] },
+        joker: { length: 400, wheels: [[132, 84, 72, 34], [308, 84, 72, 34]], pipes: [[84, 180, -1, 0.1]] },
         tour: { slick: true, length: 350, axles: [114, 299], track: 80, tyre: [58, 26], pipes: [[190, 187, -0.6, 0.8]] }, // length: drawn larger, because the wing and the splitter stand out
         mega: { axles: [98, 322], track: 90, tyre: [70, 30], pipes: [[44, 190, -1, 0.2]] },
         hill: { axles: [112, 298], track: 83, tyre: [68, 30], pipes: [[54, 128, -1, 0]] },
@@ -2850,10 +2833,11 @@
      * wheelMask does not scroll: multiply the tread by its colour and cut it by its alpha.
      */
     art.carTop = (classId) => {
+        if (RTG.isKart(classId)) return RTG.karts.top(classId);
         const name = TOP_CAR[Math.max(0, Math.min(9, classId | 0))], pic = (layer) => pictures.get('top_' + name + '_' + layer);
         if (!cache.has('carTop' + name) && (!pictures.has('top_tyre') || !['body', 'paint', 'height', 'rough', 'glow'].every(pic))) return null;
         return memo('carTop' + name, () => {
-            const g = CHASSIS[name], mid = 128, [w, h] = g.tyre, [wheel, wheelHeight] = treadTyre(w, h, g.slick);
+            const g = CHASSIS[name], mid = 128, pairs = g.wheels || g.axles.map((x) => [x, g.track - g.tyre[1] / 2 + 3, ...g.tyre]), [, , w, h] = pairs[0], [wheel, wheelHeight] = treadTyre(w, h, g.slick);
             const layer = (id) => {
                 const c = readable(416, 256), img = pic(id);
                 c.getContext('2d').drawImage(img, 0, 0);
@@ -2862,12 +2846,12 @@
                 return c;
             };
             return {
-                size: [416, 256], length: g.length || 384,
+                size: [416, 256], length: g.length || 384, // smaller: drawn larger, the collision box stays
                 body: layer('body'), paint: layer('paint'), height: layer('height'), rough: layer('rough'), glow: layer('glow'),
-                wheels: g.axles.flatMap((x, k) => [-1, 1].map((s) => ({ x, y: mid + s * (g.track - h / 2 + 3), w, h, front: k === g.axles.length - 1 }))),
-                wheel, wheelHeight, wheelMask: memo('wheelMask' + w + 'x' + h, () => { // stands still while the tread rolls: round shoulders, darker towards front and rear
+                wheels: pairs.flatMap(([x, off, w, h], k) => [-1, 1].map((s) => ({ x, y: mid + s * off, w, h, front: k === pairs.length - 1 }))),
+                wheel, wheelHeight, wheelMask: memo('wheelMask' + w + 'x' + h + (g.dark || ''), () => { // stands still while the tread rolls: round shoulders, darker towards front and rear
                     const c = makeCanvas(w, h), m = c.getContext('2d'), i = m.createImageData(w, h);
-                    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const u = Math.abs((x + 0.5) / w * 2 - 1), v = Math.abs((y + 0.5) / h * 2 - 1), e = Math.pow(Math.pow(u, 5) + Math.pow(v, 6), 0.2), p = (y * w + x) * 4; i.data[p] = i.data[p + 1] = i.data[p + 2] = 255 * (1 - Math.pow(u, 3) * 0.62); i.data[p + 3] = 255 * Math.max(0, Math.min(1, (1 - e) * 14)); }
+                    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const u = Math.abs((x + 0.5) / w * 2 - 1), v = Math.abs((y + 0.5) / h * 2 - 1), e = Math.pow(Math.pow(u, 5) + Math.pow(v, 6), 0.2), p = (y * w + x) * 4; i.data[p] = i.data[p + 1] = i.data[p + 2] = 255 * (g.dark || 1) * (1 - Math.pow(u, 3) * 0.62); i.data[p + 3] = 255 * Math.max(0, Math.min(1, (1 - e) * 14)); }
                     m.putImageData(i, 0, 0);
                     return c;
                 }),
@@ -2882,9 +2866,9 @@
     // roof = middle and size of the free panel, engine = middle of the bonnet, tank = rear deck, flank = where the doors end
     const FITTINGS = {
         sedan: { roof: [175, 127, 104, 84], engine: [318, 128], tank: [62, 124], flank: 72 },
-        grave: { roof: [167, 128, 98, 84], engine: [322, 124], tank: [94, 128], flank: 82 },
-        witch: { roof: [177, 128, 80, 76], engine: [306, 128], tank: [100, 128], flank: 76 },
-        maddog: { roof: [162, 128, 104, 86], engine: [298, 128], tank: [62, 128], flank: 84 },
+        derby: { roof: [234, 126, 54, 104], mark: [331, 61, 44], engine: [328, 128], tank: [128, 128], flank: 72 },
+        rat: { roof: [180, 127, 58, 80], mark: [72, 127, 46], engine: [283, 128], tank: [72, 128], flank: 52 },
+        joker: { roof: [154, 128, 84, 100], mark: [310, 45, 40], engine: [318, 128], tank: [76, 128], flank: 78 },
         tour: { roof: [180, 128, 100, 84], engine: [318, 128], tank: [84, 128], flank: 59, scoop: true },
         mega: { roof: [160, 128, 100, 88], engine: [300, 128], tank: [54, 128], flank: 96 },
         hill: { roof: [178, 128, 82, 80], engine: [308, 128], tank: [102, 128], flank: 80 },
@@ -2952,6 +2936,7 @@
      * upgrades: { engine, armor, nitro 0..3, weapons } - number: up to three characters, or nothing.
      */
     art.carTopParts = (classId, upgrades, number) => {
+        if (RTG.isKart(classId)) return RTG.karts.topParts(classId, upgrades, number);
         const top = art.carTop(classId), up = upgrades || {}, at = (id) => Math.max(0, Math.min(3, up[id] | 0)), label = number === undefined || number === null ? '' : String(number).slice(0, 3);
         if (!top) return null;
         const name = TOP_CAR[Math.max(0, Math.min(9, classId | 0))], armed = up.weapons ? 1 : 0, mark = up.mark === 'rival' || up.mark === 'player' ? up.mark : '';
@@ -3331,8 +3316,148 @@
         return img;
     }
 
+    // The namesakes of real drivers wear closed helmets, so nobody's face is shown: all from the side, in the same light. The shells are
+    // painted in pure red and blue, so their paint can be told from glass and rubber; it is dyed here and keeps every shine and scratch.
+    // look.helmet = pattern, dye of the shell, dye of the band, shell (a, b ...), dye of the thin line, colon, painted emblem (EMBLEM_AT).
+    // Vax alone has a picture of his own, RTG.PICS.helmet_vax: that helmet is his sign in the whole game and is never dyed or drawn again.
+    const HELMET_DYES = { o: [218, 104, 30], y: [226, 172, 40], g: [70, 122, 50], t: [22, 140, 132], b: [46, 104, 190], v: [112, 66, 158], p: [214, 74, 130], w: [226, 220, 204], k: [38, 38, 44], r: [186, 32, 28], c: [158, 92, 56], s: [126, 134, 144], m: [140, 200, 156],
+        i: [214, 230, 244], e: [22, 104, 240], n: [212, 238, 34], u: [184, 98, 46], d: [18, 82, 54], q: [84, 38, 136], l: [196, 202, 214] };
+    // [which dye, outline in a box of 256 x 214, line width or nothing for a filled shape]
+    const PATTERNS = [
+        [[1, 'M2 104C18 50 68 26 118 24 162 24 194 46 212 80', 17], [2, 'M8 118C26 66 74 42 118 40 154 41 180 58 196 84', 4], [1, 'M203 140 212 212', 16], [2, 'M188 140 197 212', 4]],
+        [[1, 'M0 132C70 166 130 158 172 138L256 142V214H0Z'], [2, 'M0 130C70 164 130 156 172 136L256 140', 4.500]],
+        [[1, 'M0 0H256V92L206 70C160 38 90 42 0 104Z'], [2, 'M0 106C90 44 160 40 212 74', 4], [1, 'M190 138H256V214H204Z'], [2, 'M189 138 203 214', 4]],
+        [[1, 'M8 84C36 38 78 17 124 17 170 18 200 40 218 72', 7], [1, 'M4 106C26 56 74 33 120 32 160 33 188 52 206 78', 7], [2, 'M0 186C80 200 160 196 256 184', 7]],
+        [[1, 'M256 138 186 140 20 184 40 214H256Z'], [2, 'M256 134 186 136 14 182', 5]],
+        [[1, 'M0 0H86C34 50 30 150 78 214H0Z'], [2, 'M90 0C38 50 34 150 82 214', 5], [2, 'M212 138 220 212', 7]],
+        [[1, 'M150 0C126 30 124 60 134 90 150 130 160 170 166 214H256V0Z'], [2, 'M147 0C123 30 121 60 131 90 147 130 157 170 163 214', 5]],
+        [[1, 'M10 74C40 32 80 16 126 16 172 17 200 38 218 70', 15], [2, 'M0 168C80 186 160 184 256 168', 4], [1, 'M0 180C80 198 160 196 256 180', 14]]
+    ];
+    const EMBLEM_AT = 'umbrella crown koala pawn chart bell iron phone heart cat pencil bear tophat bowtie megaphone robin moon moose wolf fox hedgehog boar reindeer bee snail crab rocket owl frog mug moka drum lantern clover plane trumpet toolbox pillow mouse stopwatch greyhound polarbear beetle trophy disco rooster guitar camera lobster eagle suitcase record turtle beaver alarm seal elephant hare squirrel swan sausage badger flame pizza penguin backpack falcon waffle raven dragon kangaroo camel crane koi milk toucan thistle bowler balloon brush soup duck sunflower icecream snowflake crocodile apple butter chili parrot kiwi laugh piano signpost compass bubble cactus lemon star'.split(' ');
+    const HEAD = { small: [32, 32, 1, 3.200, 30], press: [48, 56, 10, 1.500, 36, -1, 0.2, 51.500, 57.800], bust: [64, 72, 14, 1.700, 45, 0, 0, 64, 72] }; // canvas, corner and width of the helmet, box of the shoulders
+    const helmetOf = (who) => {
+        const id = who && typeof who === 'object' ? who.pic || who.id || who.look && who.look.pic : who, driver = (RTG.DRIVERS || []).find((d) => d.id === id);
+        return driver && driver.look.helmet && pictures.has('helmets') ? { id, code: driver.look.helmet } : null;
+    };
+    // The helmet alone on a clear ground, `width` pixels wide (height: 214 / 256 of it).
+    function helmetAlone(id, code, width) {
+        const W = Math.round(width), H = Math.round(width * 214 / 256), own = pictures.get('helmet_' + id), out = readable(W, H), ctx = out.getContext('2d');
+        ctx.imageSmoothingQuality = 'high';
+        if (own) { ctx.drawImage(own, 0, 0, W, H); return out; }
+        const sheet = pictures.get('helmets'), dyes = [HELMET_DYES[code[1]], HELMET_DYES[code[2]], HELMET_DYES[code[4]]];
+        ctx.drawImage(sheet, (code.charCodeAt(3) - 97) * 256, 0, 256, 214, 0, 0, W, H);
+        const mask = readable(W, H), m = mask.getContext('2d');
+        m.scale(W / 256, H / 214);
+        for (const [dye, path, line] of PATTERNS[code[0] - 1]) { // red of the mask: the second dye, green: the third
+            const shape = new Path2D(path);
+            m.fillStyle = m.strokeStyle = dye === 1 ? '#f00' : '#0f0';
+            m.lineWidth = line || 0;
+            if (line) m.stroke(shape); else m.fill(shape);
+        }
+        const data = ctx.getImageData(0, 0, W, H), d = data.data, a = m.getImageData(0, 0, W, H).data;
+        for (let i = 0; i < d.length; i += 4) {
+            const r = d[i], g = d[i + 1], b = d[i + 2], low = Math.min(r, g, b), high = Math.max(r, g, b), full = high - low;
+            if (full < 14 || g === high || r > b && (g - b) > full * 0.45) continue;
+            const paint = Math.max(0, Math.min(1, (full / high - 0.26) / 0.24)), one = a[i] / 255, two = a[i + 1] / 255;
+            for (let c = 0; c < 3; c++) d[i + c] = (low + full * 0.3) * (1 - paint) + (low * 0.7 + (dyes[0][c] * (1 - one - two) + dyes[1][c] * one + dyes[2][c] * two) * Math.min(1.1, full / 205)) * paint;
+        }
+        ctx.putImageData(data, 0, 0);
+        const at = EMBLEM_AT.indexOf(code.slice(6));
+        if (at >= 0 && pictures.has('emblems')) { // painted on the side, behind the hinge of the visor
+            const size = W * 0.375, k = pictures.get('emblems').width / 12;
+            ctx.save();
+            ctx.globalCompositeOperation = 'source-atop';
+            ctx.translate(W * 0.272, H * 0.605);
+            ctx.rotate(0.05);
+            ctx.drawImage(pictures.get('emblems'), at % 12 * k, Math.floor(at / 12) * k, k, k, -size / 2, -size / 2, size, size);
+            ctx.restore();
+        }
+        if (id === 'vance') { // repaired with tape, and well scratched
+            ctx.save();
+            ctx.scale(W / 256, H / 214);
+            for (const [color, line, path] of [['#cfcabb', 9, 'M206 158 238 176'], ['#bfb9a8', 9, 'M210 178 234 156'], ['rgba(214,214,220,0.6)', 1.2, 'M150 34 186 48M158 44 178 50M60 176 92 186M112 60 128 52']]) {
+                ctx.strokeStyle = color;
+                ctx.lineWidth = line;
+                ctx.stroke(new Path2D(path));
+            }
+            ctx.restore();
+        }
+        const shade = ctx.createLinearGradient(W * 0.3, 0, W * 0.55, H);
+        ['00', '10', '58', '90'].forEach((s, n) => shade.addColorStop([0, 0.4, 0.8, 1][n], '#05050c' + s));
+        ctx.globalCompositeOperation = 'source-atop';
+        ctx.fillStyle = shade;
+        ctx.fillRect(0, 0, W, H);
+        return out;
+    }
+    function helmet({ id, code }, form) {
+        const [w, h, x, y, wide, ...body] = HEAD[form], hd = RTG.HD;
+        return memo('helmet' + id + form + hd, () => {
+            const out = makeCanvas(Math.round(w * hd), Math.round(h * hd)), o = out.getContext('2d'), W = out.width, H = out.height;
+            out.hd = hd;
+            if (form !== 'bust') { const back = o.createRadialGradient(W * 0.4, H * 0.35, 0, W * 0.5, H * 0.5, H * 0.8); back.addColorStop(0, '#39455a'); back.addColorStop(1, '#10141d'); o.fillStyle = back; o.fillRect(0, 0, W, H); }
+            o.imageSmoothingQuality = 'high';
+            if (form !== 'small' && pictures.has('driverbody')) o.drawImage(pictures.get('driverbody'), ...body.map((v) => v * hd));
+            o.drawImage(helmetAlone(id, code, wide * hd), Math.round(x * hd), Math.round(y * hd));
+            return out;
+        });
+    }
+    // A helmet from above, nose to the right, in a square of `size`: shell, two bands along it, a thin line. For the open cockpits.
+    function paintTop(o, size, shell, band, second, thin) {
+        const egg = new Path2D('M12 50C12 24 30 11 54 11 78 11 93 28 93 50 93 72 78 89 54 89 30 89 12 76 12 50Z');
+        o.save();
+        o.scale(size / 100, size / 100);
+        o.fillStyle = shell;
+        o.fill(egg);
+        o.save();
+        o.clip(egg);
+        for (const side of [-1, 1]) { // as on the picture from the side: yellow in the middle, red beside it, the thin line outside
+            const line = (color, y, width) => { o.strokeStyle = color; o.lineWidth = width; o.beginPath(); o.moveTo(8, 50 + side * y * 0.72); o.quadraticCurveTo(48, 50 + side * y * 1.16, 96, 50 + side * y * 0.96); o.stroke(); };
+            line(band, 11, 9);
+            line(second, 21, 8);
+            if (thin) line(thin, 28, 2.2);
+        }
+        const glass = new Path2D('M70 8C80 24 83 38 83 50 83 62 80 76 70 92L100 100V0Z'); // the visor
+        o.fillStyle = '#0c0d11';
+        o.fill(glass);
+        o.strokeStyle = 'rgba(190,205,225,0.5)';
+        o.lineWidth = 1.6;
+        o.beginPath();
+        o.arc(48, 50, 41, -0.5, 0.05);
+        o.stroke();
+        const light = o.createRadialGradient(44, 34, 2, 52, 50, 48);
+        light.addColorStop(0, 'rgba(255,255,255,0.42)');
+        light.addColorStop(0.3, 'rgba(255,255,255,0.06)');
+        light.addColorStop(0.7, 'rgba(0,0,0,0.12)');
+        light.addColorStop(1, 'rgba(0,0,0,0.62)');
+        o.fillStyle = light;
+        o.fillRect(0, 0, 100, 100);
+        o.restore();
+        o.strokeStyle = '#0b0b0e';
+        o.lineWidth = 2.4;
+        o.stroke(egg);
+        o.restore();
+    }
+    /** The helmet alone, `size` wide, for tables: only for a driver whose helmet is a picture of his own (Vax), else null. */
+    art.helmetSign = (id, size) => pictures.has('helmet_' + id) ? memo('helmetsign' + id + size + RTG.HD, () => {
+        const c = helmetAlone(id, '', size * RTG.HD);
+        c.hd = RTG.HD;
+        return c;
+    }) : null;
+    /** The helmet of a driver from above, nose to the right, `size` pixels square: for a car with an open cockpit. */
+    art.helmetTop = (id, size) => memo('helmettop' + id + size, () => {
+        const c = makeCanvas(size, size), driver = helmetOf(id), dye = (letter) => 'rgb(' + HELMET_DYES[letter] + ')';
+        if (id === 'vax') paintTop(c.getContext('2d'), size, '#1b2c56', '#edb714', '#cc2020', '#ef7d1c');
+        else if (driver) paintTop(c.getContext('2d'), size, dye(driver.code[1]), dye(driver.code[2]), dye(driver.code[4]));
+        return c;
+    });
+
     /** size: none = 32 x 32, 'press' = 48 x 56, 'bust' = 64 x 72 without a backdrop. The canvas carries `hd`. */
     art.portrait = (who, size) => {
+        // Young drivers are only ever seen in a closed helmet. { kart: colour } = a player in the go-karts.
+        const kid = who && typeof who === 'object' && who.kart !== undefined ? who : (RTG.DRIVERS || []).find((d) => d.young && (d.id === who || d === who));
+        if (kid) return RTG.karts.helmet(kid.kart !== undefined ? '' : kid.look.helmet, ...(FRAMES[size] || FRAMES.small).slice(0, 2), kid.kart !== undefined ? kid.kart : kid.color, size === 'bust');
+        const driver = helmetOf(who);
+        if (driver) return helmet(driver, HEAD[size] ? size : 'small');
         const wanted = whoIs(who), stand = STAND_IN[PLACE[wanted][0]], id = stand && !pictures.has(PLACE[wanted][0]) ? stand[SHEETS[PLACE[wanted][0]].indexOf(wanted)] : wanted, form = FRAMES[size] ? size : 'small', [sheet, x, y, wide] = PLACE[id], late = /[567]$/.test(sheet), [w, h, ox, oy, sw, sh] = late && form === 'small' ? [32, 32, 40, 8, 176, 176] : FRAMES[form]; // late: painted last, with smaller heads and in a softer light
         return memo('face' + id + form + RTG.HD, () => {
             if (!pictures.has(sheet)) return makeCanvas(w, h);
@@ -3364,7 +3489,7 @@
         AU: 'h:N1|jack:0,0,24,16|stars:W,3.6,12 24|stars:W,2.3,36 6,30 14,41 12,36 26,38.6 17', NZ: 'h:N1|jack:0,0,24,16|stars:W,3.1,36 6,30.5 14,41 12,36 25|stars:R,2,36 6,30.5 14,41 12,36 25',
         ZA: 'h:R5B5|zed:W,11|zed:G,6.4|tri:Y,19|tri:K,14', KE: 'h:K6W1R6W1G6|disc:M,24,16,7,10|disc:W,24,16,1.6,8|box:K,18,14,2,4|box:K,28,14,2,4', EG: 'h:R1W1K1|disc:A,24,16,3.4,4.6', ET: 'h:G1Y1R1|disc:B,24,16,8.4|stars:Y,6.4,24 16.6', NG: 'v:G1W1G1', MA: 'h:R1|stars:D,8,24 17|stars:R,4.4,24 17', SN: 'v:G1Y1R1|stars:G,5.4,24 16.6', GH: 'h:R1Y1G1|stars:K,5.8,24 16.6',
         JP: 'h:W1|disc:C,24,16,9.4', KR: 'h:W1|yin:|bars:8,7|bars:40,25|bars:40,7|bars:8,25', CN: 'h:R1|stars:Y,5,8 8.6|stars:Y,1.8,16 3.6,19 7,19 11.4,16 14.6', IN: 'h:O1W1G1|ring:N,24,16,3.9', NP: 'nepal:', MN: 'v:R1B1R1|box:Y,6,8,1.6,16|box:Y,9.4,14,1.6,10|disc:Y,8.4,11.6,2.2', KZ: 'h:S1|disc:Y,24,14,5.4|bird:Y|box:Y,2,0,2,32',
-        TR: 'h:R1|disc:W,18,16,8|disc:R,20.4,16,6.4|stars:W,4,29.4 16.4', GE: 'h:W1|box:R,21,0,6,32|box:R,0,13,48,6|plus:R,10.5,6.5|plus:R,37.5,6.5|plus:R,10.5,25.5|plus:R,37.5,25.5', LB: 'h:R1W2R1|cedar:G', SA: 'h:D1|sword:W', ID: 'h:R1W1', PH: 'h:B1R1|tri:W,25|disc:Y,8.4,16,3|stars:Y,1.8,2.8 4.4,2.8 27.8,20.6 16', TH: 'h:R1W1B2W1R1', VN: 'h:R1|stars:Y,9,24 17'
+        TR: 'h:R1|disc:W,18,16,8|disc:R,20.4,16,6.4|stars:W,4,29.4 16.4', GE: 'h:W1|box:R,21,0,6,32|box:R,0,13,48,6|plus:R,10.5,6.5|plus:R,37.5,6.5|plus:R,10.5,25.5|plus:R,37.5,25.5', LB: 'h:R1W2R1|cedar:G', SA: 'h:D1|sword:W', ID: 'h:R1W1', MC: 'h:R1W1', QA: 'h:M1|saw:W', PH: 'h:B1R1|tri:W,25|disc:Y,8.4,16,3|stars:Y,1.8,2.8 4.4,2.8 27.8,20.6 16', TH: 'h:R1W1B2W1R1', VN: 'h:R1|stars:Y,9,24 17'
     };
 
     const flagTools = (c) => {
@@ -3379,6 +3504,7 @@
             disc: (d) => { const [k, x, y, r, r2] = d.split(','); ink(k); c.beginPath(); c.ellipse(+x, +y, +r, +(r2 || r), 0, 0, 7); c.fill(); },
             ring: (d) => { const [k, x, y, r] = d.split(',').map((v, i) => i ? +v : v); ink(k); c.lineWidth = 0.9; c.beginPath(); c.arc(x, y, r, 0, 7); for (let n = 0; n < 12; n++) { c.moveTo(x, y); c.lineTo(x + Math.cos(n * Math.PI / 6) * r, y + Math.sin(n * Math.PI / 6) * r); } c.stroke(); },
             tri: (d) => { const [k, n] = d.split(','); ink(k); poly([[0, 0], [+n, 16], [0, 32]]); },
+            saw: (d) => { ink(d); const pts = [[0, 0]]; for (let n = 0; n < 9; n++) pts.push([13, n * 32 / 9], [19, (n + 0.5) * 32 / 9]); poly(pts.concat([[13, 32], [0, 32]])); },
             irt: (d) => { const [k, n] = d.split(','); ink(k); poly([[48, 0], [48 - n, 16], [48, 32]]); },
             x: (d) => { const [k, n] = d.split(','); ink(k); c.lineWidth = +n; c.beginPath(); c.moveTo(-3, -2); c.lineTo(51, 34); c.moveTo(51, -2); c.lineTo(-3, 34); c.stroke(); },
             zed: (d) => { const [k, n] = d.split(','); ink(k); c.lineWidth = +n; c.beginPath(); c.moveTo(-3, -4); c.lineTo(20, 16); c.lineTo(-3, 36); c.moveTo(18, 16); c.lineTo(50, 16); c.stroke(); },
@@ -4342,7 +4468,7 @@
     /** How a painted scene lies on a screen W wide: scale and top left corner in logical pixels. It always fills the screen. */
     function lie(name, W) {
         const { width: w, height: h } = pictures.get(name);
-        if (h === 640 && /^garage/.test(name)) { // the wheels stand at 176, and there the floor must be well under way; the desk hides what is below
+        if (h === 640 && /^(garage|kartbay)/.test(name)) { // the wheels stand at 176, and there the floor must be well under way; the desk hides what is below
             const k = Math.max(0.43, W / w);
             return { k, x: (W - w * k) * 0.3, y: 176 - (name === 'garage8' ? 484 : 508) * k };
         }
@@ -4355,10 +4481,10 @@
 
     /** The garage of a class, upright and in the dark, to lie behind the touch controls. False without a picture. */
     art.bay = (classId, canvas) => {
-        const name = 'garage' + classId, pic = pictures.get(name);
+        const kart = RTG.isKart(classId), name = kart ? 'kartbay' : 'garage' + classId, pic = pictures.get(name);
         if (!pic) return false;
         const { width: W, height: H } = canvas, ctx = canvas.getContext('2d'), k = Math.max(W / pic.width, H / pic.height);
-        const x = Math.max(W - pic.width * k, Math.min(0, W / 2 - pic.width * k * HEART[classId]));
+        const x = Math.max(W - pic.width * k, Math.min(0, W / 2 - pic.width * k * (kart ? 0.62 : HEART[classId])));
         ctx.imageSmoothingQuality = 'high';
         ctx.drawImage(pic, x, (H - pic.height * k) / 2, pic.width * k, pic.height * k);
         // A seam of shadow below the race, light in the middle, and dark where the buttons are.

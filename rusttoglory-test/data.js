@@ -7,6 +7,23 @@
     const RTG = root.RTG = root.RTG || {};
 
     RTG.TILE = 96;
+    // ------------------------------------------------------------------ THE LADDER
+    // Class ids and race numbers are saved, so they never move. A career climbs this list; what a championship is called on
+    // the screen (1 = junior karts, 2 = senior karts, 3 = folkrace ...) is its place in it.
+    // Nobody outside this block may count with three races or ten classes.
+    RTG.JUNIOR_KART = 10;
+    RTG.SENIOR_KART = 11;
+    RTG.LADDER = [RTG.JUNIOR_KART, RTG.SENIOR_KART, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
+    // Races per championship; every class that is not named has three. tracks.js needs one layout for each race.
+    const CUP_RACES = { 10: 5, 11: 3 };
+    RTG.isKart = function (classId) { return classId === RTG.JUNIOR_KART || classId === RTG.SENIOR_KART; };
+    RTG.raceCount = function (classId) { return CUP_RACES[classId] || 3; };
+    RTG.firstRace = function (classId) { let sum = 0; for (let id = 0; id < classId; id++) sum += RTG.raceCount(id); return sum; };
+    RTG.classOf = function (raceIndex) { let id = 0; while (id < RTG.LADDER.length - 1 && raceIndex >= RTG.firstRace(id + 1)) id++; return id; };
+    RTG.raceInCup = function (raceIndex) { return raceIndex - RTG.firstRace(RTG.classOf(raceIndex)); };
+    RTG.rankOf = function (classId) { return RTG.LADDER.indexOf(classId) + 1; };
+    RTG.classAbove = function (classId) { const id = RTG.LADDER[RTG.LADDER.indexOf(classId) + 1]; return id === undefined ? null : id; };
+    RTG.classBelow = function (classId) { const at = RTG.LADDER.indexOf(classId); return at > 0 ? RTG.LADDER[at - 1] : null; };
     RTG.POINTS = [10, 8, 6, 5, 4, 3, 2, 1];
     // Place needed in the table of a 3-race championship to move up a class.
     RTG.QUALIFY_PLACE = 3;
@@ -81,8 +98,8 @@
         // computer drivers: a beginner needs 1.4 times as long as an expert, so the first classes must leave room for that.
         // pace: share of the car's speed the ace and the slowest driver dare to use. clumsy: chance per bend that the slowest
         // one runs wide or spins; the ace has a quarter of it. band: tempo a rival gives up when far ahead of the best human.
-        acePace: [1, 0.98, 0.94, 0.87, 0.9, 0.92, 0.90, 0.91, 0.92, 0.95],
-        tailPace: [0.89, 0.89, 0.80, 0.57, 0.7, 0.70, 0.67, 0.61, 0.61, 0.67],
+        acePace: [1, 0.98, 0.94, 0.97, 0.97, 0.92, 0.90, 0.91, 0.92, 0.95],
+        tailPace: [0.89, 0.89, 0.80, 0.80, 0.80, 0.70, 0.67, 0.61, 0.61, 0.67],
         // How pace lies between the two, strong to weak. The third one is already beatable, so a place on the podium is open.
         paceSpread: [0, 0.2, 0.55, 0.65, 0.75, 0.87, 1],
         cupPace: [0, 0, 0.01],      // added in race 2 and 3 of a cup, when the player's first upgrades are on
@@ -92,7 +109,7 @@
         // best human (never above its own pace from the tables above), strong to weak. Accidents do not count, see MATCH in
         // ai.js. floor and limit: laps ahead of the player where a rival begins to give up tempo, and how much at most. The
         // front three hardly do, so whoever throws away ten seconds has lost the podium; the rest can be caught.
-        match: [[1.02, 0.99, 0.94, 0.92, 0.89, 0.86, 0.79], [1.02, 0.995, 0.96, 0.935, 0.91, 0.87, 0.80], [1.025, 0.994, 0.965, 0.94, 0.913, 0.873, 0.80]],
+        match: [[1.02, 0.99, 0.94, 0.92, 0.89, 0.86, 0.79], [1.02, 0.995, 0.96, 0.935, 0.91, 0.87, 0.80], [1.025, 0.994, 0.965, 0.94, 0.913, 0.873, 0.80], [1.035, 1.01, 0.98, 0.955, 0.925, 0.885, 0.81], [1.04, 1.015, 0.985, 0.96, 0.93, 0.89, 0.82]],
         floor: [0.05, 0.05, 0.05, 0.15, 0, -0.1, -0.2],
         limit: [0, 0, 0, 0.18, 0.18, 0.18, 0.18],
         // hold: what the front three come down to when a third of a lap further ahead, times the player's clean pace: enough for
@@ -102,13 +119,21 @@
         aceLift: [[2, 1, 1], [1, 1, 2], [-1, 0, 0]],
         // The player's pace as a share of an expert's lap (par, s, stock car). first: what is expected of somebody new. trust:
         // weight of the newest race. fade: pace a player loses when the car gets faster. tempo: a rival's tempo for a share of 1 (power 1.1).
-        learn: { par: [12.8, 16.6, 15.2, 16.2, 17.0, 17.7, 17.8, 21.5, 22.5], first: 0.64, trust: 0.6, fade: 0.03, tempo: 1.08 },
+        learn: { par: [12.8, 16.6, 15.2, 16.2, 17.0, 17.7, 17.8, 21.5, 22.5, 16.6, 17.8, 19.1, 20.5, 18.8, 23.5], first: 0.64, trust: 0.6, fade: 0.03, tempo: 1.08 },
         // EASY, NORMAL and HARD: added to pace, factor on clumsy and band, how much of the ease counts, added to match.
         // HARD promises no mercy, so nothing there may depend on how the player is doing.
         difficulty: [
-            { pace: -0.06, clumsy: 1.3, band: 1.3, ease: 1.2, match: -0.04 }, { pace: 0, clumsy: 1, band: 1, ease: 1, match: 0 }, { hard: true, ease: 0 }
+            { pace: -0.06, clumsy: 1.3, band: 1.3, ease: 1.2, match: -0.04 }, { pace: 0, clumsy: 1, band: 1, ease: 1, match: 0 }, { hard: true, ease: 0, skill: 0.13, pace: 0, clumsy: 0.4, band: 1, match: 0.04 }
         ],
         // Bad results make the rivals ease off, good ones take it back slowly. See RTG.nextEase. Per unit of ease:
+        // Go-karts: no money, no parts, no shots, and rivals who drive a clean, calm race. The numbers mean the same as in the
+        // tables above; the lists hold one value per slot, strong to weak, or per race.
+        karts: {
+            10: { aceSkill: 0.62, tailSkill: 0.24, acePace: 1, tailPace: 0.86, clumsy: 0.05, band: 0.2, pace: 3,
+                match: [1.0, 0.99, 0.985, 0.975, 0.945, 0.9, 0.8], race: [-0.005, 0, 0, 0.01, 0.01], first: 0.86, par: [36.1, 37.2, 39.2, 37.6, 40] },
+            11: { aceSkill: 0.66, tailSkill: 0.26, acePace: 1, tailPace: 0.86, clumsy: 0.05, band: 0.18, pace: 4,
+                match: [1.005, 1.0, 0.99, 0.975, 0.94, 0.89, 0.8], race: [-0.02, 0, 0], first: 0.86, par: [36.1, 34.6, 38.2] }
+        },
         ease: { max: 6, pace: 0.025, band: 0.02, match: 0.015, levels: 0.6, shots: 0.3, step: [-1, -0.6, -0.3, 0.4, 0.9, 1, 1.1, 1.2] }
     };
     RTG.TUNING = TUNING;
@@ -123,18 +148,18 @@
             base: { accel: 125, top: 172, grip: 500, brake: 210, turn: 3.5, mass: 1.0 }
         },
         {
-            id: 1, name: 'Rokkiralli', short: 'ROKKI', carName: 'Bare Knuckle', theme: 'farm', drive: 'rwd', len: 25, wid: 13, hit: [30, 15],
-            blurb: 'No glass, no carpet, no manners, just eight angry cylinders.',
+            id: 1, name: 'Demolition Derby', short: 'DERBY', carName: 'Bare Knuckle', theme: 'farm', drive: 'rwd', len: 25, wid: 13, hit: [31.5, 15],
+            blurb: 'No glass, two steel beams and a very bad temper.',
             base: { accel: 140, top: 190, grip: 545, brake: 230, turn: 3.6, mass: 1.1 }
         },
         {
-            id: 2, name: 'Dirt Autocross', short: 'AUTOX', carName: 'Alley Rat', theme: 'field', drive: 'fwd', len: 22, wid: 13, hit: [26, 13],
-            blurb: 'Low, loud and wanted in four car parks.',
+            id: 2, name: 'Autocross', short: 'AUTOX', carName: 'Alley Rat', theme: 'field', drive: 'fwd', len: 22, wid: 13, hit: [25, 14.5],
+            blurb: 'Small, loud, and the engine would not fit inside.',
             base: { accel: 158, top: 206, grip: 580, brake: 255, turn: 3.75, mass: 0.85 }
         },
         {
-            id: 3, name: 'Club Rallycross', short: 'CLUB RX', carName: 'Joker 16V', theme: 'club', drive: 'fwd', len: 24, wid: 13, hit: [29, 15],
-            blurb: 'A full cage, wide hips and a debt to match.',
+            id: 3, name: 'Rallycross', short: 'RALLY X', carName: 'Joker 16V', theme: 'club', drive: 'fwd', len: 24, wid: 13, hit: [25, 15],
+            blurb: 'A big wing, wide hips and a debt to match.',
             base: { accel: 176, top: 222, grip: 590, brake: 275, turn: 3.8, mass: 0.95 }
         },
         {
@@ -166,6 +191,16 @@
             id: 9, name: 'Desert Raid', short: 'RAID', carName: 'Dune Tyrant', theme: 'desert', drive: 'awd', len: 28, wid: 16, hit: [35, 16.5],
             blurb: 'Two tons of bad temper, built to flatten the horizon.',
             base: { accel: 280, top: 330, grip: 920, brake: 440, turn: 4.2, mass: 1.5 }
+        },
+        {
+            id: 10, name: 'Junior Karts', short: 'JUNIOR KART', carName: 'Pipe Dream', theme: 'farm', drive: 'rwd', len: 18, wid: 12, hit: [24, 16],
+            blurb: 'A pipe frame, four slicks and a seat beside the engine.',
+            base: { accel: 78, top: 111, grip: 330, brake: 150, turn: 2.6, mass: 0.8 }
+        },
+        {
+            id: 11, name: 'Senior Karts', short: 'SENIOR KART', carName: 'Loud Pipe', theme: 'farm', drive: 'rwd', len: 20, wid: 14, hit: [27, 18.5],
+            blurb: 'Wider, heavier and a lot louder.',
+            base: { accel: 88, top: 140, grip: 330, brake: 170, turn: 2.45, mass: 1.15 }
         }
     ];
 
@@ -176,13 +211,13 @@
     }
 
     function unit(classId) {
-        return TUNING.unit * Math.pow(TUNING.unitGrowth, classId);
+        return TUNING.unit * Math.pow(TUNING.unitGrowth, RTG.isKart(classId) ? 0 : classId);
     }
 
     function earlyPay(classId) { return TUNING.earlyPay[classId] || 1; }
 
     RTG.CLASSES.forEach(function (cls) {
-        const win = TUNING.winUnits[cls.id] * unit(cls.id);
+        const win = RTG.isKart(cls.id) ? 0 : TUNING.winUnits[cls.id] * unit(cls.id); // nobody is paid for driving karts
         const prizes = function (sum) { return TUNING.prizeShare.map(function (share) { return roundMoney(sum * share); }); };
         cls.prize = prizes(win * earlyPay(cls.id));
         cls.cupPrize = prizes(win); // in a tournament, where parts are sold in every class
@@ -242,7 +277,7 @@
     ];
 
     RTG.weaponsFor = function (classId) {
-        return RTG.WEAPONS.filter(function (weapon) { return classId >= weapon.unlockClass; })
+        return RTG.WEAPONS.filter(function (weapon) { return !RTG.isKart(classId) && classId >= weapon.unlockClass; })
             .map(function (weapon) { return weapon.id; });
     };
 
@@ -423,6 +458,8 @@
         ID: country('Indonesia', [['h', 'RW']]),
         PH: country('Philippines', [['h', 'BR'], ['wedge', 'W', 5], ['dots', 'Y', '1,3 1,4']]),
         TH: country('Thailand', [['h', 'RWWBBWWR']]),
+        MC: country('Monaco', [['h', 'RW']]),
+        QA: country('Qatar', [['fill', 'M'], ['box', 'W', 0, 0, 3, 8], ['dots', 'W', '3,1 3,3 3,5 3,7']]),
         VN: country('Vietnam', [['fill', 'R'], ['dots', 'Y', '5,2 6,2 4,3 5,3 6,3 7,3 5,4 6,4 4,5 7,5']])
     };
 
@@ -874,8 +911,234 @@
             quote: 'Left, right, left. It makes a pattern.', press: 'Every lap a new thread. The pattern is speed.',
             traitText: 'Weaves through the pack', trait: { surface: { dirt: 1.03 }, corner: 1.02 },
             look: { pic: 'gh-kwabena' }
+        },
+        // The go-kart class. Young, invented, always in a closed helmet and a full suit: no face is ever drawn.
+        {
+            id: 'k-milo', name: 'Milo Rask', country: 'DK', nick: 'Full Tank', skill: 0.95, aggression: 0.1, consistency: 0.9, color: 1, young: true,
+            likes: ['tyres', 'engine', 'gearbox', 'brakes'], arms: [], quote: 'See you at the finish!',
+            traitText: '', trait: {}, look: { helmet: 'band' }
+        },
+        {
+            id: 'k-luz', name: 'Luz Campos', country: 'PT', nick: 'Sunday', skill: 0.8, aggression: 0.1, consistency: 0.9, color: 2, young: true,
+            likes: ['tyres', 'engine', 'gearbox', 'brakes'], arms: [], quote: 'My brother built the engine. I hope it holds.',
+            traitText: '', trait: {}, look: { helmet: 'leaf' }
+        },
+        {
+            id: 'k-tilda', name: 'Tilda Ek', country: 'SE', nick: 'Fast Lane', skill: 0.72, aggression: 0.1, consistency: 0.9, color: 5, young: true,
+            likes: ['tyres', 'engine', 'gearbox', 'brakes'], arms: [], quote: 'I polished it. Now I have to drive it dirty.',
+            traitText: '', trait: {}, look: { helmet: 'sun' }
+        },
+        {
+            id: 'k-idris', name: 'Idris Bello', country: 'NG', nick: 'Quick Feet', skill: 0.66, aggression: 0.1, consistency: 0.9, color: 6, young: true,
+            likes: ['tyres', 'engine', 'gearbox', 'brakes'], arms: [], quote: 'Nice kart! Want to race?',
+            traitText: '', trait: {}, look: { helmet: 'stripes' }
+        },
+        {
+            id: 'k-noor', name: 'Noor Haddad', country: 'LB', nick: 'Spare Key', skill: 0.6, aggression: 0.1, consistency: 0.9, color: 7, young: true,
+            likes: ['tyres', 'engine', 'gearbox', 'brakes'], arms: [], quote: 'I found my gloves. Now I am ready.',
+            traitText: '', trait: {}, look: { helmet: 'split' }
+        },
+        {
+            id: 'k-pavel', name: 'Pavel Horak', country: 'CZ', nick: 'Glue', skill: 0.52, aggression: 0.1, consistency: 0.9, color: 4, young: true,
+            likes: ['tyres', 'engine', 'gearbox', 'brakes'], arms: [], quote: 'It is only a little loose. It is fine.',
+            traitText: '', trait: {}, look: { helmet: 'checks' }
+        },
+        {
+            id: 'k-robin', name: 'Robin Fairley', country: 'GB', nick: 'Drizzle', skill: 0.3, aggression: 0.1, consistency: 0.9, color: 3, young: true,
+            likes: ['tyres', 'engine', 'gearbox', 'brakes'], arms: [], quote: 'I am not last. I am just behind everybody.',
+            traitText: '', trait: {}, look: { helmet: 'umbrella' }
         }
     ];
+
+    // ------------------------------------------------------------------ NAMESAKES
+    // The regular rivals of a career. Only the names play with those of famous drivers; everything else is invented, and nothing in the
+    // game may sound like a claim about a real person (see `gently` in press.js). Each one takes over the seat of a driver from the list
+    // above, with skill, temper, habits and colour, so the races are the same as before.
+    // class, id, name, country, nick, seat, helmet (shell and two dyes, f = turned round, see art.js), quote,
+    // what they say just behind the player and just ahead (at most 42 letters), 1 = only a guest
+    const NAMESAKES = [
+        // class 1
+        [0, 'blig', 'Blig Stomqvist', 'SE', 'Sideways', 'lv-andris', '1wkcr:crab', 'Straight is only the way to the next bend.', 'You were quick. I was sideways.', 'I came past sideways. Did you see it?'],
+        [0, 'mouchele', 'Mouchèle Miton', 'FR', 'Full Send', 'gunnel', '4rtaw:rocket', 'I brake when the road ends.', 'A good fight. I want another one.', 'Good race. I still had a gear left.'],
+        [0, 'ralter', 'Ralter Wöhrl', 'DE', 'The Professor', 'colin', '7bgbw:owl', 'A quiet car is a slow car.', 'You found the good line. Well done.', 'Every corner has one line. I took it.'],
+        [0, 'vari', 'Vari Atanen', 'FI', 'Big Jump', 'pekka', '2ykcr:frog', 'If I see the sky, I am on the right road.', 'I jumped far. You drove far.', 'I landed in front of you. Good day.'],
+        [0, 'kuha', 'Kuha Jankkunen', 'FI', 'Coffee Break', 'bosse', '6sraw:mug', 'First coffee, then full speed.', 'You were fast. I had no coffee.', 'Good race. Now I need a coffee.'],
+        [0, 'simo', 'Simo Talonen', 'FI', 'Easy Does It', 'sixten', '8cgbw:snail', 'Why hurry? I will be there first.', 'I was relaxed. Maybe too relaxed.', 'I was relaxed all day. It works.'],
+        [0, 'biki', 'Biki Miasion', 'IT', 'Espresso', 'moa', '3kycr:moka', 'Small cup, big engine.', 'One more lap, and I catch you.', 'I kept it smooth. That was enough.'],
+        [0, 'alkku', 'Alkku Marén', 'FI', 'Loud Pedal', 'nz-aroha', '6omaw:drum', 'I have one pedal. It goes down.', 'You were better in the last corner.', 'I pressed the loud pedal. That is all.', 1],
+        // class 2
+        [1, 'mommi', 'Mommi Täkinen', 'FI', 'Four Laps More', 'viktor', '1vwbk:clover', 'I like winning. I do it again and again.', 'Today it was you. Next time it is me.', 'I found a little more speed than you.'],
+        [1, 'grarcus', 'Grarcus Mönholm', 'FI', 'Up In The Air', 'is-hekla', '5rtcw:plane', 'Up in the air you cannot brake anyway.', 'My big moment came one lap too late.', 'You were close. I felt it.'],
+        [1, 'audier', 'Audier Diriol', 'FR', 'Late Lights', 'ie-cormac', '7ktaw:lantern', 'I am never late. The finish is early.', 'You had a good rhythm today.', 'My rhythm was good. Yours is coming.'],
+        [1, 'hisolde', 'Hisolde Olderied', 'DE', 'Snow Plan', 'ee-liis', '2cbbw:snowflake', 'I bring a plan and a shovel.', 'My plan was good. Yours was better.', 'I had a plan, and it worked.'],
+        [1, 'enneth', 'Enneth Keriksson', 'SE', 'Mud Bath', 'gunnel', '5wock:boar', 'A clean car is a car that stood still.', 'Too little mud for me today.', 'More mud, more speed. Thank you.'],
+        [1, 'setter', 'Setter Polberg', 'NO', 'Showtime', 'pekka', '8bpaw:trumpet', 'Drive fast, and wave when you can.', 'What a show! You were great.', 'What a show! Did you like it?'],
+        [1, 'walcolm', 'Walcolm Milson', 'GB', 'Tool Box', 'bosse', '3sbbw:toolbox', 'I can fix it. I can also drive it.', 'Good drive. I look at my car now.', 'The car was good. I helped a little.'],
+        [1, 'henneth', 'Henneth Kansen', 'SE', 'Old Tricks', 'nz-aroha', '6pyck:fox', 'I know all the tricks. I made some of them.', 'I know a trick for the next time.', 'Experience is also horsepower.', 1],
+        [1, 'pilles', 'Pilles Ganizzi', 'FR', 'Tarmac Dream', 'ar-lautaro', '1owak:pillow', 'Wake me up when the road is smooth.', 'I dream of a smooth road. You flew.', 'Smooth hands, fast car. That is it.', 1],
+        // class 3
+        [2, 'himmy', 'Himmy Tansen', 'SE', 'Gap Finder', 'us-wade', '4psbw:mouse', 'I look for gaps. I am good at finding them.', 'You closed the door well. I saw it.', 'I saw a gap, and I took it.'],
+        [2, 'hevin', 'Hevin Kansen', 'SE', 'Next Lap', 'jm-shanelle', '7yrck:stopwatch', 'This lap was fast. The next one is faster.', 'You were faster. I need one more lap.', 'I saved my best lap for the end.'],
+        [2, 'griclas', 'Griclas Nönholm', 'FI', 'Quiet Start', 'dolores', '2ctaw:hedgehog', 'I say little. My engine says a lot.', 'Good start from you. I need one, too.', 'My start was good. I liked it.'],
+        [2, 'lara', 'Lara Kandersson', 'SE', 'First Row', 'za-lwazi', '5mcbw:bee', 'If there is a gap, I am already in it.', 'One more lap, and we would see.', 'I had fun out there. You, too?'],
+        [2, 'schimo', 'Schimo Teider', 'DE', 'Long Straight', 'kz-arman', '8vocw:greyhound', 'A good lap starts with a good corner.', 'You had the better corners. Good race.', 'My corners were good today. I like that.'],
+        [2, 'manton', 'Manton Arklund', 'SE', 'Northern Light', 'ph-dante', '3syak:polarbear', 'Up north we brake in spring.', 'You were strong on the last lap.', 'I was strong on the last lap.'],
+        [2, 'banis', 'Banis Jaumanis', 'LV', 'Buggy Man', 'bosse', '7ombw:beetle', 'Small car, big plans.', 'My car was small. My plans were big.', 'Small car, big smile today.'],
+        [2, 'lobin', 'Lobin Rarsson', 'SE', 'Launch Button', 'et-selam', '1gccw:robin', 'The first corner is my favourite.', 'The first corner was mine. Then you came.', 'I love the first corner. And the last.', 1],
+        // class 4
+        [3, 'krohan', 'Krohan Jistoffersson', 'SE', 'Trophy Shelf', 'viktor', '4ktaw:trophy', 'My shelf is full. I will buy another one.', 'Good race. You made me work hard.', 'You are getting closer. I like that.'],
+        [3, 'ekias', 'Ekias Mattström', 'SE', 'Any Car', 'kr-dohyun', '7wkbr:moose', 'Give me four wheels, and I am happy.', 'You were quick. I take my hat off.', 'New day, new car, same smile.'],
+        [3, 'bandreas', 'Bandreas Akkerud', 'NO', 'Party Mode', 'hu-emese', '2tscw:disco', 'I dance on the pedals.', 'You danced better today.', 'I danced on the pedals. You saw it.'],
+        [3, 'hoomas', 'Hoomas Teikkinen', 'FI', 'Early Bird', 'nl-femke', '5mgaw:rooster', 'I am on the gas before the light.', 'My start was good. Your race was better.', 'I went early on the gas. It helped.'],
+        [3, 'pravis', 'Pravis Tastrana', 'US', 'Extra Loud', 'otto', '8pcbw:guitar', 'Fun first. Fast is also fun.', 'I had a great time back there.', 'I had a great time. Let us go again.'],
+        [3, 'fanner', 'Fanner Toust', 'US', 'Camera Car', 'be-joris', '3brcw:camera', 'Drive it like the camera is running.', 'Great move. I hope they filmed it.', 'I hope they filmed that lap.'],
+        [3, 'diam', 'Diam Loran', 'GB', 'Sideways Ltd', 'baptiste', '6ymak:lobster', 'I came to drive sideways.', 'You went straight. That was clever.', 'Sideways can be fast. You saw it.'],
+        [3, 'spott', 'Spott Sceed', 'US', 'Oval Office', 'pt-duarte', '1ctbw:eagle', 'I turn left. I also turn right now.', 'You found some speed there. Nice.', 'I looked for speed, and I found it.', 1],
+        // class 5
+        [4, 'bjed', 'Bjed Thörk', 'SE', 'World Tour', 'nkechi', '4vmcw:suitcase', 'I travel light. One bag, one helmet.', 'Good drive. I will study it tonight.', 'I liked that race. It had everything.'],
+        [4, 'rydard', 'Rydard Rickell', 'SE', 'Old School', 'gr-danae', '7rwak:record', 'Smooth in, smooth out, coffee.', 'Smooth drive from you today.', 'Smooth in, smooth out. It still works.'],
+        [4, 'dobert', 'Dobert Rahlgren', 'SE', 'Green Light', 'vn-quang', '2grbw:turtle', 'I start slowly. Only at breakfast.', 'You had the better last sector.', 'I saved my tyres for the end.'],
+        [4, 'gichard', 'Gichard Röransson', 'SE', 'Rear Drive', 'otto', '5wrck:beaver', 'I steer with my right foot.', 'My rear tyres wanted a rest. Good race.', 'I steered with my right foot. Fun.'],
+        [4, 'kikaela', 'Kikaela Mottulinsky', 'SE', 'Late Entry', 'pl-kalina', '8traw:alarm', 'Braking point? I passed it.', 'You held your line. Respect.', 'I braked late. It was the plan.'],
+        [4, 'kemma', 'Kemma Imiläinen', 'FI', 'Water Proof', 'gh-kwabena', '3scbw:seal', 'Road, ice or water, I bring speed.', 'You were strong. I had to push.', 'I pushed on every lap. It was worth it.'],
+        [4, 'ekdrik', 'Ekdrik Freblom', 'SE', 'Long Memory', 'cu-yoel', '6ktcw:elephant', 'I know every bump by its first name.', 'I know this road. You know it better.', 'I know every bump here. It helps.'],
+        [4, 'rommy', 'Rommy Tustad', 'NO', 'Both Sides', 'lt-milda', '1cpaw:reindeer', 'Asphalt or gravel, I bring both shoes.', 'I had the wrong shoes on today.', 'I had the right shoes on today.', 1],
+        // class 6
+        [5, 'sash', 'Sash Utton', 'GB', 'Last To First', 'jp-akane', '4wrbk:hare', 'I like to start last. More cars to pass.', 'Good job. You left me nobody to pass.', 'I passed a few cars. You were one.'],
+        [5, 'plason', 'Plason Jato', 'GB', 'One More', 'viktor', '7ypck:squirrel', 'One more win. Then maybe one more.', 'You earned that. I want one more race.', 'One more place for me. Thank you.'],
+        [5, 'tolin', 'Tolin Curkington', 'GB', 'Soft Hands', 'br-jaciara', '3tsaw:swan', 'Be kind to the car, and it is kind to you.', 'You were kind to your car today.', 'I was kind to my car. It was fast.'],
+        [5, 'natt', 'Natt Meal', 'GB', 'Second Helping', 'nkechi', '5spbw:sausage', 'I never race on an empty stomach.', 'You were hungry today. Good race.', 'I had a big breakfast. It helped.'],
+        [5, 'shordon', 'Shordon Gedden', 'GB', 'Front Drive', 'ua-taras', '1bpcw:badger', 'The front wheels do all the work.', 'My front tyres say hello. Well done.', 'My front tyres did a great job.'],
+        [5, 'hob', 'Hob Ruff', 'GB', 'Hot Plate', 'tr-elif', '3rwak:flame', 'I am best when it gets hot.', 'It got hot out there. Good fight.', 'It got hot. I like it hot.'],
+        [5, 'pandy', 'Pandy Riaulx', 'GB', 'Island Life', 'th-malee', '6gsbw:star', 'I grew up on an island. I turn early.', 'I ran out of road. You did not.', 'A short road, a fast car. Lovely.'],
+        [5, 'tabriele', 'Tabriele Garquini', 'IT', 'Fresh Tyres', 'lb-yasmine', '1kccw:pizza', 'I learn something in every race.', 'Bravo! That was a very good race.', 'New tyres, old tricks. It works.', 1],
+        [5, 'myvan', 'Myvan Uller', 'FR', 'Ice Racer', 'pt-duarte', '4pwak:penguin', 'In winter I race on ice. It is warmer.', 'A clean fight. I enjoyed it.', 'I waited for one gap. It came.', 1],
+        // class 7
+        [6, 'ralle', 'Ralle Kovanperä', 'FI', 'Too Early', 'iron', '7tobw:wolf', 'I go early. The road can catch up.', 'You were great. I go and practise.', 'It felt easy today. Sorry.'],
+        [6, 'obastien', 'Obastien Ségier', 'FR', 'Day Trip', 'np-pasang', '2ogcw:backpack', 'I pack light. One helmet, one plan.', 'You were better today. I come back.', 'A nice day out. I liked the result.'],
+        [6, 'lebastien', 'Lébastien Soeb', 'FR', 'Again', 'co-valeria', '5kraw:lemon', 'Once more. Then once more again.', 'Good race. I will try it again.', 'I did it again. I like again.'],
+        [6, 'soliver', 'Soliver Olberg', 'SE', 'Fast Forward', 'rocco', '8gybk:falcon', 'I have one speed. It is this one.', 'I gave everything. You gave more.', 'Wow! What a race! Again, please!'],
+        [6, 'nierry', 'Nierry Theuville', 'BE', 'One Tenth', 'ro-horia', '3vgcw:waffle', 'I look for one tenth in every bend.', 'You found one tenth more than me.', 'I found one tenth more than you.'],
+        [6, 'tott', 'Tott Änak', 'EE', 'Few Words', 'ge-levan', '6wvak:raven', 'Yes. Fast.', 'You were faster. That is all.', 'It was okay.'],
+        [6, 'evfyn', 'Evfyn Elans', 'GB', 'Good Notes', 'pe-amaru', '1csbw:dragon', 'I write it down, and then I go flat out.', 'My notes said flat. You were flatter.', 'My notes were right today.'],
+        [6, 'tolly', 'Tolly Maylor', 'AU', 'Red Road', 'cz-radek', '4skcw:kangaroo', 'If it has dust, I can drive on it.', 'Good on you. That was fast.', 'Good fun. I would do it again now.', 1],
+        [6, 'tasser', 'Tasser Al-Nattiyah', 'QA', 'Sand Glass', 'in-kavya', '7rgaw:camel', 'I know every dune. They keep moving.', 'You drove a clever race today.', 'I took my time, and I was faster.', 1],
+        [6, 'katsamoto', 'Katsamoto Takuta', 'JP', 'Snow Shoes', 'et-selam', '2bobw:crane', 'Full speed, then a small bow.', 'You were very fast. I will learn.', 'A good day. My team did great work.', 1],
+        // class 8
+        [7, 'sakuma', 'Sakuma Tato', 'JP', 'First Try', 'iron', '5sbcw:koi', 'If I do not try, I do not know.', 'I tried. You were too quick.', 'I tried it, and it worked.'],
+        [7, 'ercus', 'Ercus Maricsson', 'SE', 'Milk Run', 'aino', '8vgaw:milk', 'Left, left, left and a glass of milk.', 'You had a good exit there. Nice.', 'I had a good exit. That was it.'],
+        [7, 'barrens', 'Barrens Rubichello', 'BR', 'Sunday Smile', 'viktor', '3ymbk:toucan', 'I still smile on every start line.', 'You made me smile. Great race.', 'I smiled the whole last lap.'],
+        [7, 'davard', 'Davard Coulthid', 'GB', 'Good Evening', 'ca-harper', '6oscw:thistle', 'I drive first. I talk about it later.', 'I will have a lot to say about that.', 'I will talk about this one all evening.'],
+        [7, 'keikki', 'Keikki Hovalainen', 'FI', 'Polite Pass', 'is-hekla', '1gvaw:bowler', 'Excuse me, I would like to pass.', 'You passed me nicely. Thank you.', 'I passed you as nicely as I could.'],
+        [7, 'catiana', 'Catiana Talderón', 'CO', 'High Altitude', 'lv-andris', '4cwbk:balloon', 'I come from high up. I like the top.', 'I was close. I will be closer.', 'I kept calm, and it paid.'],
+        [7, 'jofan', 'Jofan Stehansson', 'SE', 'Fine Line', 'moa', '7mocw:brush', 'I draw my line with tyres.', 'A nice line. You were in front of it.', 'I drew a good line today.'],
+        [7, 'trarno', 'Trarno Julli', 'IT', 'Slow Cooking', 'nz-aroha', '2psaw:soup', 'A good lap needs time, like soup.', 'I had one very good lap. You had more.', 'One fast lap, then one more.', 1],
+        [7, 'berhard', 'Berhard Gerger', 'AT', 'Good Joke', 'lb-yasmine', '5kybr:duck', 'A good joke is worth one tenth.', 'I laughed too long on the last lap.', 'I told a joke on the last lap. It worked.', 1],
+        // class 9
+        [8, 'vebastian', 'Vebastian Settel', 'DE', 'Name Tag', 'iron', '8kmcw:sunflower', 'I name my cars. This one is Karin.', 'Karin and I will be back.', 'Karin was very fast today.'],
+        [8, 'raimi', 'Räimi Kikkönen', 'FI', 'Hello', 'aino', '3obaw:icecream', 'Yes. No. Can I go now?', 'It was okay. You were faster.', 'It was okay. Can I go now?'],
+        [8, 'hika', 'Hika Mäkkinen', 'FI', 'Flying Start', 'viktor', '6rybk:compass', 'I think about it. Then I do it.', 'I thought too long about that pass.', 'I waited, and then I went.'],
+        [8, 'wark', 'Wark Mebber', 'AU', 'Straight Talk', 'at-severin', '1wock:crocodile', 'Say it straight, drive it straight.', 'Fair and square, mate. Good race.', 'Not bad. I will take that one.'],
+        [8, 'rico', 'Rico Nosberg', 'DE', 'Home Work', 'ch-seraina', '4mraw:apple', 'I did my homework twice.', 'You did better homework than me.', 'I did my homework. It helped.'],
+        [8, 'benson', 'Benson Jutton', 'GB', 'Smooth Butter', 'mei', '7cwbk:butter', 'Slowly turn the wheel, quickly go home.', 'Very smooth. I liked watching it.', 'I hardly turned the wheel. Lovely.'],
+        [8, 'muan', 'Muan Pablo Jontoya', 'CO', 'Hot Sauce', 'pekka', '2gccw:chili', 'I add hot sauce to everything.', 'You had more hot sauce today.', 'I passed where nobody passes. Fun.'],
+        [8, 'melipe', 'Melipe Fassa', 'BR', 'Full Heart', 'cz-radek', '5tcaw:parrot', 'Every lap is a small party.', 'A great fight. My heart is still fast.', 'My heart is still fast. What a race!', 1],
+        [8, 'chamie', 'Chamie Jadwick', 'GB', 'Triple Knot', 'id-ayu', '8ptbw:cactus', 'I tie my shoes, and then I win.', 'I was close. I will look at the data.', 'A clean race. I am happy with it.', 1],
+        // class 10
+        [9, 'vax', 'Vax Merstappen', 'NL', 'No Lifting', 'zahra', '1xxcw:', 'Is this the fast line? Good. I made it.', 'You had more speed. I want it back.', 'Simply decent.'],
+        [9, 'nando', 'Nando Lorris', 'GB', 'Last Laugh', 'sa-faris', '8udaw:laugh', 'If I laugh on the grid, I am ready.', 'That was good. I have to say it.', 'I am as surprised as you. Great day!'],
+        [9, 'hewis', 'Hewis Lamilton', 'GB', 'Later Still', 'ke-akinyi', '1enbk:crown', 'I brake later. Then a little later.', 'What a drive. You worked for that.', 'My team did a great job today.'],
+        [9, 'vance', 'Vance Boll', 'CA', 'Scenic Route', 'cl-rayen', '2kicr:umbrella', 'I think P8 suits me.', 'I saw every corner today. Some twice.', 'A lovely day. The plan is working.'],
+        [9, 'alernando', 'Alernando Fonso', 'ES', 'Chess Clock', 'viktor', '3duaw:pawn', 'I had a plan for your plan.', 'All part of my plan for next time.', 'I planned this on lap one.'],
+        [9, 'poscar', 'Poscar Iastri', 'AU', 'Low Pulse', 'mn-sarnai', '7nebk:koala', 'I am very excited. You cannot see it.', 'Good race. I am not angry. Look at me.', 'I am very happy. This is my happy face.'],
+        [9, 'baltteri', 'Baltteri Vottas', 'FI', 'Cool Bell', 'au-angus', '6mocw:bell', 'I ring my bell before I pass.', 'You were quick. I rang my bell.', 'I rang my bell, and I passed.'],
+        [9, 'sarlos', 'Sarlos Cainz', 'ES', 'Silk Road', 'mx-mateo', '2twak:iron', 'Smooth hands, loud engine.', 'You were smoother than me today.', 'Smooth from start to finish.', 1],
+        [9, 'percio', 'Percio Sérez', 'MX', 'Tyre Whisper', 'sn-awa', '5rwbk:heart', 'I talk to my tyres. They listen.', 'My tyres told me to let you go.', 'My tyres liked this race.', 1],
+        [9, 'hico', 'Hico Nülkenberg', 'DE', 'On Call', 'eg-tarek', '4syck:phone', 'Call me. I can be there in one hour.', 'You drove well. I will call you.', 'I had the phone off and drove.', 1],
+        [9, 'gierre', 'Gierre Pasly', 'FR', 'Sunday Suit', 'sn-awa', '8woak:bowtie', 'A good race needs good shoes.', 'I was close. My shoes were perfect.', 'Good race, good shoes, good day.', 1],
+        [9, 'larles', 'Larles Checlerc', 'MC', 'High Note', 'eg-tarek', '4lqbk:piano', 'Listen to the tyres. They sing.', 'I gave everything. You were great.', 'I hit every note today.', 1],
+        [9, 'alexander', 'Alexander Labon', 'TH', 'Smooth Mango', 'mx-mateo', '1pmcw:cat', 'I wait, I smile, and then I pass.', 'Good fight! You had the better lap.', 'A nice, calm drive. I liked that.', 1],
+        [9, 'arvid', 'Arvid Bladlind', 'GB', 'New Kid', 'mx-mateo', '3omaw:pencil', 'I learn a corner once. Then I go.', 'I learned a lot behind you today.', 'One more lesson done. That was fun.', 1],
+        [9, 'boliver', 'Boliver Earman', 'GB', 'Bear Hug', 'sn-awa', '6wrbk:bear', 'I hug the kerbs, not the walls.', 'You were strong. I will be back.', 'A big hug for my whole team!', 1],
+        [9, 'reorge', 'Reorge Gussell', 'GB', 'Chart Two', 'eg-tarek', '5qlck:chart', 'I have a chart that explains it.', 'The chart says you were faster. Hm.', 'As the chart said. Page two.', 1],
+        [9, 'kandrea', 'Kandrea Antimelli', 'IT', 'After You', 'eg-tarek', '7twak:tophat', 'I pass, and then I say thank you.', 'That was a nice pass. Thank you.', 'Sorry. I had to pass. Good race!', 1],
+        [9, 'hisack', 'Hisack Adjar', 'FR', 'Engine Talk', 'mx-mateo', '5srbw:bubble', 'I shout at my car. It is a good car.', 'I had a long talk with my car.', 'The car and I are friends again.', 1],
+        [9, 'canco', 'Canco Frolapinto', 'AR', 'Loud Corner', 'sn-awa', '4mbcw:megaphone', 'Listen! That is only my first lap.', 'Did you hear the fans? I did.', 'The fans were loud. I was quick, too.', 1],
+        [9, 'liam', 'Liam Lawsome', 'NZ', 'Elbow Room', 'eg-tarek', '2okaw:kiwi', 'I smile. I do not move over.', 'Good fight. My elbows are tired.', 'A close one! I smiled the whole way.', 1],
+        [9, 'babriel', 'Babriel Gortoleto', 'BR', 'Last Lap', 'mx-mateo', '1gybk:moon', 'Ask me on the last lap.', 'I had one more lap in me.', 'I was quiet. Then I was in front.', 1],
+        [9, 'osteban', 'Osteban Econ', 'FR', 'Same Garage', 'sn-awa', '6pkcw:signpost', 'I race everybody. My teammate twice.', 'You were hard to pass. Like a teammate.', 'I raced you like my own teammate.', 1]
+    ];
+    NAMESAKES.forEach(function (row) {
+        const seat = RTG.DRIVERS.find(function (driver) { return driver.id === row[5]; });
+        RTG.DRIVERS.push({
+            id: row[1], name: row[2], country: row[3], nick: row[4], skill: seat.skill, aggression: seat.aggression, consistency: seat.consistency,
+            color: seat.color, likes: seat.likes, arms: seat.arms, quote: row[7], traitText: seat.traitText, trait: seat.trait,
+            look: { pic: row[1], helmet: row[6] }, talk: [row[8], row[9]], seat: seat.id, namesake: row[0], guest: row[10] === 1
+        });
+    });
+    // How the drivers of the large top class drive, where the seat does not say it.
+    const HABITS = {
+        reorge: { aggression: 0.35, consistency: 0.9, traitText: 'Has a chart for every corner', trait: { surface: { asphalt: 1.02 }, clean: 1.04 } },
+        kandrea: { aggression: 0.3, consistency: 0.7, traitText: 'Quick, and polite after every pass', trait: { surface: { asphalt: 1.02 }, corner: 1.03, clean: 0.98 } },
+        hisack: { aggression: 0.55, consistency: 0.6, traitText: 'Talks to the car, loudly', trait: { surface: { asphalt: 1.02 }, corner: 1.03, clean: 0.96 } },
+        canco: { aggression: 0.5, consistency: 0.6, traitText: 'The loudest fans of all', trait: { surface: { asphalt: 1.02 }, late: 0.99 } },
+        liam: { aggression: 0.85, consistency: 0.6, traitText: 'Elbows out, big smile', trait: { surface: { asphalt: 1.02 }, clean: 0.97 } },
+        babriel: { aggression: 0.3, consistency: 0.8, traitText: 'Quiet until the last lap', trait: { surface: { asphalt: 1.02 }, late: 1.04 } },
+        osteban: { aggression: 0.7, consistency: 0.75, traitText: 'Races the teammate hardest', trait: { surface: { asphalt: 1.02 }, late: 1.02 } }
+    };
+    RTG.DRIVERS.forEach(function (driver) { Object.assign(driver, HABITS[driver.id]); });
+    RTG.DRIVERS.find(function (driver) { return driver.id === 'vax'; }).number = 69;    // painted on the helmet, too: nobody else on that grid has it
+    // The top class. teams: two drivers each. mates: one of them is chosen by the player. wildcards: one more car, another driver every
+    // championship; the mates who were not chosen are wildcards, too.
+    // RTG.opponents(..., { grid: 11, mate: id }) gives ten rivals: the four teams, the mate and a wildcard. Without grid it stays at seven.
+    RTG.TEAMS = {
+        classId: 9, grid: 11,
+        list: [
+            { id: 'obsidian', name: 'Obsidian', drivers: ['vax', 'vance'], colors: ['#1b1c22', '#d6e6f4'] },
+            { id: 'voltara', name: 'Voltara', drivers: ['hewis', 'poscar'], colors: ['#166eff', '#d4ee22'] },
+            { id: 'copperhead', name: 'Copperhead', drivers: ['nando', 'alernando'], colors: ['#c86c38', '#125236'] },
+            { id: 'velvet', name: 'Velvet Hammer', drivers: ['reorge', 'larles'], colors: ['#4c2278', '#c4cad4'] }
+        ],
+        mates: ['baltteri', 'sarlos', 'percio'],
+        wildcards: ['gierre', 'alexander', 'boliver', 'hico', 'arvid', 'kandrea', 'hisack', 'canco', 'liam', 'babriel', 'osteban']
+    };
+
+    // Vance Boll, the one everybody beats (team/race/BOLL.md): always last, always proud, always liked. Brakes early, runs wide and spins.
+    // slow: the most this driver ever gets of what the grid place would give (clumsy: the least), late: s asleep at the lights.
+    // Only driving and results are ever joked about: nothing about body, brains, health, family, money or the seat.
+    // record: what the driver card shows. Every race of the career counts; a win in the rain makes it two, once.
+    // lines, at most 42 letters each: last (8th), lapped, spin, rain, ahead (in front of somebody at last), start (on the grid).
+    RTG.BOLL = {
+        id: 'vance', races: 100, wins: 1, why: 'It rained.',
+        lines: {
+            last: ['Top {size} again.', 'I think P{last} suits me.', 'I had the best view of everybody.', 'Nobody was behind me. Very calm.', 'I saved the car for next time.'],
+            lapped: ['I had the leaders behind me.', 'We all met twice. Nice people.', 'I waved. Two of them waved back.', 'My race is shorter. I save fuel.'],
+            spin: ['I wanted to see the whole track.', 'The corner was there. I was not.', 'A full turn. Not many do that.', 'I had to check what was behind me.', 'The grass is very well kept here.'],
+            rain: ['Is it raining? Then I have a plan.', 'I like rain. It likes me. Once.', 'I brought my umbrella. Just in case.'],
+            wet: ['I told you about the umbrella.', 'The rain found me again.', 'Everybody else was so careful today.'],   // after a race in rain, with a good place
+            ahead: ['Did you see that? Please say yes.', 'I need a bigger shelf at home.', 'I called everybody. Twice.', 'I will frame these gloves.'],
+            start: ['Every car has a place. I am ready.', 'I like the start. We are all together.']
+        },
+        // What the teammate says about it: about driving and results, never cruel.
+        mate: { id: 'vax', lines: ['We share a garage. Not a pace.', 'The cars are the same. The laps are not.', 'I see Vance twice in a race. That is nice.', 'I test the asphalt. Vance tests the grass.',
+            'Vance brakes early. I have time to wave.', 'I read the data. It was a long lap.', 'First and last. We see the whole race.', 'When it rains, I ask Vance.'], wet: ['It will be dry next week.', 'It rains again soon, they say.'] },
+        // A reporter who cannot believe it, and the line for the grid screen of a wet race.
+        surprised: 'I cleaned my glasses twice.', grid: 'RAIN. BOLL IS SMILING.'
+    };
+    // The driver card. races: how many races this career has seen, won: has Boll won one of them?
+    RTG.bollRecord = function (races, won) { return { races: RTG.BOLL.races + Math.max(0, Math.floor(Number(races) || 0)), wins: RTG.BOLL.wins + (won ? 1 : 0), why: RTG.BOLL.why }; };
+    // One line of a kind. The same number gives the same line, so that a reload changes nothing.
+    // cars: how many are in the race.
+    RTG.bollSays = function (kind, n, cars) {
+        const list = RTG.BOLL.lines[kind] || RTG.BOLL.lines.last;
+        return list[Math.abs(Math.floor(Number(n) || 0)) % list.length].replace('{size}', cars === 11 ? 'eleven' : 'eight').replace('{last}', String(cars === 11 ? 11 : 8));
+    };
+    RTG.bollMate = function (n, wet) { const list = wet ? RTG.BOLL.mate.wet : RTG.BOLL.mate.lines; return list[Math.abs(Math.floor(Number(n) || 0)) % list.length]; };
+    Object.assign(RTG.DRIVERS.find(function (driver) { return driver.id === RTG.BOLL.id; }), {
+        skill: 0.2, aggression: 0.1, consistency: 0.1, traitText: 'Knows every run-off area',
+        trait: { surface: {}, weather: { rain: 1.05 } },
+        slow: { skill: 0.2, pace: 0.8, clumsy: 0.3, match: 0.8, late: 0.9 }
+    });
 
     const DRIVER_BY_ID = {};
     RTG.DRIVERS.forEach(function (driver) {
@@ -899,7 +1162,9 @@
         ['iron', 'np-pasang', 'co-valeria', 'rocco', 'ro-horia', 'ge-levan', 'pe-amaru'],
         ['iron', 'aino', 'viktor', 'ca-harper', 'is-hekla', 'lv-andris', 'moa'],
         ['iron', 'aino', 'viktor', 'at-severin', 'ch-seraina', 'mei', 'pekka'],
-        ['zahra', 'sa-faris', 'ke-akinyi', 'cl-rayen', 'viktor', 'mn-sarnai', 'au-angus']
+        ['zahra', 'sa-faris', 'ke-akinyi', 'cl-rayen', 'viktor', 'mn-sarnai', 'au-angus'],
+        ['k-milo', 'k-luz', 'k-tilda', 'k-idris', 'k-noor', 'k-pavel', 'k-robin'], // young, and only ever seen in a helmet
+        ['k-milo', 'k-luz', 'k-tilda', 'k-idris', 'k-noor', 'k-pavel', 'k-robin']
     ];
     // When a cup is run again, one midfield seat goes to a guest, so that a retry is not quite the same race.
     const GUESTS = [
@@ -907,11 +1172,35 @@
         ['mx-mateo', 'lt-milda', 'sn-awa'], ['id-ayu', 'lb-yasmine', 'pt-duarte'], ['et-selam', 'cz-radek', 'in-kavya'],
         ['lb-yasmine', 'nz-aroha'], ['id-ayu', 'cz-radek'], ['eg-tarek', 'mx-mateo', 'sn-awa']
     ];
+    // Today's careers: the namesakes of the class in the same seats, and guests from both lists, each as strong as the guest above.
+    const STARS = CASTS.map(function (cast, classId) {
+        return cast.map(function (id) {
+            return (RTG.DRIVERS.find(function (driver) { return driver.namesake === classId && !driver.guest && driver.seat === id; }) || { id: id }).id; // the karts keep their young drivers
+        });
+    });
+    const STAR_GUESTS = [
+        ['lt-milda', 'alkku'],
+        ['ar-lautaro', 'henneth', 'pilles', 'nz-aroha'],
+        ['ar-lautaro', 'lobin'],
+        ['in-kavya', 'spott', 'cz-radek'],
+        ['mx-mateo', 'rommy', 'sn-awa'],
+        ['id-ayu', 'tabriele', 'myvan'],
+        ['katsamoto', 'tolly', 'tasser', 'et-selam', 'cz-radek', 'in-kavya'],
+        ['lb-yasmine', 'trarno', 'berhard', 'nz-aroha'],
+        ['id-ayu', 'melipe', 'chamie', 'cz-radek'],
+        ['larles', 'sarlos', 'percio', 'hico', 'alexander', 'gierre', 'reorge', 'arvid', 'boliver', 'kandrea', 'hisack', 'canco', 'liam', 'babriel', 'osteban']
+    ];
+    // Was this championship (its table, by driver id) begun before the namesakes came? Then its drivers stay to the end of it.
+    // A table of today has one guest at most without a namesake's name.
+    RTG.oldField = function (cup) {
+        return Object.keys(cup || {}).filter(function (id) { return DRIVER_BY_ID[id] && !DRIVER_BY_ID[id].seat; }).length > 1;
+    };
+
     // What the tracks of each class are made of, as shares. Drivers who are at home there do a little better.
     const GROUND = [
         { gravel: 0.8, dirt: 0.2 }, { dirt: 0.45, gravel: 0.35, mud: 0.2 }, { dirt: 0.8, gravel: 0.2 }, { asphalt: 0.45, gravel: 0.55 },
         { asphalt: 1 }, { asphalt: 0.5, gravel: 0.4, dirt: 0.1 }, { asphalt: 1 }, { snow: 0.55, gravel: 0.35, ice: 0.1 },
-        { snow: 0.5, asphalt: 0.35, ice: 0.15 }, { rock: 0.55, sand: 0.45 }
+        { snow: 0.5, asphalt: 0.35, ice: 0.15 }, { rock: 0.55, sand: 0.45 }, { asphalt: 1 }, { asphalt: 1 }
     ];
 
     // ------------------------------------------------------------------ OPPONENTS
@@ -930,22 +1219,34 @@
         return fit * (classId === 6 ? driver.trait.climb : 1);
     }
 
-    // The seven rivals of a career cup, or seven drawn from the whole world when a number is given for that.
-    function pickCast(classId, attempt, worldSeed) {
+    // The seven rivals of a career cup, or seven drawn from the whole world when a number is given for that: four namesakes of the
+    // class and three others. old: the cast from before the namesakes.
+    function pickCast(classId, attempt, worldSeed, old) {
         if (worldSeed !== undefined && worldSeed !== null) {
             const seed = Math.floor(Number(worldSeed)) || 0;
-            return RTG.DRIVERS.map(function (driver, index) {
+            const drawn = RTG.DRIVERS.map(function (driver, index) {
                 // Mostly luck, with a better chance on home ground.
                 return { driver: driver, draw: noise(seed, index + 1000) + (homeGround(driver, classId) - 1) * 6 };
-            }).sort(function (a, b) { return b.draw - a.draw; }).slice(0, 7).map(function (row) { return row.driver; });
+            }).sort(function (a, b) { return b.draw - a.draw; }).map(function (row) { return row.driver; });
+            if (RTG.isKart(classId)) return drawn.filter(function (driver) { return driver.young; }).slice(0, 7); // young drivers race karts only, and nobody else does
+            return drawn.filter(function (driver) { return driver.namesake === classId; }).slice(0, 4)
+                .concat(drawn.filter(function (driver) { return !driver.seat && !driver.young; }).slice(0, 3));
         }
-        const cast = CASTS[classId].map(function (id) { return DRIVER_BY_ID[id]; });
-        if (attempt >= 2) {
-            const guests = GUESTS[classId];
+        const cast = (old || RTG.isKart(classId) ? CASTS : STARS)[classId].map(function (id) { return DRIVER_BY_ID[id]; });
+        if (attempt >= 2 && !RTG.isKart(classId)) {
+            const guests = (old ? GUESTS : STAR_GUESTS)[classId];
             const seat = cast.slice().sort(function (a, b) { return b.skill - a.skill; })[4];
             cast[cast.indexOf(seat)] = DRIVER_BY_ID[guests[(attempt - 2) % guests.length]];
         }
         return cast;
+    }
+
+    // The ten rivals of the top class: four teams, the mate (with two players the second one has that seat) and a wildcard.
+    function pickTeams(attempt, humans, mate) {
+        const T = RTG.TEAMS, chosen = T.mates.indexOf(mate) >= 0 ? mate : T.mates[0];
+        const wild = T.wildcards.concat(T.mates.filter(function (id) { return id !== chosen; }));
+        const ids = T.list.reduce(function (all, team) { return all.concat(team.drivers); }, humans === 2 ? [] : [chosen]);
+        return ids.concat(wild[(attempt - 1) % wild.length]).map(function (id) { return DRIVER_BY_ID[id]; });
     }
 
     // Spreads levels evenly over the four pace upgrades, favourites first.
@@ -984,7 +1285,8 @@
         });
         cast.forEach(function (driver) {
             if (result[driver.id] !== undefined) return;
-            const free = RTG.COLORS.find(function (color) { return !used[color.id]; });
+            // More cars than colours: they come round again. The cars of a team have its paint anyway, see RTG.TEAMS.
+            const free = RTG.COLORS.find(function (color) { return !used[color.id]; }) || RTG.COLORS[cast.indexOf(driver) % RTG.COLORS.length];
             used[free.id] = true;
             result[driver.id] = free.id;
         });
@@ -999,14 +1301,16 @@
 
     // A hidden list per career: the pace the player has shown in each class with a floor (share of an expert's, 0 = not yet).
     // Call RTG.learnPace after every career race with the lap times of the player's car.
+    const CAR_PACES = TUNING.match.length; // the two places after these belong to the karts, see TUNING.karts.pace
     RTG.cleanPaces = function (paces) {
-        return TUNING.match.map(function (_, i) {
+        return Array.from({ length: CAR_PACES + 2 }, function (_, i) {
             const value = Array.isArray(paces) ? Number(paces[i]) : 0;
             return value > 0 ? Math.max(0.3, Math.min(1.2, value)) : 0;
         });
     };
     RTG.learnPace = function (paces, raceIndex, laps) {
-        const list = RTG.cleanPaces(paces), classId = Math.floor(raceIndex / 3), par = TUNING.learn.par[raceIndex];
+        const list = RTG.cleanPaces(paces), kart = TUNING.karts[RTG.classOf(raceIndex)];
+        const classId = kart ? kart.pace : RTG.classOf(raceIndex), par = kart ? kart.par[RTG.raceInCup(raceIndex)] : TUNING.learn.par[raceIndex];
         // The first lap has the standing start in it.
         const clean = (Array.isArray(laps) ? laps : []).slice(1).filter(function (t) { return t > 1; }).sort(function (a, b) { return a - b; });
         if (!par || !(classId < list.length) || !clean.length) return list;
@@ -1017,7 +1321,8 @@
     // What to expect in a class: what was shown there, or in the class before.
     function expectedPace(paces, classId) {
         const list = RTG.cleanPaces(paces);
-        for (let c = classId; c >= 0 && classId < list.length; c--) if (list[c]) return list[c] - (classId - c) * TUNING.learn.fade;
+        if (TUNING.karts[classId]) return list[TUNING.karts[classId].pace] || (classId === RTG.SENIOR_KART ? list[TUNING.karts[RTG.JUNIOR_KART].pace] : 0);
+        for (let c = classId; c >= 0 && classId < CAR_PACES; c--) if (list[c]) return list[c] - (classId - c) * TUNING.learn.fade;
         return 0;
     }
 
@@ -1025,61 +1330,71 @@
     // attempt (1 = first) is how many times this cup has been started; from the 2nd on, a guest joins.
     // worldSeed (VS and tournament only): draws the field from all drivers. The same number gives the same field, so keep
     // it through a tournament.
-    // options: { difficulty: 0 easy | 1 normal | 2 hard, ease: see RTG.nextEase, paces: see RTG.learnPace }. They change how the rivals drive and what
+    // options: { difficulty: 0 easy | 1 normal | 2 hard, ease: see RTG.nextEase, paces: see RTG.learnPace, old: see RTG.oldField, weather: of the track }. Apart from old, they change how the rivals drive and what
     // sits on their cars, never who they are.
     RTG.opponents = function (raceIndex, humanCount, humanColors, attempt, worldSeed, options) {
-        const classId = Math.floor(raceIndex / 3);
+        const classId = RTG.classOf(raceIndex), race = RTG.raceInCup(raceIndex), kart = TUNING.karts[classId] || null;
         const humans = humanCount === 2 ? 2 : 1;
         const tries = Math.max(1, Math.floor(Number(attempt)) || 1);
-        const cast = pickCast(classId, tries, worldSeed);
+        const world = worldSeed !== undefined && worldSeed !== null;
+        const large = Boolean(options && options.grid === RTG.TEAMS.grid && classId === RTG.TEAMS.classId && !options.old && !world);
+        const cast = large ? pickTeams(tries, humans, options.mate) : pickCast(classId, tries, worldSeed, options && options.old);
         // A second player replaces a midfield rival: the aces stay to beat, the slowest stays to pass.
         const byStanding = cast.slice().sort(function (a, b) { return b.skill - a.skill; });
-        const dropped = humans === 2 ? byStanding[4] : null;
+        const dropped = humans === 2 && !large ? byStanding[4] : null;
         const field = byStanding.filter(function (driver) { return driver !== dropped; });
         const colors = castColors(field, (humanColors || [0, 1]).slice(0, humans));
 
         const form = {};
         field.forEach(function (driver) {
-            const swing = noise(raceIndex, RTG.DRIVERS.indexOf(driver)) * 2 - 1;
-            form[driver.id] = driver.skill + swing * TUNING.form + (homeGround(driver, classId) - 1) * TUNING.homeForm;
+            const swing = noise(raceIndex, RTG.DRIVERS.indexOf(world ? driver : DRIVER_BY_ID[driver.seat] || driver)) * 2 - 1;
+            form[driver.id] = driver.skill + swing * (kart ? 0.02 : TUNING.form) + (homeGround(driver, classId) - 1) * TUNING.homeForm;
         });
         field.sort(function (a, b) { return form[b.id] - form[a.id]; });
 
-        const ace = TUNING.aceSkill[classId];
-        const tail = TUNING.tailSkill[classId];
+        const level = TUNING.difficulty[options && options.difficulty] || TUNING.difficulty[1];
+        const ace = kart ? kart.aceSkill + (level.skill || 0) : TUNING.aceSkill[classId];
+        const tail = kart ? kart.tailSkill + (level.skill || 0) : TUNING.tailSkill[classId];
         // A career asks with paces. Nobody on that grid has parts while the player cannot buy any.
         const career = !!(options && options.paces), stock = career && classId < (RTG.PARTS_FROM || 0);
-        const aceLevels = TUNING.aceLevels[classId][raceIndex % 3];
-        const level = TUNING.difficulty[options && options.difficulty] || TUNING.difficulty[1];
+        const aceLevels = kart ? 0 : TUNING.aceLevels[classId][race];
+        const hard = level.hard && !kart; // the karts follow the player's own pace on every level, on hard they are just quicker
         const mercy = RTG.cleanEase(options && options.ease) * level.ease, ease = TUNING.ease;
-        const shown = level.hard ? 0 : expectedPace(options && options.paces, classId);
+        const shown = hard ? 0 : expectedPace(options && options.paces, classId);
         const mix = function (from, to, share) { return from + (to - from) * share; };
         const round3 = function (value) { return Math.round(value * 1000) / 1000; };
+        // Whoever is slow by nature has the last place of the list, whatever the day's form says. In rain it is the first one, with all
+        // that the fastest rival gets; the others move down one place, so the field as a whole is as strong as ever.
+        const wet = Boolean(options && options.weather === 'rain');
+        field.sort(function (a, b) { return ((a.slow ? 1 : 0) - (b.slow ? 1 : 0)) * (wet ? -1 : 1); });
+        // The tables have seven places. A larger field is spread evenly over them, so slot may lie between two.
+        const at = function (table, slot) { const low = Math.floor(slot), next = Math.min(table.length - 1, low + 1); return mix(table[low], table[next], slot - low); };
         return field.map(function (driver, index) {
-            const slot = humans === 2 && index >= 4 ? index + 1 : index;
-            const share = TUNING.slotSpread[slot];
-            const levels = stock ? 0 : Math.max(0, Math.round((aceLevels + (!level.hard && TUNING.aceLift[classId] ? TUNING.aceLift[classId][raceIndex % 3] : 0)) * TUNING.slotLevels[slot] - ease.levels * mercy));
-            const shots = Math.max(0, Math.round(driver.aggression * TUNING.rivalShots[classId] - ease.shots * mercy));
-            const match = level.hard ? 0 : TUNING.match[classId] ? TUNING.match[classId][slot] + level.match - ease.match * mercy : 0;
-            const pace = level.hard ? (stock ? TUNING.hardStock[classId] : 1) : mix(TUNING.acePace[classId], TUNING.tailPace[classId], TUNING.paceSpread[slot]) + TUNING.cupPace[raceIndex % 3] + level.pace;
-            const clumsy = level.hard ? 0 : TUNING.clumsy[classId] * mix(0.25, 1, share) * level.clumsy;
-            const band = level.hard ? 0 : TUNING.band[classId] * level.band;
+            const slow = wet ? null : driver.slow, slot = large ? index * 6 / (field.length - 1) : humans === 2 && index >= 4 ? index + 1 : index;
+            const share = at(TUNING.slotSpread, slot);
+            const levels = stock || kart ? 0 : Math.max(0, Math.round((aceLevels + (!hard && TUNING.aceLift[classId] ? TUNING.aceLift[classId][race] : 0)) * at(TUNING.slotLevels, slot) - ease.levels * mercy));
+            const shots = kart ? 0 : Math.max(0, Math.round(driver.aggression * TUNING.rivalShots[classId] - ease.shots * mercy));
+            const match = hard ? 0 : kart ? at(kart.match, slot) + kart.race[race] + level.match - ease.match * mercy : TUNING.match[classId] ? at(TUNING.match[classId], slot) + level.match - ease.match * mercy : 0;
+            const pace = kart ? mix(kart.acePace, kart.tailPace, at(TUNING.paceSpread, slot)) + level.pace : hard ? (stock ? TUNING.hardStock[classId] : 1) : mix(TUNING.acePace[classId], TUNING.tailPace[classId], at(TUNING.paceSpread, slot)) + TUNING.cupPace[race] + level.pace;
+            const clumsy = hard ? 0 : (kart ? kart.clumsy : TUNING.clumsy[classId]) * mix(0.25, 1, share) * level.clumsy;
+            const band = hard ? 0 : (kart ? kart.band : TUNING.band[classId]) * level.band;
             return {
                 driverId: driver.id,
                 name: driver.name,
                 country: driver.country,
                 trait: driver.trait,
-                skill: round3(mix(ace, tail, share)),
-                pace: round3(Math.max(0.5, Math.min(1, pace) - ease.pace * mercy)),
-                clumsy: round3(clumsy),
+                skill: round3(slow ? Math.min(slow.skill, mix(ace, tail, share)) : mix(ace, tail, share)),
+                pace: round3(Math.max(0.5, Math.min(slow ? slow.pace : 1, pace) - ease.pace * mercy)),
+                clumsy: round3(slow ? Math.max(slow.clumsy, clumsy) : clumsy),
                 band: round3(Math.min(0.4, band + ease.band * mercy)),
-                match: round3(match),
-                expect: round3(TUNING.learn.tempo * Math.pow(shown || TUNING.learn.first, 1.1)),
-                floor: TUNING.floor[slot],
-                limit: match ? TUNING.limit[slot] : 0,
+                match: round3(slow ? Math.min(slow.match, match) : match),
+                expect: round3(TUNING.learn.tempo * Math.pow(shown || (kart ? kart.first : TUNING.learn.first), 1.1)),
+                floor: at(TUNING.floor, slot),
+                limit: match ? at(TUNING.limit, slot) : 0,
                 hold: match && slot < 3 ? TUNING.hold : 0,
+                slow: slow ? slow.late : 0,
                 aggression: driver.aggression,
-                consistency: driver.consistency,
+                consistency: wet && driver.slow ? 0.95 : driver.consistency,
                 upgrades: rivalUpgrades(driver, classId, slot, levels),
                 weapons: rivalWeapons(driver, classId, shots),
                 colorId: colors[driver.id]

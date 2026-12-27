@@ -773,13 +773,15 @@
         const revs = clamp(car.rpm || 0, 0, 1);
         // Damage behind, speed in front
         const alarm = damage > 0.7 || car.flat > 0;
-        dialFace(ctx, 65, y + 8, 12.5, 4, 0.7, '');
-        if (alarm && blinkOf(f)) {
-            glowSpot(ctx, 65, y + 8, 16, 'rgba(255,60,30,0.55)', 1);
+        if (!RTG.isKart(car.entry.classId)) { // karts have no damage to show
+            dialFace(ctx, 65, y + 8, 12.5, 4, 0.7, '');
+            if (alarm && blinkOf(f)) {
+                glowSpot(ctx, 65, y + 8, 16, 'rgba(255,60,30,0.55)', 1);
+            }
+            needle(ctx, 65, y + 8, 12.5, damage, '#e8dcc4');
+            write(ctx, car.flat > 0 ? 'FLAT' : 'DMG', 65, y + 17.4, 5, alarm ? (blinkOf(f) ? RED : PAINT) : DIM, 'center', 0.2);
+            glass(ctx, 65, y + 8, 12.5);
         }
-        needle(ctx, 65, y + 8, 12.5, damage, '#e8dcc4');
-        write(ctx, car.flat > 0 ? 'FLAT' : 'DMG', 65, y + 17.4, 5, alarm ? (blinkOf(f) ? RED : PAINT) : DIM, 'center', 0.2);
-        glass(ctx, 65, y + 8, 12.5);
 
         dialFace(ctx, 27, y, 20, 8, 0.85, '');
         glowSpot(ctx, 27, y + 5, 17, 'rgba(255,150,50,0.30)', 0.8);
@@ -907,6 +909,20 @@
                 g.lineWidth = l[1];
                 g.stroke();
             });
+            if (track.train) { // the railway, with its sleepers
+                const x = at(track.train.x, 0)[0];
+                g.lineCap = 'butt';
+                [['rgba(0,0,0,0.7)', 2.6, []], ['#b98a5a', 2.2, [0.6, 1.5]], ['#d8d4cc', 0.5, []]].forEach(function (l) {
+                    g.strokeStyle = l[0];
+                    g.lineWidth = l[1];
+                    g.setLineDash(l[2]);
+                    g.beginPath();
+                    g.moveTo(x, 1);
+                    g.lineTo(x, h - 1);
+                    g.stroke();
+                });
+                g.setLineDash([]);
+            }
             const s = track.path[track.start.index];
             const p = at((s.c + 0.5) * T, (s.r + 0.5) * T);
             g.save();
@@ -933,6 +949,24 @@
         corners(ctx, x, y, map.w, map.h, 4);
         ctx.fill();
         put(ctx, map.canvas, x, y, map.w, map.h);
+        const train = f.race.train;
+        if (train && train.on) {
+            const a = clamp(map.at(0, train.y - train.length)[1], 1, map.h - 1), b = clamp(map.at(0, train.y)[1], 1, map.h - 1), tx = x + map.at(train.x, 0)[0], fat = big ? 5 : 3.2;
+            if (b > a) {
+                ctx.fillStyle = '#140805';
+                ctx.fillRect(tx - fat / 2 - 0.6, y + a - 0.6, fat + 1.2, b - a + 1.2);
+                ctx.fillStyle = RED;
+                ctx.fillRect(tx - fat / 2, y + a, fat, b - a);
+            }
+        }
+        if (train && train.warn) { // the crossing blinks
+            const c = f.track.train.crossings[0], p = map.at(c.x, c.y);
+            ctx.strokeStyle = blinkOf(f) ? '#ff5a3c' : 'rgba(255,90,60,0.35)';
+            ctx.lineWidth = 1.1;
+            ctx.beginPath();
+            ctx.arc(x + p[0], y + p[1], big ? 8 : 5, 0, TAU);
+            ctx.stroke();
+        }
         const order = f.race.cars.map(function (car, i) { return i; }).sort(function (a, b) { return rank(f, a) - rank(f, b); });
         for (const i of order) {
             const car = f.race.cars[i];
@@ -955,6 +989,54 @@
     function rank(f, i) {
         const car = f.race.cars[i];
         return car === f.car ? 2 : car.entry.human ? 1 : 0;
+    }
+
+    // Crossed boards with two lamps while the warning runs and the next thing on this driver's way is the railway. True when shown.
+    function drawTrain(ctx, view, f) {
+        const train = f.race.train, car = f.car, n = f.track.path.length;
+        if (!train || !train.warn || car.finished || f.race.phase !== 'racing' || !f.track.train.crossings.some(function (c) {
+            const ahead = (c.node - (car.tile || 0) % n + n) % n;
+            return ahead <= 7 && !(ahead === 0 && (car.x - c.x) * c.dx > -20);
+        })) return false;
+        const left = f.calm || Math.floor(train.clock / 0.4) % 2 === 0;
+        const canvas = picture('trainsign' + left, 52, 34, function (g) {
+            const rnd = seeded(77);
+            g.translate(26, 17);
+            for (const a of [0.6, -0.6]) {
+                g.save();
+                g.rotate(a);
+                g.fillStyle = 'rgba(0,0,0,0.5)';
+                g.fillRect(-15.4, -2.2, 32, 6.4);
+                g.fillStyle = '#0d0b0a';
+                g.fillRect(-16, -3.2, 32, 6.4);
+                g.fillStyle = '#cfc6b4';
+                g.fillRect(-15.3, -2.5, 30.6, 5);
+                g.fillStyle = '#9a2c1c';
+                g.fillRect(-15.3, -2.5, 7, 5);
+                g.fillRect(8.3, -2.5, 7, 5);
+                for (let k = 0; k < 30; k++) {
+                    g.fillStyle = rnd() < 0.6 ? 'rgba(92,42,18,0.55)' : 'rgba(20,14,12,0.45)';
+                    g.beginPath();
+                    g.arc(rnd() * 30 - 15, rnd() * 5 - 2.5, rnd() * rnd() * 0.9 + 0.15, 0, TAU);
+                    g.fill();
+                }
+                g.restore();
+            }
+            for (const s of [-1, 1]) {
+                const lit = (s < 0) === left;
+                g.fillStyle = '#0b0908';
+                g.beginPath(); g.arc(s * 19, 1, 6.6, 0, TAU); g.fill();
+                const glass = g.createRadialGradient(s * 19 - 1, 0, 0.5, s * 19, 1, 5.2);
+                glass.addColorStop(0, lit ? '#ffd9c4' : '#4a1712');
+                glass.addColorStop(0.45, lit ? '#ff3a1e' : '#341010');
+                glass.addColorStop(1, lit ? '#a80f06' : '#1c0a0a');
+                g.fillStyle = glass;
+                g.beginPath(); g.arc(s * 19, 1, 5.2, 0, TAU); g.fill();
+            }
+        });
+        const k = view.w < 240 || RTG.raceHud.pads ? 1 : 1.35; // smaller between the plates of a phone
+        put(ctx, canvas, (view.w - 52 * k) / 2, 2, 52 * k, 34 * k);
+        return true;
     }
 
     // Battered road sign with the shape of the bend
@@ -1204,7 +1286,7 @@
         drawDash(ctx, v, f);
         drawWeapons(ctx, v, f);
         drawMap(ctx, v, f);
-        drawBend(ctx, v, f);
+        if (!drawTrain(ctx, v, f)) drawBend(ctx, v, f);
         // Messages stay in the half of the view where the car is not.
         const mine = memory[f.slot];
         const carY = seenAt(f, car.x, car.y)[1];

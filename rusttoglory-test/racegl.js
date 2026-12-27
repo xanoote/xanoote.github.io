@@ -471,6 +471,7 @@
         const Light = RTG.raceLight;
         const Ground = RTG.raceGround;
         const Props = RTG.raceProps;
+        const Train = RTG.raceTrain;
         const Fx = RTG.raceFx;
         if (!core.started) {
             startKits(core);
@@ -610,6 +611,11 @@
             // The player's crew and the strongest rivals drive with a skull on the roof
             const better = race.cars.filter(function (c) { return !c.entry.human && c.entry.skill > entry.skill; }).length;
             const extras = Object.assign({}, entry.upgrades, { mark: entry.human ? 'player' : better < 2 ? 'rival' : undefined });
+            if (RTG.isKart(entry.classId)) { // no parts and no skulls: only the helmet differs
+                const driver = (RTG.DRIVERS || []).find(function (d) { return d.id === entry.driverId; });
+                for (const k in extras) delete extras[k];
+                extras.helmet = driver && driver.look && driver.look.helmet;
+            }
             const key = entry.classId + '|' + JSON.stringify(extras) + '|' + (number || '');
             if (models.has(key)) {
                 models.get(key).usedIn = race;
@@ -715,7 +721,7 @@
             const v = Math.hypot(car.vx, car.vy);
             const along = car.vx * cos + car.vy * sin;
             look.spin = (look.spin + along * dt / 9) % 1;
-            look.brake += ((ahead < -90 && v > 12 ? 1 : 0) - look.brake) * (1 - Math.exp(-dt * 16));
+            look.brake += (((ahead < -90 && v > 12) || car.tell ? 1 : 0) - look.brake) * (1 - Math.exp(-dt * 16));
             look.steer += (clamp(car.steer || 0, -1, 1) * 0.5 - look.steer) * (1 - Math.exp(-dt * 14));
             const loose = LOOSE[car.surface] || 0;
             look.mud = clamp(look.mud + v * dt * loose * 0.00006 - (car.surface === 'water' ? dt * 0.1 : 0), 0, 1);
@@ -866,7 +872,7 @@
         function drawThings(view, high) {
             const base = high ? LEVEL_Z : 0;
             for (const arrow of arrows) {
-                const paint = !!arrow.level === high && seen(view, arrow.x, arrow.y, 40) && RTG.raceHud && RTG.raceHud.thing(arrow.image);
+                const paint = !!arrow.level === high && seen(view, arrow.x, arrow.y, 40) && (RTG.karts && RTG.karts.thing(arrow.image) || RTG.raceHud && RTG.raceHud.thing(arrow.image));
                 if (paint) {
                     drawPicture(view, paint, arrow.x, arrow.y, 1, base, 0.05, view.rain ? 0.5 : 0, arrow.a, true);
                 }
@@ -1112,7 +1118,7 @@
             jobs = 1;
             garage = null;
             track = race.track;
-            arrows = race.guide ? arrowsOf(track.path) : [];
+            arrows = track.lesson && RTG.karts ? RTG.karts.marks(track) : race.guide ? arrowsOf(track.path) : [];
             Object.assign(core, { race: race, track: track, theme: track.theme, time: 0, fanLevel: settings && settings.fanLevel });
             core.sky = Light.sky ? Light.sky(track) : core.sky;
             storeys = track.grid.some(function (t) { return t && (t.level || t.ramp || t.tunnel || t.over); });
@@ -1121,7 +1127,7 @@
             if (!again && !qualityLocked && core.quality < core.best && failed[core.quality + 1] < 2) {
                 applyQuality(core.quality + 1);
             }
-            const parts = [['ground', Ground], ['props', Props]].filter(function (part) { return part[1]; });
+            const parts = [['ground', Ground], ['props', Props], ['train', Train]].filter(function (part) { return part[1]; });
             loads = again ? loads.filter(function (job) { return job.name !== 'cars' && job.name !== 'first picture'; }) : [];
             for (const part of parts) {
                 const name = part[0];
@@ -1205,6 +1211,15 @@
                     }
                     if (e.other < 0 && force > 0.15 && Props && Props.hit) {
                         pushProp(e, force);
+                    }
+                } else if (e.type === 'train') {
+                    if (e.what === 'clack' || e.what === 'hit') { // the ground shakes beside the line
+                        race.cars.forEach(function (car, i) {
+                            const near = car.entry.human ? 1 - Math.abs(car.x - e.x) / 170 : 0;
+                            if (near > 0 && Math.abs(car.y - e.y) < 260) {
+                                shake(i, near * 0.7);
+                            }
+                        });
                     }
                 } else if (e.type === 'finish' && race.cars[e.car].entry.human) {
                     const car = race.cars[e.car];
@@ -1352,7 +1367,7 @@
             for (let i = 0; i < looks.length; i++) {
                 moveCar(i, dt);
             }
-            for (const part of [Ground, Props]) {
+            for (const part of [Ground, Props, Train]) {
                 if (part && part.update) {
                     safely('update', function () { part.update(race, dt); });
                 }
@@ -1389,7 +1404,7 @@
         function garageOf(W, H) {
             const c = canvasOf(Math.round(W * 2), Math.round(H * 2));
             safely('garage behind the sign', function () {
-                const room = RTG.art.background('garage' + track.classId, W);
+                const room = RTG.art.background(RTG.isKart(track.classId) ? 'kartbay' : 'garage' + track.classId, W);
                 c.getContext('2d').drawImage(room, 0, 0, c.width, c.height);
             });
             return c;
@@ -1417,7 +1432,7 @@
             const casters = [];
             carLights(view, view.lights);
             carCasters(view, casters);
-            for (const part of [Ground, Props, Fx]) {
+            for (const part of [Ground, Train, Props, Fx]) {
                 for (const what of [['lights', view.lights], ['casters', casters]]) {
                     if (part && part[what[0]]) {
                         safely(what[0], function () {
@@ -1566,6 +1581,9 @@
                     if (isHigh(race.cars[i]) === high) {
                         safely('cars', function () { drawCar(view, i); });
                     }
+                }
+                if (Train && !high) {
+                    safely('train', function () { Train.draw(core, view); });
                 }
                 yield;
             }

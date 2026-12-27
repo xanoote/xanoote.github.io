@@ -674,6 +674,14 @@ void main() {
         flat: function (e, car) {
             clods(10, car.x, car.y, groundOf(car) + 2, 90, 80, [0.05, 0.05, 0.055], levelOf(car), groundOf(car), car.vx * 0.5, car.vy * 0.5, 1.4);
         },
+        // The freight train: a car that leans on the wagons, or one that stood in its way
+        train: function (e, car) {
+            const g = groundOf(car), level = levelOf(car), hard = finite(e.force, 0.5);
+            sparks(Math.round(10 + 34 * hard), e.x, e.y, g + 5, 120, 70, level, g, car.vx * 0.3, 90);
+            if (e.what !== 'hit') return;
+            for (let i = 0; i < 9; i++) smoke('dust', e.x + spread(16), e.y + spread(12), g + 2, car.vx * 0.4 + spread(60), 70 + spread(60), 8, 1.2, level, DUST[car.surface] || DUST.dirt, 0.9);
+            for (let i = 0; i < 4; i++) smoke('steam', e.x + spread(10), e.y + spread(8), g + 6, spread(40), 60, 20, 1, level);
+        },
         cash: function (e, car) {
             sparks(9, finite(e.x, car.x), finite(e.y, car.y), groundOf(car) + 4, 60, 70, levelOf(car), groundOf(car), car.vx * 0.3, car.vy * 0.3);
         },
@@ -730,7 +738,7 @@ void main() {
         // Off the throttle: unburnt fuel goes off in the pipes
         if (memo.pull > 14) memo.loaded = 0.5;
         else memo.loaded = Math.max(0, (memo.loaded || 0) - dt);
-        if (gain < -15 && memo.loaded > 0 && v > 55) {
+        if (gain < -15 && memo.loaded > 0 && v > 55 && !RTG.isKart(car.entry.classId)) {
             memo.loaded = 0;
             memo.pops = 1 + Math.floor(rnd() * 3);
         }
@@ -785,11 +793,12 @@ void main() {
         };
         const working = race.phase === 'racing' && v > 25 && gain > -60;     // these engines never burn clean
         if (working || memo.pull > 18 || car.nitroTime > 0) {
-            const rate = Math.min(46, 12 + v / 6 + memo.pull * 0.14 + (car.nitroTime > 0 ? 8 : 0));
+            const thin = RTG.isKart(car.entry.classId) ? 0.16 : 1; // a two-stroke only trails a little blue haze
+            const rate = thin * Math.min(46, 12 + v / 6 + memo.pull * 0.14 + (car.nitroTime > 0 ? 8 : 0));
             for (let n = due(memo, 'soot', rate * less * dt); n > 0; n--) {
                 // Set back along the way driven since the last frame, or fast cars would leave dots
                 const p = pipe(), v0 = 34 + rnd() * 24, late = rnd() * dt + rnd() * 0.02;
-                smoke('diesel', p.x - car.vx * late, p.y - car.vy * late, z + 5, car.vx * 0.3 + p.dx * v0 + spread(12), car.vy * 0.3 + p.dy * v0 + spread(12), 13, 0.7 + clamp(memo.pull / 260, 0, 0.55), level, null, 0.82 + clamp(memo.pull / 180, 0, 0.18));
+                smoke('diesel', p.x - car.vx * late, p.y - car.vy * late, z + 5, car.vx * 0.3 + p.dx * v0 + spread(12), car.vy * 0.3 + p.dy * v0 + spread(12), 13, (0.7 + clamp(memo.pull / 260, 0, 0.55)) * (thin < 1 ? 0.5 : 1), level, thin < 1 ? [0.5, 0.52, 0.56] : null, thin < 1 ? 0.3 : 0.82 + clamp(memo.pull / 180, 0, 0.18));
             }
         } else if (v < 30) {
             for (let n = due(memo, 'soot', (race.phase === 'countdown' ? 7 : 3) * less * dt); n > 0; n--) {
@@ -1888,6 +1897,9 @@ void main() {
         },
         puff: function (kind, x, y, z, vx, vy, vz, scale, level) {
             if (core && SMOKE[kind] && seen(x, y)) smoke(kind, x, y, z || 0, vx || 0, vy || 0, vz || 0, finite(scale, 1), level || 0);
+        },
+        sparkle: function (n, x, y, z, speed, lift, dirX, dirY) {
+            if (core && seen(x, y)) sparks(n, x, y, z, speed, lift, 0, 0, dirX, dirY);
         },
         // For tests and the core's speed display
         stats: function () {

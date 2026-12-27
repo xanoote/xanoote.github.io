@@ -118,6 +118,7 @@
         steam0: [672, 1970, 260, 80, 65, 20, 15, 0, 0], stack0: [938, 1970, 80, 80, 26, 26, 46, 0, 0], heap0: [1024, 1970, 152, 80, 38, 20, 11, 0, 0], millstone0: [1904, 1780, 110, 110, 22, 22, 6, 0, 0],
         pits2: [6, 2056, 370, 230, 74, 46, 22, 0, 0], pits3: [382, 2056, 370, 230, 74, 46, 22, 0, 0], pits4: [758, 2056, 370, 230, 74, 46, 22, 0, 0],
         mill0: [1134, 2056, 340, 224, 100, 66, 30, 0, 0], power0: [1480, 2056, 340, 224, 100, 66, 34, 0, 0], tank0: [1826, 2056, 216, 216, 54, 54, 20, 0, 0]
+, straw0: [1184, 1972, 144, 76, 22, 11.6, 7, 0, 0], straw1: [1334, 1972, 144, 76, 22, 11.6, 7, 0, 0]
     }; // name: [x, y, w, h, width and depth in world px, height, tree]
     const TAU = Math.PI * 2, EXTRA = 566; // rows added below the baked picture
     const FLOATS = 24;
@@ -341,6 +342,14 @@
     OWN.park = { tent: ['cont', 'gen', 'kiosk'], bush: ['bush1', 'bush0'], tree: ['spruce1', 'spruce0'] };
     OWN.mill = { tent: ['kiosk', 'cont', 'gen'], bush: ['bush0', 'bush1', 'fern0'], tree: ['dead0', 'spruce1', 'dead1', 'dead2'], house: ['house1', 'house0'], barn: ['barn1', 'barn0'] };
     OWN.boiler = { tent: ['boiler', 'gen', 'cont'], bush: ['bush1', 'bush2'], barrel: ['drum0', 'pipes', 'drum1', 'engine', 'drum2'], house: ['house0'] };
+    // Go-kart tracks: straw and tyres, nothing that burns or glows
+    const DRY = { tyres: ['tyres0', 'tyres1', 'tyres1', 'tyres2'], barrel: ['drum0', 'drum1', 'drum2'], bale: ['straw0', 'straw1'], bush: ['bush0', 'bush1', 'bush2'], wreck: ['wreck0', 'wreck1', 'wreck2', 'wreck3'], tree: ['dead0', 'spruce1', 'dead1'] };
+    const KART_BEND = ['straw0', 'straw1', 'tyres0', 'straw0', 'tyres1', 'straw1', 'straw0', 'tyres2'];
+    OWN.kartfarm = Object.assign({}, DRY, { house: ['trailer', 'house1'], tent: ['kiosk'] });
+    OWN.kartscrap = Object.assign({}, DRY, { house: ['trailer'], tent: ['kiosk', 'cont'] });
+    OWN.kartfactory = Object.assign({}, DRY, { tent: ['cont', 'gen', 'kiosk'] });
+    OWN.kartpit = Object.assign({}, DRY, { tent: ['kiosk', 'cont'], rock: ['rock0', 'rock1', 'rock2'] });
+    OWN.kartair = Object.assign({}, DRY, { tent: ['kiosk', 'cont', 'camp'] });
     const BIG = { pits: 1, stand: 1, post: 1, gantry: 1, mill: 1, power: 1, tank: 1, steam: 1, stack: 1, heap: 1, millstone: 1 };
     const ROW = { armco: 1, tyrewall: 1, pitwall: 1 };
     OWN.quarry.rock = ['rock0', 'sandrock1', 'rock1', 'rock2'];
@@ -351,7 +360,9 @@
         circuit: [['litter0', 1], ['litter1', 1], ['bush1', 3]], mill: [['litter0', 1], ['litter1', 1], ['bush0', 3], ['fern0', 3], ['bush1', 3]], boiler: [['litter0', 3], ['litter1', 4], ['bush1', 2]], club: [['litter0', 2], ['litter1', 3], ['bush0', 3], ['bush1', 2]], quarry: [['litter0', 2], ['litter1', 3], ['bush1', 3]], stadium: [['litter0', 2], ['litter1', 3], ['bush1', 1]], mountain: [['fern1', 2], ['sapling', 4], ['bush0', 3], ['bush1', 2], ['litter0', 1]],
         winter: [['bush1', 2], ['sapling', 5], ['litter0', 1]], alpine: [['bush1', 2], ['sapling', 3], ['litter1', 1]], desert: [['bush1', 5], ['bush2', 2], ['litter0', 1], ['litter1', 2]]
     };
-    const SOFT_DENSITY = { circuit: 0.35, mill: 0.7, boiler: 0.8, forest: 7.5, mountain: 3.4, farm: 2.2, field: 2.6, club: 2.2, quarry: 2, desert: 2, stadium: 1.1, winter: 2.2, alpine: 1.6 };
+    SOFT.kartfarm = [['litter0', 1], ['bush1', 3], ['bush2', 3], ['fern1', 1]]; SOFT.kartair = [['litter0', 1], ['bush1', 3], ['bush0', 2]];
+    SOFT.kartscrap = SOFT.kartfactory = [['litter0', 2], ['litter1', 3], ['bush1', 3]]; SOFT.kartpit = [['litter1', 2], ['bush1', 3]];
+    const SOFT_DENSITY = { kartfarm: 1.8, kartair: 1.4, kartscrap: 1.8, kartfactory: 1.5, kartpit: 1.2, circuit: 0.35, mill: 0.7, boiler: 0.8, forest: 7.5, mountain: 3.4, farm: 2.2, field: 2.6, club: 2.2, quarry: 2, desert: 2, stadium: 1.1, winter: 2.2, alpine: 1.6 };
 
     const PINK = [1, 0.12, 0.42], FIRE = [1, 0.42, 0.1], AMBER = [1, 0.6, 0.18], WARM = [1, 0.82, 0.55], CYAN = [0.15, 0.75, 1], ACID = [0.45, 1, 0.15], RED = [1, 0.1, 0.06];
     // Lights in the thing's own axes: x, y, z, colour, radius, strength, kind (steady, fire, neon, blink)
@@ -418,8 +429,11 @@
     function layout(track) {
         const things = [], lamps = [], vents = [], casters = [], shades = [], byProp = new Map();
         const theme = track.theme, own = OWN[track.scene] || OWN[theme] || {}, snow = SNOWY[theme] || 0;
-        const rnd = seeded(4001 * (track.index + 1));
+        const rnd = seeded(4001 * (track.index + 1)), kart = RTG.isKart(track.classId);
         const width = track.w * RTG.TILE, height = track.h * RTG.TILE;
+
+        // Nothing grows or stands on the railway
+        const onRails = function (x, reach) { return !!track.train && Math.abs(x - track.train.x) < reach; };
 
         function thing(name, x, y, a, o) {
             const s = SHEET[name];
@@ -465,7 +479,7 @@
             const bend = p.a && (p.type === 'bale' || p.type === 'tyres' || p.type === 'barrel' || p.type === 'rock');
             if (bend) {
                 if (p.a !== bendAngle || Math.hypot(p.x - bendAt.x, p.y - bendAt.y) > 90) { bendAngle = p.a; bendAt = p; bends += 2; }
-                if (p.type !== 'rock' || bends % 3 === 0) name = BEND[bends++ % BEND.length];
+                if (p.type !== 'rock' || bends % 3 === 0) name = kart ? KART_BEND[bends++ % KART_BEND.length] : BEND[bends++ % BEND.length];
                 body.rolls = name === 'drum2';
             }
             const road = RTG.roadDistance(track, p.x, p.y), face = towardsRoad(track, p.x, p.y);
@@ -474,7 +488,7 @@
                 return;
             }
             let wood = p.type === 'tree' || p.type === 'pine' || p.type === 'snowpine' || p.type === 'palm';
-            if (wood && road < 54 && theme !== 'desert' && hashOf(p.x, p.y, 61) < 0.38) { // heaps of the same size between the trunks nearest the road
+            if (wood && !kart && road < 54 && theme !== 'desert' && hashOf(p.x, p.y, 61) < 0.38) { // heaps of the same size between the trunks nearest the road
                 wood = false;
                 name = HEAPS[heaps++ % HEAPS.length];
                 body.rolls = name === 'drum2';
@@ -549,7 +563,7 @@
             } else if (HEAPS.indexOf(name) >= 0 && a !== h2 * TAU) {
                 // turned to the road above
             } else if (bend) {
-                a = p.a + (h2 - 0.5) * 0.4;
+                a = p.a + (h2 - 0.5) * (kart ? 0.2 : 0.4) + (name.slice(0, 5) === 'straw' ? Math.PI / 2 : 0);
             }
             if (PAINTED[name]) { // painted at an angle: always upright, never rolling
                 a = 0;
@@ -604,7 +618,7 @@
             while (pick >= soft[k][1]) pick -= soft[k++][1];
             const name = soft[k][0], flat = name.slice(0, 6) === 'litter';
             if (d < (theme === 'circuit' ? flat ? 40 : 84 : flat ? 14 : 17) || // nothing grows in the gravel traps
-                 (d > 70 && rnd() < 0.3)) continue;
+                 (d > 70 && rnd() < 0.3) || onRails(x, 38)) continue;
             if (track.props.some(function (p) { return Math.hypot(p.x - x, p.y - y) < p.r + (flat ? 11 : 6); })) continue;
             const scale = flat ? 1 : name === 'sapling' ? Math.min(1.9, 0.75 + (d - 14) / 45) * (0.8 + rnd() * 0.4) : 0.62 + rnd() * 0.4, a = rnd() * TAU, dim = (0.7 + rnd() * 0.4) * (d < 45 ? 1.35 : 1.05);
             thing(name, x, y, a, { scale: scale, kind: 'soft', tint: [dim, dim, dim] });
@@ -626,7 +640,7 @@
                 } else { cx = m.x + ax * (2 * u - 1); cy = m.y + ay * (2 * u - 1); dx = ax / 48; dy = ay / 48; }
                 for (const s of [-1, 1]) {
                     const x = cx - dy * s * R, y = cy + dx * s * R;
-                    if (Math.abs(RTG.roadDistance(track, x, y) - 6) > 1.6 || (k === 1 && bent && s * (ax * by - ay * bx) > 0)) continue;
+                    if (onRails(x, 26) || Math.abs(RTG.roadDistance(track, x, y) - 6) > 1.6 || (k === 1 && bent && s * (ax * by - ay * bx) > 0)) continue;
                     gives.push(thing(s < 0 ? 'stake' : 'staker', x, y, Math.atan2(dy, dx) + (hashOf(x, y, 3) - 0.5) * 0.5, { kind: 'stake', snow: 0, lean: 0, lit: 0, lx: 0, ly: 0, down: false }));
                 }
             }
@@ -762,6 +776,12 @@
         disc(24, 10, 3, '#8b7a68', 0.95); disc(46, 10, 3.6, '#4a3d34', 1); disc(46, 10, 2, '#121114', 0.95); rust(6, 3, 52, 13, 50);
         at('stack0'); // chimney of brick, red and white bands gone grey
         disc(13, 13, 11, '#6a3e30', 0.5); disc(13, 13, 9.6, '#8a7f74', 0.75); disc(13, 13, 8.4, '#7c3a2c', 1); disc(13, 13, 6, '#0b0a0c', 0.86);
+        for (const v of [0, 1]) { // a bale of straw, tied twice
+            at('straw' + v);
+            box(0.5, 0.5, 21, 10.6, '#5a4722', 0.8); box(1.1, 1.1, 19.8, 9.4, '#7d6532', 1);
+            for (let i = 0; i < 520; i++) { const x = 0.7 + rnd() * 18.5, y = 0.8 + rnd() * 9.8; box(x, y, 0.7 + rnd() * 2.6, 0.22, pick(['#4a3a1a', '#8a7038', '#a0854a', '#5d4a24', '#b3985a']), 0.9 + rnd() * 0.1); }
+            for (const x of [6.3 + v * 0.7, 14.6 - v * 0.5]) box(x, 0.5, 0.5, 10.6, '#241a0d', 0.9);
+        }
         at('heap0'); // cinders in a long ridge
         for (let i = 0; i < 260; i++) { const t = rnd() * 2 - 1, v = rnd() * 2 - 1, q = Math.max(0, 1 - Math.hypot(t, v)); if (!q) continue; box(19 + t * 17, 10 + v * 8.6, 1 + rnd() * 3, 1 + rnd() * 2.4, pick(['#2b2729', '#373133', '#443a37', '#1d1b1d', '#574a43']), Math.min(1, q * 1.15 + 0.08), rnd() < 0.02 ? 0.4 : 0); }
         at('millstone0'); // a stone with a square hole and worn furrows
@@ -830,7 +850,9 @@
         canvas.height = 256 * 4;
         const g = canvas.getContext('2d');
         const all = RTG.SPONSORS || [];
-        let list = all.filter(function (s) { return s.minClass <= classId && s.maxClass >= classId; });
+        // Beside a go-kart track the boards come from the club itself, painted with whatever was left in the tin.
+        const club = RTG.isKart(classId);
+        let list = club ? ['CLUB DAY', 'HOT SOUP', 'OLD TYRES', 'SLOW DOWN', 'NO DOGS', 'EGGS', 'CAR PARK', 'WELL DONE'].map(function (name, i) { return { name: name, logo: { colors: [['#c4b999', '#7a1f16', '#a89a78'], ['#6f8c92', '#f0e9d6', '#5b777e'], ['#b98d4a', '#231a12', '#9c7539'], ['#d8d2c0', '#23415a', '#b9b2a0']][i % 4] } }; }) : all.filter(function (s) { return s.minClass <= classId && s.maxClass >= classId; });
         if (list.length < BOARDS) list = list.concat(all.filter(function (s) { return list.indexOf(s) < 0; }));
         const rnd = seeded(seed * 31 + 5);
         for (let i = 0; i < BOARDS && list.length; i++) {
@@ -875,12 +897,14 @@
             g.strokeStyle = ['rgba(255,40,130,0.85)', 'rgba(150,255,60,0.8)', 'rgba(20,20,22,0.9)'][i % 3];
             g.lineWidth = 9;
             g.lineCap = 'round';
-            if (rnd() < 0.6) {
+            if (!club && rnd() < 0.6) {
                 const x = 60 + rnd() * (W - 120), y = H - 52 + rnd() * 10;
                 g.beginPath(); for (let q = 0; q < 26; q++) g.lineTo(x + Math.cos(q * 0.62) * (3 + q), y + Math.sin(q * 0.62) * (3 + q) * 0.8); g.stroke();
             }
-            mark(g, s.logo && s.logo.mark, 58, H - 62, c[1], c[2]);
-            mark(g, s.logo && s.logo.mark, W - 58, H - 62, c[1], c[2]);
+            if (!club) {
+                mark(g, s.logo && s.logo.mark, 58, H - 62, c[1], c[2]);
+                mark(g, s.logo && s.logo.mark, W - 58, H - 62, c[1], c[2]);
+            }
             g.restore();
         }
         return canvas;
@@ -1020,6 +1044,40 @@
             setTimeout(next, 30);
         };
         setTimeout(next, 30);
+    }
+
+    // The four grey planes of a sheet as one texture of w x h
+    function joinPlanes(gl, planes, w, h) {
+        const target = gl.getParameter(gl.FRAMEBUFFER_BINDING), port = gl.getParameter(gl.VIEWPORT);
+        const form = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, form);
+        gl.texStorage2D(gl.TEXTURE_2D, 5, gl.RGBA8, w, h);
+        const fb = gl.createFramebuffer();
+        gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, form, 0);
+        gl.viewport(0, 0, w, h);
+        gl.disable(gl.BLEND);
+        gl.disable(gl.SCISSOR_TEST);
+        gl.useProgram(gpu.join.program);
+        gl.bindTexture(gl.TEXTURE_2D, planes);
+        gl.uniform1i(gpu.join.planes, 0);
+        gl.bindVertexArray(gpu.empty);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+        gl.bindVertexArray(null);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, target);
+        gl.viewport(port[0], port[1], port[2], port[3]);
+        gl.deleteFramebuffer(fb);
+        return form;
+    }
+
+    function smoothSheet(gl, t) {
+        gl.bindTexture(gl.TEXTURE_2D, t);
+        gl.generateMipmap(gl.TEXTURE_2D);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAX_LEVEL, 4);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     }
 
     // A picture goes up in bands of rows, so that no step takes long.
@@ -1290,7 +1348,12 @@
             data[o + 20] = wave; data[o + 21] = p.seed; data[o + 22] = p.near; data[o + 23] = p.from;
         }
         stats.drawn = high ? stats.drawn + n : n;
-        if (!n) return;
+        if (n) flush(newCore, view, high, data, n, gpu.paint, gpu.form, t);
+    }
+
+    // Draws n things out of one sheet: 24 numbers each, see the inputs of the shader VS.
+    function flush(newCore, view, high, data, n, paint, form, t) {
+        const gl = newCore.gl, still = newCore.reducedMotion;
         const m = gpu.main, focus = view.focus;
         gl.useProgram(m.program);
         gl.uniform4f(m.view, view.x, view.y, view.w, view.h);
@@ -1303,7 +1366,7 @@
         gl.uniform1f(m.day, (newCore.sky && newCore.sky.day) || 0);
         gl.uniform2f(m.moonDir, moon[0] / ml, moon[1] / ml);
         gl.uniform1f(m.steps, newCore.quality === 0 ? 10 : newCore.quality === 1 ? 20 : 34);
-        [[m.paint, gpu.paint], [m.form, gpu.form], [m.boards, gpu.boards]].forEach(function (u, i) {
+        [[m.paint, paint], [m.form, form], [m.boards, gpu.boards]].forEach(function (u, i) {
             gl.activeTexture(gl.TEXTURE0 + i);
             gl.bindTexture(gl.TEXTURE_2D, u[1]);
             gl.uniform1i(u[0], i);
@@ -1314,6 +1377,41 @@
         gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n);
         gl.bindVertexArray(null);
         gl.activeTexture(gl.TEXTURE0);
+    }
+
+    // For racetrain.js, whose things have a sheet of their own: things of any kind drawn like those beside the road.
+    function sprites(newCore, view, sheet, data, n) {
+        if (gpu.failed || gpu.gl !== newCore.gl || !finished()) return;
+        const gl = newCore.gl;
+        gl.disable(gl.DEPTH_TEST);
+        gl.disable(gl.CULL_FACE);
+        gl.disable(gl.SCISSOR_TEST);
+        gl.disable(gl.BLEND);
+        flush(newCore, view, false, data, n, sheet.paint, sheet.form, clock);
+    }
+
+    // Two pictures (colour, four grey planes one below the other) as textures for sprites. Null while the shader is not ready.
+    function sheetOf(newCore, two) {
+        const gl = newCore.gl;
+        if (gpu.gl !== gl || !gpu.join) return null;
+        const up = function (pic, flat) {
+            const t = gl.createTexture();
+            gl.activeTexture(gl.TEXTURE0);
+            gl.bindTexture(gl.TEXTURE_2D, t);
+            gl.texStorage2D(gl.TEXTURE_2D, flat ? 1 : 5, gl.RGBA8, pic.naturalWidth || pic.width, pic.naturalHeight || pic.height);
+            gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, !flat);
+            gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, pic);
+            gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+            return t;
+        };
+        const paint = up(two[0], false), planes = up(two[1], true);
+        const form = joinPlanes(gl, planes, two[1].naturalWidth || two[1].width, (two[1].naturalHeight || two[1].height) / 4);
+        gl.deleteTexture(planes);
+        [paint, form].forEach(function (t) { smoothSheet(gl, t); });
+        gl.bindTexture(gl.TEXTURE_2D, null);
+        return { gl: gl, paint: paint, form: form };
     }
 
     // A tube flickers together with the light it throws, so both use the seed of the lamp.
@@ -1367,5 +1465,5 @@
         scene = null;
     }
 
-    RTG.raceProps = { prepare: prepare, build: build, update: update, draw: draw, lights: lights, casters: casters, emitters: emitters, hit: hit, dispose: dispose, reset: function () { if (scene) { scene.byProp.forEach(function (b) { b.awake = false; b.turn = b.up = b.ox = b.oy = b.vx = b.vy = b.spin = b.shake = 0; }); scene.gives.forEach(function (g) { g.lean = 0; g.down = false; }); } }, stats: stats };
+    RTG.raceProps = { sprites: sprites, sheetOf: sheetOf, prepare: prepare, build: build, update: update, draw: draw, lights: lights, casters: casters, emitters: emitters, hit: hit, dispose: dispose, reset: function () { if (scene) { scene.byProp.forEach(function (b) { b.awake = false; b.turn = b.up = b.ox = b.oy = b.vx = b.vy = b.spin = b.shake = 0; }); scene.gives.forEach(function (g) { g.lean = 0; g.down = false; }); } }, stats: stats };
 })(typeof window !== 'undefined' ? window : globalThis);

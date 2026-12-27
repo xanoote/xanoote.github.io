@@ -328,6 +328,10 @@
             score: function (c) { return c.position <= 3 && c.behindName && c.gapBehind !== null ? c.position === 1 ? 74 : 63 : 0; }
         },
         proud: { uses: ['position'], score: function (c) { return !c.retired && c.aheadName && c.gapAhead !== null ? c.position <= 3 ? 64 : 63 : 0; } },
+        wide: { uses: [], score: function (c) { return c.wideName ? 72 : 0; } },
+        // Boll near the front in the rain: whoever won, everybody talks about that.
+        wet: { uses: [], score: function (c) { return bollInRain(c) ? 98 : 0; } },
+        boll: { uses: ['position'], score: function (c) { return !c.retired && (driverNamed(c.aheadName) || {}).id === RTG.BOLL.id && !bollInRain(c) ? 99 : 0; } },
         contact: { uses: ['carCrashes'], score: function (c) { return !c.retired && c.carCrashes > 0 && c.crasherName ? 69 : 0; } },
         joker: { uses: ['jokerPenalty'], score: function (c) { return c.jokerPenalty > 0 ? 80 : 0; } },
         cuts: { uses: ['cutPenalty'], score: function (c) { return c.cutPenalty > 0 ? 80 : 0; } },
@@ -433,9 +437,13 @@
             names[key + 'First'] = firstName(people[key]);
         });
         return Object.assign(names, {
-            behindSour: talkOf(c.behindName, 0), aheadProud: talkOf(c.aheadName, 1),
+            behindSour: bollLine(c, c.behindName, 0) || talkOf(c.behindName, 0), aheadProud: bollLine(c, c.aheadName, 1) || talkOf(c.aheadName, 1),
+            wideSays: c.wideName ? RTG.bollSays(c.wideLapped ? 'lapped' : 'spin', raceOf(c) + c.attempt, c.cars) : null,
+            mateSays: people.mate ? RTG.bollMate(raceOf(c) + c.attempt * 3, bollInRain(c)) : null, wetPlace: bollInRain(c) ? ordinal(bollInRain(c)) : null, wetSays: RTG.bollSays('wet', raceOf(c) + c.attempt),
             tableGap: c.tableGap ? inWords(c.tableGap) + (c.tableGap === 1 ? ' point' : ' points') : null,
             hitByTimes: c.hitByTimes ? timesInWords(c.hitByTimes) : null, victimTimes: c.victimTimes ? timesInWords(c.victimTimes) : null,
+            bollPlace: c.position > 1 ? ordinal(c.position - 1) : null,
+            wideTimes: c.wideTimes ? timesInWords(c.wideTimes) : null, lastPlace: ordinal(c.cars),
             said: media && media.said ? media.said.text : null,
             driver: c.driverName, start: c.startPosition ? ordinal(c.startPosition) : null,
             firstLap: c.lapPositions.length > 1 ? ordinal(c.lapPositions[0]) : null,
@@ -463,7 +471,7 @@
         const feud = driverWith(m.feud);
         return {
             rival: c.rivalName, favourite: c.favouriteName, ahead: c.aheadName, behind: c.behindName, winner: c.winnerName,
-            crasher: c.crasherName, hitBy: c.hitByName, victim: c.victimName, passed: c.passedName, lostTo: c.lostToName,
+            crasher: c.crasherName, hitBy: c.hitByName, victim: c.victimName, wide: c.wideName, wet: bollInRain(c) ? driverWith(RTG.BOLL.id).name : '', mate: (c.wideName || bollInRain(c) && bollInRain(c) < c.places[driverWith(RTG.BOLL.mate.id).name]) && own(c.places, driverWith(RTG.BOLL.mate.id).name) ? driverWith(RTG.BOLL.mate.id).name : '', passed: c.passedName, lostTo: c.lostToName,
             tableRival: c.tableRivalName, table: '', promised: m.settled ? m.settled.rivalName : '',
             feud: m.duel ? m.duel.rivalName : feud ? feud.name : '',
             friend: neighbour(c, m, 'friend'), enemy: neighbour(c, m, 'won') || neighbour(c, m, 'lost')
@@ -548,9 +556,21 @@
         friend: ['GOOD LUCK. DRIVE CAREFULLY.', 'GOOD LUCK! I STILL WANT TO BEAT YOU.', 'SEE YOU AFTER THE RACE.', 'LEAVE ME SOME SPACE AT THE START.']
     };
 
+    // Boll's place, if it rained and was one of the first three.
+    function bollInRain(c) {
+        const full = driverWith(RTG.BOLL.id).name;
+        return c.wet && own(c.places, full) && c.places[full] <= 3 ? c.places[full] : null;
+    }
+
+    // Vance Boll has more to say than the others.
+    function bollLine(c, full, ahead) {
+        const driver = driverNamed(full);
+        return driver && driver.id === RTG.BOLL.id ? RTG.bollSays(c.wet && whole(own(c.places, driver.name) && c.places[driver.name], 1, 8, 8) <= 4 ? 'wet' : ahead ? 'ahead' : 'last', raceOf(c) + c.attempt, c.cars) : null;
+    }
+
     function talkOf(full, ahead) {
         const driver = driverNamed(full);
-        return driver && own(TALK, driver.id) ? TALK[driver.id][ahead] : null;
+        return driver && (driver.talk || own(TALK, driver.id) && TALK[driver.id] || [])[ahead] || null;
     }
 
     // The fact of the race context behind a placeholder, so that the screen can show a different one above the question.
@@ -623,6 +643,38 @@
     const QUESTIONS = [];
     const QUESTION = {};
 
+    // The namesakes of real drivers (see NAMESAKES in data.js) must never be tied to words that could sound like a claim about a real
+    // person: cheating, bad manners, a crash on purpose, money, private life. Where a question or a visit does that, gently() right
+    // after it gives other words for those drivers; everything else stays the same, so nothing is asked more often.
+    // text: null = as it is. rows: { place of the answer: [answer, headline, headline of a bluff that fails] }. Tone and effect stay.
+    let latest = null;
+    function gently(text, rows) {
+        const words = function (row) { return [row.text, row.headline, row.win && row.win.headline, row.lose && row.lose.headline]; };
+        const answers = latest.answers.map(function (answer, i) {
+            const row = rows && rows[i];
+            if (!row) return answer;
+            const other = Object.assign({}, answer, { text: row[0], quotable: false });
+            if (answer.win) {
+                other.win = Object.assign({}, answer.win, { headline: row[1] });
+                other.lose = answer.lose && Object.assign({}, answer.lose, { headline: row[2] });
+            } else other.headline = row[1];
+            return other;
+        });
+        const said = latest.text + latest.answers.map(words).join();
+        latest.names = (said.match(/\{\w+\}/g) || []).map(function (word) { return word.slice(1, -1).replace(/(First|Sour|Proud)$/, '').replace(/^table$/, 'tableRival'); });
+        latest.gentle = Object.assign({}, latest, { text: text || latest.text, answers: answers });
+    }
+
+    // The question or visit in the words that suit the drivers in it.
+    function wording(source, c, media) {
+        if (!source.gentle) return source;
+        const people = peopleIn(c, media);
+        return source.names.some(function (key) {
+            const driver = own(people, key) && driverNamed(people[key]);
+            return driver && driver.namesake !== undefined;
+        }) ? source.gentle : source;
+    }
+
     function q(voice, story, text, a, b, c, only) {
         let n = 1;
         while (QUESTION[story + '.' + n]) n++;
@@ -640,7 +692,7 @@
         };
         const words = question.answers.map(function (row) { return row.text + row.headline; }).concat(text).join(' ');
         question.needs = (words.match(/\{\w+\}/g) || []).map(function (word) { return word.slice(1, -1); });
-        QUESTION[question.id] = question;
+        QUESTION[question.id] = latest = question;
         QUESTIONS.push(question);
     }
 
@@ -649,6 +701,7 @@
         ['humble', 'A little. {behindFirst} was very fast today.', 'WINNER: "I HAD A LITTLE LUCK"', 'friend:behind'],
         ['spicy', 'No. {behindFirst} had the whole race to pass me.', '{behindFirst} "HAD TIME TO PASS ME"', 'feud:behind'],
         ['funny', 'Yes. I was lucky that the race ended there.', 'WINNER GLAD THAT THE RACE WAS OVER']);
+    gently('You won by {gapBehind}, just in front of {behind}. Were you lucky?');
     q('gossip', 'closeWin', '{behind} was close behind you at the finish. What did you think on the last lap?',
         ['humble', 'Do not make a mistake. I was very nervous.', 'WINNER WAS NERVOUS ON THE LAST LAP'],
         ['bold', 'Nothing special. I knew that I was faster.', 'WINNER: "I KNEW I WAS FASTER"'],
@@ -657,6 +710,7 @@
         ['humble', 'Yes, a few. {behindFirst} almost used them.', 'WINNER ADMITS MISTAKES'],
         ['bold', 'No. The car cannot go faster than that.', 'WINNER: "I MADE NO MISTAKES"'],
         ['spicy', 'I won. Ask {behindFirst} about mistakes.', '{behindFirst} "MADE THE MISTAKES"', 'feud:behind']);
+    gently(null, { 2: ['I won. {behindFirst} was close, but not in front.', '{behindFirst} "CLOSE, BUT NOT IN FRONT"'] });
     q('car', 'closeWin', 'You won by {gapBehind}. Would you also win in the car of {behind}?',
         ['humble', 'I do not know. My car was very good today.', 'WINNER THANKS THE CAR'],
         ['bold', '*I can win in any of these cars.', '"I CAN WIN IN ANY OF THESE CARS"'],
@@ -701,6 +755,7 @@
         ['humble', 'Yes. {behindFirst} drove a very good race.', 'WINNER PRAISES {behindFirst}', 'friend:behind'],
         ['spicy', 'No. {behindFirst} did not want to talk to me.', '{behindFirst} DOES NOT TALK TO WINNER', 'feud:behind'],
         ['funny', 'I said hello. The answer was very short.', 'WINNER GETS A VERY SHORT ANSWER']);
+    gently(null, { 1: ['No. We can talk when {behindFirst} is faster.', 'WINNER: "{behindFirst} MUST GET FASTER"'], 2: ['Yes. We talked about tyres for an hour.', 'WINNER AND {behindFirst} TALK ABOUT TYRES'] });
     q('=sandiron', 'win', 'You won today. The older drivers say that one win can be luck. What do you think?',
         ['humble', 'They have more experience. I listen to them.', 'WINNER LISTENS TO OLDER DRIVERS'],
         ['bold', 'I will win again. Then you can ask them.', 'WINNER: "I WILL WIN THE NEXT RACE"', 1],
@@ -727,32 +782,39 @@
         ['humble', '{behindFirst} drove well today. I respect that.', '{behindFirst} "DROVE WELL TODAY"', 'friend:behind'],
         ['spicy', '{behindFirst} should look at the result list.', '{behindFirst} TOLD TO READ THE RESULTS', 'feud:behind'],
         ['funny', 'I also find good reasons when I lose.', '{driver} UNDERSTANDS {behindFirst}']);
+    gently(null, { 1: ['Thank you. Now {behindFirst} has to catch me.', '{behindFirst} "HAS TO CATCH ME NOW"'], 2: ['I will write that on my garage wall.', 'RIVAL QUOTE GOES ON THE GARAGE WALL'] });
     q('gossip', 'sour', '{behind} finished behind you and told me: "{behindSour}" Is that fair?',
         ['humble', 'Maybe. I also had some luck today.', '{driver}: "I ALSO HAD SOME LUCK"'],
         ['bold', 'No. I was the faster driver today.', '"I WAS FASTER THAN {behindFirst}"', 'feud:behind'],
         ['funny', 'I will ask {behindFirst} when we are both calm.', 'TALK WITH {behindFirst} HAS TO WAIT']);
+    gently('{behind} finished behind you and told me: "{behindSour}" Do you agree?', { 1: ['I was the faster driver today. It is that simple.', '"I WAS QUICKER THAN {behindFirst}"'], 2: ['I will ask {behindFirst} over a cup of coffee.', 'COFFEE WITH {behindFirst} HAS TO WAIT'] });
     q('all', 'sour', '{behind} is not happy: "{behindSour}" Will you two talk about it?',
         ['humble', 'Yes. I will go to {behindFirst} after this.', '{driver} WILL TALK TO {behindFirst} TODAY', 'friend:behind'],
         ['spicy', 'No. I have nothing to say to {behindFirst}.', 'NOTHING TO SAY TO {behindFirst}', 'feud:behind'],
         ['funny', 'Yes, but not before we have eaten.', 'TALK WITH {behindFirst} AFTER DINNER']);
+    gently('{behind} says: "{behindSour}" Will you two talk about the race?');
     q('loud', 'sour', '{behind} is angry: "{behindSour}" Will you race {behindFirst} differently next time?',
         ['humble', 'I will leave more space. I want a fair race.', 'MORE SPACE FOR {behindFirst} NEXT TIME', 'friend:behind'],
         ['bold', 'No. I will finish in front again.', '{driver} WANTS TO BEAT {behindFirst} AGAIN', 'feud:behind'],
         ['funny', 'Yes. I will try to be further away.', 'WANTS TO KEEP AWAY FROM {behindFirst}']);
+    gently('{behind} says: "{behindSour}" Will you race {behindFirst} differently next time?');
 
     // ---- the driver who finished just ahead has something to say
     q('all', 'proud', '{ahead} beat you and says: "{aheadProud}" What is your answer?',
         ['humble', 'That is fair. {aheadFirst} was faster today.', '{aheadFirst} "WAS FASTER TODAY"', 'friend:ahead'],
         ['bold', 'I will beat {aheadFirst} in the next race.', '{driver}: "I WILL BEAT {aheadFirst} NEXT"', 'beat'],
         ['spicy', '{aheadFirst} should be careful with such words.', '{aheadFirst} WARNED AFTER THE RACE', 'feud:ahead']);
+    gently(null, { 2: ['Nice words. Next time I will say them.', '{aheadFirst} TOLD: "NEXT TIME I SAY THAT"'] });
     q('gossip', 'proud', '{ahead} beat you and told me: "{aheadProud}" Is that true?',
         ['humble', 'Yes. I have to find more speed.', '{driver}: "I MUST FIND MORE SPEED"'],
         ['bold', 'It was true today. Next time I am in front.', '{driver}: "NEXT TIME I AM IN FRONT"', 'beat'],
         ['funny', 'I only saw the back of that car. It looked fast.', '{driver} ONLY SAW THE BACK OF {aheadFirst}']);
+    gently('{ahead} beat you and told me: "{aheadProud}" Do you agree?');
     q('all', 'proud', '{ahead} beat you and says: "{aheadProud}" Does that make you angry?',
         ['humble', 'No. I am only angry with myself.', '{driver}: "I AM ANGRY WITH MYSELF"'],
         ['spicy', 'Yes. I will remember those words.', '"I WILL REMEMBER {aheadFirst}"', 'feud:ahead'],
         ['funny', 'No. I have a repair bill for that.', 'REPAIR BILL WORSE THAN {aheadFirst}']);
+    gently('{ahead} beat you and says: "{aheadProud}" Does that hurt?');
 
     // ---- a place won or lost on the last lap
     q('all', 'lastPassed', 'You passed {passed} on the last lap. Did you plan to wait that long?',
@@ -763,6 +825,7 @@
         ['humble', 'It was very close. I will talk to {passedFirst}.', '{driver} WILL TALK TO {passedFirst}', 'friend:passed'],
         ['spicy', 'No. {passedFirst} was too slow. That is all.', '{passedFirst} "WAS TOO SLOW"', 'feud:passed'],
         ['funny', 'There was space. I still have both mirrors.', 'LAST-LAP MOVE: BOTH MIRRORS SURVIVED']);
+    gently('You passed {passed} on the last lap. That looked very close. Was there enough space?', { 0: ['It was very close. {passedFirst} did well there.', '{passedFirst} "DID WELL ON THE LAST LAP"'] });
     q('all', 'lastPassed', 'You were behind {passed} until the last lap. Where did you find the extra speed?',
         ['humble', 'I saved my tyres for the end. It was close.', 'SAVED TYRES HELP ON THE LAST LAP'],
         ['bold', '*I am always fast when it matters.', '"I AM FAST WHEN IT MATTERS"'],
@@ -771,6 +834,7 @@
         ['humble', 'I braked too early, and {lostToFirst} was there.', '{driver}: "I BRAKED TOO EARLY"'],
         ['bold', 'I lost one corner. Next time I stay in front.', '{driver}: "NEXT TIME I STAY IN FRONT"', 'beat'],
         ['spicy', '{lostToFirst} gave me no space. Ask the judges.', '{lostToFirst} "GAVE ME NO SPACE"', 'feud:lostTo']);
+    gently(null, { 2: ['{lostToFirst} needed the whole race to do that.', '{lostToFirst} "NEEDED THE WHOLE RACE"'] });
     q('gossip', 'lastLost', '{lostTo} passed you on the last lap and says it was planned. Did you see it coming?',
         ['humble', 'No. {lostToFirst} did it very well.', '{lostToFirst} "DID IT VERY WELL"', 'friend:lostTo'],
         ['spicy', 'It was not planned. {lostToFirst} was lucky.', '{lostToFirst} "WAS ONLY LUCKY"', 'feud:lostTo'],
@@ -789,6 +853,7 @@
         ['humble', 'Today, yes. I can learn from {aheadFirst}.', '{driver}: "I CAN LEARN FROM {aheadFirst}"', 'friend:ahead'],
         ['bold', 'No. I will show it in the next race.', '{driver} PROMISES TO BEAT {aheadFirst}', 'beat'],
         ['spicy', 'No. {aheadFirst} only has the better car.', '{aheadFirst} "ONLY HAS THE BETTER CAR"', 'feud:ahead'], 'second');
+    gently(null, { 2: ['No. {aheadFirst} was better for one lap too many.', '{aheadFirst} "WAS BETTER BY ONE LAP"'] });
     q('all', 'podium', 'You finished 3rd. Are you happy with that, or did you want more?',
         ['humble', 'I am happy. My crew has earned this.', '3RD PLACE MAKES THE CREW HAPPY'],
         ['bold', 'I want more. Next time I finish higher.', '{driver} PROMISES A BETTER PLACE', 2],
@@ -817,6 +882,7 @@
         ['humble', 'I think so. Thank you, {winnerFirst}.', '{driver} THANKS {winnerFirst}', 'friend:winner'],
         ['spicy', 'No. {winnerFirst} thinks that I am slow.', '{winnerFirst} "THINKS THAT I AM SLOW"', 'feud:winner'],
         ['funny', 'It was a surprise for me, too.', '{driver}: "I WAS SURPRISED, TOO"']);
+    gently('{winner} won, and you finished {pos}. Many people call that a surprise. Is that a compliment?', { 0: ['I think so. {winnerFirst} was very good today.', '{winnerFirst} "WAS VERY GOOD TODAY"'], 1: ['No. Tell them, and {winnerFirst}, to look behind.', '{winnerFirst} TOLD TO LOOK BEHIND'] });
     q('=brass', 'podium', 'You finished {gapWinner} behind {winner}. Where did you lose that time?',
         ['humble', 'In the slow corners. I must work on that.', '{driver}: "I WAS WEAK IN SLOW CORNERS"'],
         ['bold', 'Not in the corners. We need a faster engine.', '{driver}: "WE NEED A FASTER ENGINE"'],
@@ -829,6 +895,7 @@
         ['humble', 'Everything a little. I still need experience.', '{driver}: "I STILL NEED EXPERIENCE"'],
         ['bold', 'Not much. I will win here soon.', '{driver}: "I WILL WIN HERE SOON"'],
         ['spicy', '{winnerFirst} spends more money than we do.', '{winnerFirst} "ONLY SPENDS MORE MONEY"', 'feud:winner']);
+    gently(null, { 2: ['{winnerFirst} was quicker today. Only today.', '{winnerFirst} "WAS QUICKER, ONLY TODAY"'] });
     q('=planet', 'podium', 'You finished {pos}. A viewer asks: are you too careful when you pass other cars?',
         ['humble', 'Sometimes, yes. I do not want to hit anybody.', 'LIVE: "SOMETIMES I AM TOO CAREFUL"'],
         ['spicy', 'Has the viewer ever sat in a racing car?', 'LIVE: {pos} PLACE ANGRY WITH VIEWER'],
@@ -889,6 +956,7 @@
         ['humble', '{aheadFirst} made fewer mistakes. Well done.', '{aheadFirst} "MADE FEWER MISTAKES"', 'friend:ahead'],
         ['bold', 'Not much. I will beat {aheadFirst} next time.', 'LAST PLACE PROMISES TO BEAT {aheadFirst}', 'beat'],
         ['spicy', '{aheadFirst} was only lucky. We are both slow.', '{aheadFirst} "IS ALSO SLOW"', 'feud:ahead']);
+    gently(null, { 2: ['{aheadFirst} had one good corner more than me.', '{aheadFirst} "HAD ONE GOOD CORNER MORE"'] });
     q('=riot', 'last', 'You finished last, but you drove to the end. Why did you not stop?',
         ['humble', 'My crew worked for this race. I could not stop.', 'LAST, BUT DROVE TO THE END FOR THE CREW'],
         ['spicy', 'Only rich drivers can afford to give up.', '"ONLY RICH DRIVERS CAN GIVE UP"'],
@@ -927,6 +995,7 @@
         ['humble', '{behindFirst} said well done. That was kind.', '{behindFirst} SAYS WELL DONE TO {driver}', 'friend:behind'],
         ['spicy', 'Nothing. {behindFirst} is a bad loser.', '{behindFirst} "IS A BAD LOSER"', 'feud:behind'],
         ['funny', 'A short word. You cannot print it.', '{behindFirst} USED A BAD WORD']);
+    gently('You were {worst}, but you finished {pos}, in front of {behind}. What do you say to {behindFirst}?', { 0: ['That was a good fight. Thank you.', 'GOOD FIGHT, SAYS {driver} TO {behindFirst}'], 1: ['Look in the mirror more often. I am coming.', '{behindFirst} TOLD TO USE THE MIRROR'], 2: ['Hello. And goodbye.', '{driver} SAYS HELLO AND GOODBYE'] });
     q('loud', 'fromBack', 'You were {worst} after {worstLaps} and finished {pos}! What was wrong at the beginning?',
         ['humble', 'I was too careful near the other cars.', '{driver}: "I WAS TOO CAREFUL AT FIRST"'],
         ['bold', 'Nothing! A race is decided at the end!', '"A RACE IS DECIDED AT THE END!"'],
@@ -965,20 +1034,24 @@
         ['humble', 'Yes. I was close, but I could not pass.', '{driver}: "I COULD NOT PASS"'],
         ['bold', 'No. Next time I am in front of {aheadFirst}.', '{driver}: "I AM A DANGER TO {aheadFirst}"', 'beat'],
         ['spicy', 'No. {aheadFirst} looked in the mirror all the time.', '{aheadFirst} "WAS NERVOUS"', 'feud:ahead']);
+    gently('{ahead} finished {gapAhead} in front of you. Were you ever a real danger?', { 2: ['Yes. {aheadFirst} heard my engine all the time.', '{aheadFirst} "HEARD MY ENGINE"'] });
 
     // ---- a favourite beaten
     q('all', 'favourite', '{favourite} was the favourite today, but you finished in front. How did you do it?',
         ['humble', '{favouriteFirst} had a bad day. I had a good one.', '{favouriteFirst} "HAD A BAD DAY"', 'friend:favourite'],
         ['bold', 'I was faster. It is that simple.', 'FAVOURITE BEATEN: "I WAS FASTER"'],
         ['spicy', '{favouriteFirst} is not as good as people say.', '{favouriteFirst} "IS NOT SO GOOD"', 'feud:favourite']);
+    gently(null, { 2: ['{favouriteFirst} is fast. I was faster.', '{favouriteFirst} "IS FAST, I WAS FASTER"'] });
     q('all', 'favourite', '{favourite} has more money than you, but you finished in front. Does money matter?',
         ['humble', 'Yes. But hard work matters, too.', 'HARD WORK BEATS {favouriteFirst}'],
         ['bold', '*Money does not matter when I drive.', '"MONEY DOES NOT MATTER WHEN I DRIVE"'],
         ['spicy', 'Ask {favouriteFirst}. It was an expensive defeat.', '{favouriteFirst}: "AN EXPENSIVE DEFEAT"', 'feud:favourite']);
+    gently('{favourite} was in front of you on paper, but not on the track. Does the paper matter?', { 1: ['The paper does not drive. I do.', '"THE PAPER DOES NOT DRIVE. I DO."'], 2: ['Ask {favouriteFirst} to print a new one.', '{favouriteFirst} "NEEDS A NEW PAPER"'] });
     q('gossip', 'favourite', 'You beat {favourite}, the favourite. Did {favouriteFirst} talk to you after the race?',
         ['humble', 'Yes. {favouriteFirst} shook my hand. I liked that.', '{favouriteFirst} SHAKES HANDS AFTER DEFEAT', 'friend:favourite'],
         ['spicy', 'No. {favouriteFirst} walked away very fast.', '{favouriteFirst} "WALKED AWAY"', 'feud:favourite'],
         ['funny', 'Yes. I was asked what my name is.', '{favouriteFirst} ASKS: "WHO ARE YOU?"']);
+    gently('You beat {favourite}, the favourite. What would you like to say to {favouriteFirst}?', { 0: ['Thank you for a fair race. I learned a lot.', '{favouriteFirst} THANKED FOR A FAIR RACE'], 1: ['Get used to the back of my car.', '{favouriteFirst} TOLD TO GET USED TO IT'], 2: ['My name. We have not met before.', '{driver} SAYS HELLO TO {favouriteFirst}'] });
     q('loud', 'favourite', 'Many fans came to see {favourite} win, but you finished in front! Are they angry?',
         ['humble', 'I hope not. {favouriteFirst} will win again.', '{favouriteFirst} "WILL WIN AGAIN"', 'friend:favourite'],
         ['bold', 'They can shout for me now!', 'FANS OF {favouriteFirst} "CAN SHOUT FOR ME"'],
@@ -989,14 +1062,17 @@
         ['humble', 'Partly. I will talk to {crasherFirst}.', '{driver}: "IT WAS PARTLY MY FAULT"', 'friend:crasher'],
         ['spicy', 'No. {crasherFirst} drove into my car.', '{crasherFirst} "DROVE INTO MY CAR"', 'feud:crasher'],
         ['funny', 'We both say that. Only the bills are the same.', '{crasherFirst} AND {driver} BLAME EACH OTHER']);
+    gently('You and {crasher} hit each other hard. Was it your fault?', { 0: ['Partly. The corner was too small for two.', '{driver}: "IT WAS PARTLY ME"'], 1: ['No. We both wanted the same corner.', 'TWO CARS WANTED THE SAME CORNER'], 2: ['Maybe. Only the bills are the same.', 'AFTER THE HIT: TWO EQUAL BILLS'] });
     q('gossip', 'contact', 'You and {crasher} hit each other hard. What will you do when you meet on the track again?',
         ['humble', 'Leave more space. We both have to pay for this.', '{crasherFirst} WILL GET MORE SPACE', 'friend:crasher'],
         ['bold', 'The same as today. I do not move away.', '{crasherFirst} TOLD: "I DO NOT MOVE AWAY"', 'feud:crasher'],
         ['funny', 'Stay far away. I have no money for new doors.', 'NO MONEY FOR NEW DOORS AFTER HARD HIT']);
+    gently(null, { 1: ['The same as today. I do not move away.', '{driver}: "I DO NOT MOVE AWAY"'] });
     q('loud', 'contact', 'You and {crasher} hit each other hard! Was it too much, or is that part of racing?',
         ['humble', 'It was too much. I am glad we are both fine.', '{driver}: "THE HIT WAS TOO HARD"'],
         ['bold', 'It is part of racing. I am not afraid of it.', '"HARD HITS ARE PART OF RACING"'],
         ['spicy', 'Ask {crasherFirst}. It was not my mistake.', '{crasherFirst} "MADE THE MISTAKE"', 'feud:crasher']);
+    gently(null, { 2: ['It is, but {crasherFirst} and I need a wider road.', 'WIDER ROAD FOR {crasherFirst} AND {driver}'] });
 
     // ---- crashes, rescues, a wreck
     q('car', 'crash', 'You crashed {crashes} today. What will your crew say when they see the car?',
@@ -1093,10 +1169,45 @@
         ['humble', 'No. Weapons are allowed. It was well done.', '{hitByFirst} "DID NOTHING WRONG"', 'friend:hitBy'],
         ['bold', 'No. They shoot at me because I am fast.', '"THEY SHOOT BECAUSE I AM FAST"'],
         ['spicy', 'Yes. I will remember it in the next race.', '{hitByFirst} MUST WATCH OUT NEXT TIME', 'feud:hitBy']);
+    gently('{hitBy} hit you {hitByTimes} with weapons. How do you feel about that?', { 0: ['Fine. Weapons are allowed. It was well done.', '{hitByFirst} "DID IT WELL"'], 1: ['Good. They only shoot at me because I am fast.', '"THEY ONLY SHOOT AT FAST CARS"'], 2: ['Awake. I will remember it in the next race.', '{hitByFirst} WOKE UP {driver}'] });
     q('gossip', 'hitBy', '{hitBy} hit you {hitByTimes} with weapons and says that it is part of racing. Do you agree?',
         ['humble', 'Yes. The rules are the same for all of us.', '"THE RULES ARE THE SAME FOR ALL"'],
         ['spicy', 'No. {hitByFirst} cannot pass me without weapons.', '{hitByFirst} "NEEDS WEAPONS TO PASS"', 'feud:hitBy'],
         ['funny', 'Yes. But {hitByFirst} can pay for my repairs.', '{hitByFirst} "SHOULD PAY FOR REPAIRS"']);
+    gently('{hitBy} hit you {hitByTimes} with weapons. Is that part of racing?', { 1: ['Yes. And next time it is my turn.', '{hitByFirst} TOLD: "NEXT TIME IT IS MY TURN"'] });
+    q('all', 'wide', '{wide} missed a corner {wideTimes} today and came in last. What happened there?',
+        ['humble', 'I do not know. But {wideFirst} never gives up.', '{wideFirst} "NEVER GIVES UP"'],
+        ['bold', 'I did not see it. I looked at the road.', '{driver}: "I LOOKED AT THE ROAD"'],
+        ['funny', '{wideFirst} likes the view there.', '{wideFirst} "LIKES THE VIEW"']);
+    q('all', 'wide', '{wide} finished {lastPlace} and says: "{wideSays}" What do you say to that?',
+        ['humble', 'Everybody works hard here. {wideFirst}, too.', '{wideFirst} "WORKS HARD, TOO"'],
+        ['bold', 'I say: see you on the next lap.', '{driver}: "SEE YOU ON THE NEXT LAP"'],
+        ['funny', 'I want to be in that good mood, too.', '{driver} WANTS THE MOOD OF {wideFirst}']);
+    q('all', 'wide', 'I asked {mate} about {wide}: "{mateSays}" Is that a good team?',
+        ['humble', 'Yes. They both love racing.', '{mateFirst} AND {wideFirst} "BOTH LOVE RACING"'],
+        ['bold', 'It is. I still want to beat both.', '{driver} "WANTS TO BEAT BOTH"'],
+        ['funny', 'Yes. They never fight for the same place.', '"THEY NEVER FIGHT FOR THE SAME PLACE"']);
+    q('all', 'wet', '{wet} was {wetPlace} in the rain. I cleaned my glasses twice. What did you see?',
+        ['humble', 'A very good drive. Well done, {wetFirst}.', '"A VERY GOOD DRIVE" BY {wetFirst}'],
+        ['bold', 'Rain. In the dry I am faster.', '{driver}: "I AM FASTER IN THE DRY"'],
+        ['funny', 'An umbrella. It was very fast.', 'UMBRELLA "WAS VERY FAST"']);
+    q('all', 'wet', '{wet} was {wetPlace} today and says: "{wetSays}" Are you surprised?',
+        ['humble', 'No. {wetFirst} drove very well.', '{wetFirst} "DROVE VERY WELL"'],
+        ['bold', 'A little. I look at the weather next time.', '{driver} WILL LOOK AT THE WEATHER'],
+        ['funny', 'Yes. I am buying an umbrella today.', '{driver} BUYS AN UMBRELLA']);
+    q('all', 'wet', '{mate} finished behind {wet} and says: "{mateSays}" Do you hope so, too?',
+        ['humble', 'No. Rain or sun, I want a good race.', '{driver} WANTS A GOOD RACE'],
+        ['bold', 'I win in any weather.', '{driver}: "I WIN IN ANY WEATHER"'],
+        ['funny', 'Yes. My socks are still wet.', '{driver} HAS WET SOCKS']);
+    // To finish behind Vance Boll is front page news, of the friendly kind.
+    q('all', 'boll', '{ahead} finished in front of you and says: "{aheadProud}" What do you say?',
+        ['humble', 'Well done, {aheadFirst}. I mean it.', 'LOST TO BOLL: "WELL DONE"'],
+        ['bold', 'That was the one time. Look again soon.', 'LOST TO BOLL: "ONLY ONE TIME"'],
+        ['funny', 'I want a photo with {aheadFirst}.', 'LOST TO BOLL, ASKS FOR A PHOTO']);
+    q('all', 'boll', '{ahead} was {bollPlace} today, and you were {pos}. Where did you lose the race?',
+        ['humble', 'Everywhere. {aheadFirst} drove well.', 'LOST TO BOLL "EVERYWHERE"'],
+        ['bold', 'I lost it once. I win it next time.', 'LOST TO BOLL: "I WIN NEXT TIME"'],
+        ['funny', 'I looked up. It must have rained.', 'LOST TO BOLL: "IT MUST HAVE RAINED"']);
     q('all', 'took', 'Weapons hit you {hitsTaken} today. Did that decide your race?',
         ['humble', 'A little. But I also made mistakes myself.', '"I ALSO MADE MISTAKES MYSELF"'],
         ['spicy', 'Yes. Some drivers can only shoot, not drive.', '"SOME DRIVERS CAN ONLY SHOOT"'],
@@ -1105,6 +1216,7 @@
         ['humble', 'Maybe not. I will talk to {victimFirst}.', 'WILL TALK TO {victimFirst} AFTER WEAPON HITS', 'friend:victim'],
         ['bold', 'Yes. They are allowed, and I use them well.', '"I USE MY WEAPONS WELL"'],
         ['spicy', 'Yes. {victimFirst} would do the same to me.', '{victimFirst} "WOULD DO THE SAME"', 'feud:victim']);
+    gently('You hit {victim} {victimTimes} with weapons. Was it necessary?', { 0: ['Maybe not. I will say sorry to {victimFirst}.', '{driver} SAYS SORRY TO {victimFirst}'], 2: ['Yes. {victimFirst} was in front of me.', '{victimFirst} "WAS IN FRONT OF ME"'] });
     q('strict', 'victim', 'You hit {victim} {victimTimes} with weapons. Can you also pass without them?',
         ['humble', 'Not always. I must get better at it.', '{driver}: "I MUST LEARN TO PASS"'],
         ['bold', 'Yes. But weapons are part of this sport.', '"WEAPONS ARE PART OF THIS SPORT"'],
@@ -1123,6 +1235,7 @@
         ['humble', 'I hope not. But it can happen.', 'LEADER: "A MISTAKE CAN HAPPEN"'],
         ['spicy', 'No. {tableFirst} can only hope for that.', '{tableFirst} "CAN ONLY HOPE"', 'feud:tableRival'],
         ['funny', 'I always make some. I will try to make small ones.', 'LEADER WILL MAKE "SMALL MISTAKES"']);
+    gently('You lead the table, and {tableRival} is next. Will you make a mistake in the last race?');
     q('strict', 'leader', 'You lead the table with one race left. How will you drive the last race, safe or fast?',
         ['humble', 'Safe. I only need a good place.', 'LEADER WILL DRIVE SAFELY'],
         ['bold', 'Fast. I want to win that race, too.', 'LEADER WANTS TO WIN THE LAST RACE'],
@@ -1135,6 +1248,7 @@
         ['humble', 'I do not know. {tableFirst} has the better chance.', '{tableFirst} "HAS THE BETTER CHANCE"'],
         ['spicy', 'Yes. {tableFirst} should not celebrate yet.', '{tableFirst} "SHOULD NOT CELEBRATE YET"', 'feud:tableRival'],
         ['funny', 'I hope so. I do not like the table now.', 'DRIVER WANTS A DIFFERENT TABLE']);
+    gently('{tableRival} is {tableGap} in front of you with one race left. Can the table still change?');
     q('all', 'title', 'You are {table} in the table with one race left. How much pressure do you feel?',
         ['humble', 'A lot. I think about one corner at a time.', '{table} IN THE TABLE: "A LOT OF PRESSURE"'],
         ['bold', '*I like races that matter.', '{table} IN THE TABLE: "NO PRESSURE"'],
@@ -1267,6 +1381,7 @@
         ['humble', 'No. {promisedFirst} is very fast. I was nervous.', 'PROMISE KEPT, BUT "I WAS NERVOUS"', 'friend:promised'],
         ['bold', 'Yes. I only promise what I can do.', 'PROMISE KEPT: "I WAS SURE"'],
         ['spicy', 'Yes. {promisedFirst} is not that fast.', 'PROMISE KEPT: "{promisedFirst} IS NOT FAST"', 'feud:promised']);
+    gently(null, { 2: ['Yes. I knew where to pass {promisedFirst}.', 'PROMISE KEPT: KNEW WHERE TO PASS'] });
     q('all', 'promiseKept', 'You promised to beat {promised}, and you did it. What do you say to {promisedFirst} now?',
         ['humble', 'That it was a good fight. I respect that.', 'PROMISE KEPT, RESPECT FOR {promisedFirst}', 'friend:promised'],
         ['spicy', 'That I can do it again next time.', '{promisedFirst} BEATEN: "I CAN DO IT AGAIN"', 'feud:promised'],
@@ -1295,6 +1410,7 @@
         ['humble', '{promisedFirst} was better today. I accept it.', '{promisedFirst} "WAS BETTER TODAY"', 'friend:promised'],
         ['spicy', '{promisedFirst} had luck. This is not over.', '{promisedFirst} "HAD LUCK"', 'feud:promised'],
         ['funny', '{promisedFirst} did not know about my promise.', 'PROMISE BROKEN: {promisedFirst} DID NOT KNOW'], 'promisedAhead');
+    gently(null, { 1: ['{promisedFirst} was faster today. This is not over.', '{promisedFirst} "WAS FASTER, FOR NOW"'] });
     q('all', 'promiseBroken', 'You promised to beat {promised}, but you finished behind. Do you regret the promise?',
         ['humble', 'Yes. I should respect {promisedFirst} more.', '{driver}: "MORE RESPECT FOR {promisedFirst}"', 'friend:promised'],
         ['bold', 'No. I still think that I am faster.', '"I AM STILL FASTER THAN {promisedFirst}"', 'feud:promised'],
@@ -1323,6 +1439,7 @@
         ['humble', 'Yes, but it will be hard. {feudFirst} is good.', 'FEUD: "{feudFirst} IS GOOD"'],
         ['bold', 'Yes. I need one good race.', 'FEUD: "I NEED ONE GOOD RACE"'],
         ['spicy', 'Yes. {feudFirst} gets nervous at the end.', '{feudFirst} "GETS NERVOUS AT THE END"'], 'feudDown');
+    gently(null, { 2: ['Yes. {feudFirst} has not seen my best race yet.', '{feudFirst} "HAS NOT SEEN MY BEST"'] });
     q('all', 'feudOn', 'You are above {feud} in the table with one race left. Have you already won this feud?',
         ['humble', 'No. {feudFirst} never gives up.', '{feudFirst} "NEVER GIVES UP"'],
         ['bold', 'Yes. {feudFirst} is not fast enough.', '{feudFirst} "IS NOT FAST ENOUGH"'],
@@ -1331,14 +1448,17 @@
         ['humble', 'Yes. I respect {feudFirst} as a driver.', '"I RESPECT {feudFirst} AS A DRIVER"'],
         ['spicy', 'No. I do not like how {feudFirst} talks about me.', '"I DO NOT LIKE HOW {feudFirst} TALKS"'],
         ['funny', 'Yes. We both forgot to say hello.', '{feudFirst} FORGOT TO SAY HELLO']);
+    gently('You and {feud} have a feud. Is it still only about racing?', { 1: ['No. It is also about the best headline.', 'FEUD WITH {feudFirst} FOR THE BEST HEADLINE'], 2: ['Yes. My mother still cheers for {feudFirst}.', 'MOTHER STILL CHEERS FOR {feudFirst}'] });
     q('all', 'feudWon', 'You finished above {feud} in the table, so you won the feud. Will you shake hands now?',
         ['humble', 'Yes. {feudFirst} made me a better driver.', 'FEUD OVER: HANDSHAKE WITH {feudFirst}', 'friend:feud'],
         ['spicy', 'No. {feudFirst} should come to me first.', 'FEUD WON: "{feudFirst} MUST COME TO ME"'],
         ['funny', 'Yes, but I will keep my gloves on.', 'FEUD OVER: HANDSHAKE WITH GLOVES ON']);
+    gently('You finished above {feud} in the table, so you won the feud. Is it over now?', { 1: ['Only until {feudFirst} wants to try again.', 'FEUD WON: "{feudFirst} CAN TRY AGAIN"'], 2: ['Yes. Now I need a new hobby.', 'FEUD WON, NEEDS A NEW HOBBY'] });
     q('gossip', 'feudWon', 'You finished above {feud} in the table. {feudFirst} says you were only lucky. Is that true?',
         ['humble', 'I had some luck. {feudFirst} is a strong driver.', 'FEUD WON: "{feudFirst} IS STRONG"'],
         ['bold', 'No. I would win again.', 'FEUD WON: "I WOULD WIN AGAIN"'],
         ['funny', 'Yes. I was lucky for three races.', 'FEUD WON: "LUCKY FOR THREE RACES"']);
+    gently('You finished above {feud} in the table. Was there some luck in it?');
     q('loud', 'feudWon', 'The feud is over, and you finished above {feud}! How do you feel?',
         ['humble', 'Happy. {feudFirst} made it very hard for me.', 'FEUD WON: "{feudFirst} MADE IT HARD"', 'friend:feud'],
         ['bold', 'Very good. I showed who is faster.', 'FEUD WON: "I SHOWED WHO IS FASTER"'],
@@ -1351,6 +1471,7 @@
         ['humble', 'It was fair. I must work harder.', 'FEUD LOST: "I MUST WORK HARDER"', 'friend:feud'],
         ['spicy', '{feudFirst} should not say that before the next race.', '{feudFirst} WARNED AFTER THE FEUD'],
         ['funny', '{feudFirst} looked very tired after that easy win.', '{feudFirst} "LOOKED VERY TIRED"']);
+    gently('{feud} finished above you in the table. What do you say to {feudFirst} now?', { 0: ['Well done. I must work harder.', 'FEUD LOST: "WELL DONE, {feudFirst}"'], 1: ['Do not relax before the next race.', '{feudFirst} WARNED AFTER THE FEUD'], 2: ['You win. You can carry my tools.', '{feudFirst} WINS, MAY CARRY THE TOOLS'] });
 
     // ---- people the driver knows: friends, and old enemies
     q('all', 'friend', 'You and {friend} are friends, and you finished one place in front. Is that a problem?',
@@ -1408,6 +1529,7 @@
         ['humble', 'I am {driver}. I won. {behindFirst} was 2nd.', '{behindFirst} SAYS: "I WON"'],
         ['bold', 'I am {driver}, the winner. I was faster.', '{behindFirst}: "I WAS FASTER THAN THE WINNER"'],
         ['spicy', 'I am the winner. Look at your list again.', '{behindFirst} ANGRY ABOUT 2ND PLACE'], 'won');
+    gently(null, { 2: ['I am the winner. Look at your list again.', '{behindFirst} READS THE LIST AGAIN'] });
     q('=facts', 'blunder', 'That was a terrible crash today. Can your car be repaired?',
         ['humble', 'I did not crash. My car is fine. Look at it.', '{driver}: CAR IS FINE AFTER BIG CRASH'],
         ['spicy', 'I did not crash. Which race did you watch?', '{driver} FORGETS THE CRASH'],
@@ -1428,6 +1550,7 @@
         ['humble', 'No. We are in different teams. We are rivals.', '{driver} AND {behindFirst} LEAVE THEIR TEAM'],
         ['spicy', 'No. Every team is in the start list. Read it.', 'TEAM ORDER FOR {behindFirst}?'],
         ['funny', 'We are rivals. But {behindFirst} would like that.', '{behindFirst} HAPPY WITH TEAM ORDER'], 'notLast');
+    gently('You and {behind} share a garage. Who has to clean the floor?', { 0: ['We do not share a garage. We are rivals.', '{driver} AND {behindFirst} SHARE A GARAGE'], 1: ['Nobody. The start list shows our teams. Read it.', '{behindFirst} MUST CLEAN THE FLOOR'], 2: ['We are rivals. But {behindFirst} may bring a broom.', '{behindFirst} BRINGS A BROOM'] });
     q('=facts', 'blunder', 'I was not here during the race. Can you tell me who won?',
         ['humble', '{winner} won. I finished {pos}.', '{driver} WINS THE RACE'],
         ['spicy', '{winner}. It is on the board behind you.', '{driver} DOES NOT KNOW WHO WON'],
@@ -1560,6 +1683,8 @@
         },
         {
             id: 'hot', kind: 'rival', classes: [0, 9], likes: ['bold', 'spicy'], dislikes: ['humble'],
+            // for the namesakes of real drivers
+            gentle: { good: ['Your rival nods. The fans love it.', 'Your rival laughs. The fans cheer for you.'], fine: ['Your rival goes back to work. Nobody won this one.', 'Your rival thinks about it, then goes back to work.'], poor: ['Your rival smiles. The fans wanted more courage.', 'The fans do not like it. They wanted you to stand up.'] },
             reactions: { good: ['Your rival has no answer. The fans love it.', 'Your rival walks away. The fans cheer for you.'], fine: ['Your rival leaves. Nobody won this one.', 'Your rival stares at you, then goes back to work.'], poor: ['Your rival laughs at you. The fans wanted more courage.', 'The fans do not like it. They wanted you to stand up.'] }
         },
         {
@@ -1610,7 +1735,7 @@
                 return { trait: row[0], text: row[1], chance: bluff ? row[2] : 1, win: results[0], lose: results[1] || null };
             })
         };
-        MEETING[meeting.id] = meeting;
+        MEETING[meeting.id] = latest = meeting;
         MEETINGS.push(meeting);
     }
 
@@ -1629,6 +1754,7 @@
         ['humble', 'Yes, a little. It will not happen again.', ['WINNER GETS A WARNING, NO FINE', 0, 3]],
         ['bold', 'You must catch me before you can ask.', ['WINNER GETS A SPEEDING FINE', -9, 0]],
         ['spicy', 'No. That was {rival}.', 0.35, ['POLICE GOES TO SEE {rival}', 0, 3], ['THE PHOTO SHOWS YOUR CAR', -8, -2]]);
+    gently(null, { 2: ['No. That was my mechanic.', 'POLICE GOES TO SEE THE MECHANIC', 'THE PHOTO SHOWS YOUR CAR'] });
     meet('batong', 'crash', 'You left some car parts on the track. Are they yours?',
         ['humble', 'Yes. Thank you. I need them back.', ['DRIVER GETS LOST PARTS BACK', 4, 2]],
         ['bold', 'No. My car does not lose parts.', ['FINE FOR PARTS LEFT ON TRACK', -6, -1]],
@@ -1651,6 +1777,7 @@
         ['humble', 'No. Please check my account. It is empty.', ['ACCOUNT CHECKED: FAIR WIN', 2, 3]],
         ['funny', 'With what? Half a sandwich?', ['POLICE TAKES THE SANDWICH', -5, -1]],
         ['spicy', 'No. Ask {rival} who said that.', 0.4, ['{rival} MUST EXPLAIN IT', 2, 3], ['FALSE STORY COSTS YOU FANS', -8, -3]]);
+    gently(null, { 2: ['No. Ask the person who said that.', 'NOBODY WANTS TO SAY IT AGAIN', 'FALSE STORY COSTS YOU FANS'] });
     meet('falk', 'took', 'Other drivers hit you with weapons today. Do you want to report it?',
         ['humble', 'Yes. Here are the photos of the damage.', ['DRIVER GETS MONEY FOR DAMAGE', 8, 1]],
         ['funny', 'Yes. I report that it hurt.', ['REPORT TOO SHORT, NO MONEY', -3, 0]],
@@ -1691,6 +1818,7 @@
         ['humble', 'I dropped a hammer on it. I am sorry.', ['WIN STANDS: IT WAS A HAMMER', 1, 3]],
         ['bold', 'I do not know, and it does not matter.', ['IT DID MATTER: FINE FOR WINNER', -8, -1]],
         ['spicy', '{rival} was standing next to it.', 0.35, ['WINNER WAS RIGHT ABOUT THE SEAL', 4, 3], ['WINNER BLAMED THE WRONG PERSON', -8, -3]]);
+    gently(null, { 2: ['A goat was standing next to it.', 'WINNER WAS RIGHT ABOUT THE GOAT', 'NOBODY FOUND A GOAT'] });
     meet('kaliber', 'back', 'You were slow today. Shall I look at your engine?',
         ['humble', 'Yes, please. I need the help.', ['INSPECTOR FINDS A LOOSE HOSE', 6, 1]],
         ['bold', 'No. I know my own engine.', ['PROBLEM STILL IN THE ENGINE', -4, -1]],
@@ -1709,6 +1837,7 @@
         ['bold', 'More money. I am worth it.', ['DRIVER ASKS FOR MORE, GETS IT', 10, 0]],
         ['humble', 'Nothing. I am just thankful.', ['DRIVER ASKS FOR NOTHING', 0, 0]],
         ['spicy', 'Do not sponsor {rival}.', ['{rival} LOSES A SPONSOR', 3, 2]]);
+    gently(null, { 2: ['My name bigger than your logo.', 'SPONSOR PRINTS A SMALLER LOGO'] });
 
     // ---- Mama Krona: family first, no rude words.
     meet('krona', 'any', 'A young person in my family wants to work in your garage. Can you help?',
@@ -1743,18 +1872,22 @@
         ['bold', 'No. Learn to drive around things.', ['TRUCK STAYS, RIVAL DRIVES AROUND', 0, 4]],
         ['humble', 'Sorry. I will move it at once.', ['RIVAL WINS THE PARKING PLACE', 0, -3]],
         ['funny', 'I would, but it does not start.', ['NOBODY CAN MOVE THIS TRUCK', 0, 2]]);
+    gently('"Can you move your truck?" says {rival}. "I cannot get out."', { 1: ['Sorry. I will move it at once.', 'TRUCK MOVED, EVERYBODY GETS OUT'] });
     meet('hot', 'gave', '"You used weapons today," says {rival}. "Can you not win without them?"',
         ['bold', 'I can. But this is faster.', ['"I CAN WIN WITHOUT WEAPONS"', 0, 4]],
         ['humble', 'You are right. I am sorry.', ['DRIVER SORRY FOR USING WEAPONS', 0, -2]],
         ['spicy', 'Stand in front of me and find out.', ['RIVAL TOLD TO WATCH OUT', 0, 3]]);
+    gently('"You used a lot of weapons today," says {rival}. "Can you win without them, too?"');
     meet('hot', 'win', '"That was only luck," says {rival}. Was it?',
         ['bold', 'No. I was faster than you.', ['WINNER: "I WAS FASTER"', 0, 4]],
         ['humble', 'Maybe. You are a very good driver.', ['WINNER SAYS IT WAS LUCK', 0, -3]],
         ['spicy', 'Is that also why you lost?', ['WINNER ANSWERS {rival}', 0, 3]]);
+    gently('"Good race. A little luck, too?" says {rival}. Was it?', { 2: ['A little. You had some last time, too.', 'WINNER ANSWERS {rival}'] });
     meet('hot', 'crash', '"You drive like a beginner," says {rival}. "Look at your car!"',
         ['bold', 'I drive hard. That is why I am here.', ['DAMAGED CAR, PROUD DRIVER', 0, 4]],
         ['humble', 'Yes. It was a bad day.', ['RIVAL LAUGHS AT DAMAGED CAR', 0, -2]],
         ['funny', 'It was too clean. I fixed that.', ['CAR WAS TOO CLEAN, SAYS DRIVER', 0, 2]]);
+    gently('"That was a hard day," says {rival}. "What happened to your car?"', { 0: ['I drive hard. That happened.', 'DAMAGED CAR, PROUD DRIVER'], 1: ['Too much. It was a bad day.', 'RIVAL LOOKS AT DAMAGED CAR'] });
 
     // ---- A cool rival: pays back a favour, walks away from big talk.
     meet('cool', 'any', '"My fuel pump is broken," says {rival}. "Can I borrow yours?"',
@@ -1791,6 +1924,7 @@
         ['funny', 'Yes. You can carry the coins.', ['COLLECTOR CARRIES HEAVY COINS', -2, 3]],
         ['bold', 'No. It is all mine.', ['COLLECTOR DOES NOT AGREE', -10, -1]],
         ['spicy', 'It is not mine. It belongs to {rival}.', 0.35, ['COLLECTOR GOES TO {rival}', 0, 3], ['COLLECTOR COMES BACK ANGRY', -9, -2]]);
+    gently(null, { 2: ['It is not mine. It belongs to my dog.', 'COLLECTOR GOES TO TALK TO THE DOG', 'COLLECTOR COMES BACK ANGRY'] });
 
     // ---- Madame Ränta: contracts, not feelings. Respects a strong answer.
     meet('ranta', 'any', 'Your loan is getting bigger every week. How will you pay it back?',
@@ -1975,7 +2109,7 @@
             raceInCup: whole(c.raceInCup, 0, 2, 0),
             position: position,
             worstPosition: whole(c.worstPosition, position, 8, position),
-            favouriteName: name(c.favouriteName, 16, second && second.skill >= 0.8 ? second.name : ''),
+            favouriteName: name(c.favouriteName, 24, second && second.skill >= 0.8 ? second.name : ''),
             previousPosition: c.previousPosition > 0 ? whole(c.previousPosition, 1, 8, null) : null,
             cupPlace: whole(c.cupPlace, 1, 8, 5),
             hitsGiven: whole(c.hitsGiven, 0, 999, 0),
@@ -1988,7 +2122,7 @@
             teamName: name(c.teamName, 16, 'your team'),
             driverName: name(c.driverName, 12, 'The Rookie'),
             carName: name(c.carName, 16, RTG.CLASSES[classId].carName),
-            rivalName: name(c.rivalName, 16, 'The Neighbour'),
+            rivalName: name(c.rivalName, 24, 'The Neighbour'),
             trackName: name(c.trackName, 18, ''),
             // Everything below may be missing: null, '' or an empty list then, and no question speaks of it.
             lapPositions: Array.isArray(c.lapPositions) && c.lapPositions.every(function (n) { return whole(n, 1, 8, 0) === n; }) ?
@@ -1996,19 +2130,20 @@
             gapAhead: position > 1 ? seconds(c.gapAhead) : null,
             gapBehind: position < 8 ? seconds(c.gapBehind) : null,
             gapWinner: position > 1 ? seconds(c.gapWinner) : null,
-            aheadName: position > 1 ? name(c.aheadName, 16, '') : '',
-            behindName: position < 8 ? name(c.behindName, 16, '') : '',
-            winnerName: position > 1 ? name(c.winnerName, 16, '') : '',
+            aheadName: position > 1 ? name(c.aheadName, 24, '') : '',
+            behindName: position < 8 ? name(c.behindName, 24, '') : '',
+            winnerName: position > 1 ? name(c.winnerName, 24, '') : '',
             crashes: whole(c.crashes, 0, 999, null),
             carCrashes: whole(c.carCrashes, 0, 999, null),
             rescues: whole(c.rescues, 0, 999, null),
             fastestLap: c.fastestLap === true, startPosition: whole(c.startPosition, 1, 8, null),
             cutPenalty: whole(c.cutPenalty, 0, 999, 0),
-            crasherName: name(c.crasherName, 16, ''),
-            hitByName: name(c.hitByName, 16, ''), hitByTimes: whole(c.hitByTimes, 0, 999, 0),
-            victimName: name(c.victimName, 16, ''), victimTimes: whole(c.victimTimes, 0, 999, 0),
-            passedName: name(c.passedName, 16, ''), lostToName: name(c.lostToName, 16, ''),
-            tableRivalName: name(c.tableRivalName, 16, ''), tableGap: whole(c.tableGap, 0, 99, 0),
+            crasherName: name(c.crasherName, 24, ''),
+            hitByName: name(c.hitByName, 24, ''), hitByTimes: whole(c.hitByTimes, 0, 999, 0),
+            victimName: name(c.victimName, 24, ''), victimTimes: whole(c.victimTimes, 0, 999, 0),
+            wideName: name(c.wideName, 24, ''), wideTimes: whole(c.wideTimes, 0, 999, 0), wideLapped: c.wideLapped === true, wet: c.wet === true, cars: whole(c.cars, 2, 11, 8),
+            passedName: name(c.passedName, 24, ''), lostToName: name(c.lostToName, 24, ''),
+            tableRivalName: name(c.tableRivalName, 24, ''), tableGap: whole(c.tableGap, 0, 99, 0),
             tablePlaces: c.tablePlaces && typeof c.tablePlaces === 'object' ? c.tablePlaces : {},
             places: c.places && typeof c.places === 'object' ? c.places : {}
         };
@@ -2400,7 +2535,7 @@
         if (fool) {
             const say = function (text) { return fill(text, c, null, media); };
             // facts: none, so that the bar above the interview shows where the player really finished.
-            return { id: fool.id, magazineId: fool.magazines[0], sponsorId: null, text: say(fool.text), answers: shuffledAnswers(fool, random, say), facts: [] };
+            return { id: fool.id, magazineId: fool.magazines[0], sponsorId: null, text: say(wording(fool, c, media).text), answers: shuffledAnswers(wording(fool, c, media), random, say), facts: [] };
         }
         const lately = media.asked.slice(-TUNING.restQuestions);
         const last = lately[lately.length - 1];
@@ -2426,7 +2561,7 @@
         });
         if (!chosen) return null;
 
-        const question = chosen.question;
+        const question = wording(chosen.question, c, media);
         const show = function (text) { return fill(text, c, chosen.sponsorId, media); };
         const answers = shuffledAnswers(question, random, show);
         // What an answer leads to is said on its button.
@@ -2454,7 +2589,7 @@
         media.levelUp = null;
         if (asked && knownId(MEETING, asked.id)) return answerMeeting(asked, answerIndex, c, media, seed, nothing);
         if (!asked || !knownId(QUESTION, asked.id) || !knownId(MAGAZINE, asked.magazineId)) return nothing;
-        const source = QUESTION[asked.id];
+        const source = wording(QUESTION[asked.id], c, media);
         const magazine = MAGAZINE[asked.magazineId];
         media.asked = media.asked.filter(function (id) { return id !== source.id; }).concat(source.id);
         media.lastMagazine = magazine.id;
@@ -2558,7 +2693,7 @@
         });
         if (!rows.length) return null;
         const chosen = pickWeighted(notAskedLately(rows, media), random);
-        const meeting = chosen.question;
+        const meeting = wording(chosen.question, c, media);
         return {
             id: meeting.id, kind: VISITOR[meeting.visitorId].kind, who: chosen.visit.who, magazineId: null,
             sponsorId: chosen.visit.sponsorId, money: cash, text: fill(meeting.text, c, chosen.visit.sponsorId),
@@ -2570,7 +2705,7 @@
     function worth(result) { return result.money + 2 * result.fans + 4 * result.loyalty; }
 
     function answerMeeting(asked, answerIndex, c, media, seed, nothing) {
-        const meeting = MEETING[asked.id];
+        const meeting = wording(MEETING[asked.id], c, media);
         const visitor = VISITOR[meeting.visitorId];
         media.asked = media.asked.filter(function (id) { return id !== meeting.id; }).concat(meeting.id);
         media.lastKind = visitor.kind;
@@ -2598,7 +2733,7 @@
         return {
             media: media, fansChange: fansChange, moneyChange: moneyChange || 0, loyaltyChange: loyaltyChange,
             headline: fill(result.headline, c, sponsorId, media).toUpperCase(),
-            reaction: pick(visitor.reactions[mood], random)
+            reaction: pick((meeting !== MEETING[asked.id] && visitor.gentle || visitor.reactions)[mood], random)
         };
     }
 

@@ -501,6 +501,7 @@ void main(){
         nightrain: { amb: [.050, .063, .098], sun: [.08, .11, .18], slope: .70, fog: .48, haze: [.036, .048, .070], exp: 1.8, warm: 0 },
         // By day the sun is a hundred times a lamp in truth; here about ten times, so that fire and neon still show.
         day: { day: 1, lift: 0.42, amb: [.42, .45, .48], sun: [3.35, 2.95, 2.30], slope: .85, fog: .06, haze: [.48, .48, .46], exp: 1.04, warm: 1, lamp: .5, beams: 0 },
+        highsun: { day: 1, lift: 0.36, amb: [.40, .44, .50], sun: [3.10, 2.84, 2.36], slope: 1.35, fog: .03, haze: [.50, .53, .54], exp: 1.06, warm: 1, lamp: .5, beams: 0 }, // go-karts: noon in summer, short shadows
         longday: { day: 1, lift: 0.42, amb: [.38, .40, .44], sun: [3.60, 2.88, 1.95], slope: .52, fog: .07, haze: [.52, .48, .40], exp: 1.04, warm: 1, lamp: .5, beams: 0 },
         overcast: { day: 1, lift: 0.32, amb: [.90, .95, 1.0], sun: [1.00, 1.00, .98], slope: 1.0, fog: .17, haze: [.54, .56, .58], exp: 1.02, warm: 0, lamp: .6, beams: 0 },
         rainday: { day: .9, lift: 0.14, amb: [.56, .63, .72], sun: [.70, .74, .78], slope: .9, fog: .18, haze: [.36, .40, .44], exp: 1.06, warm: 0, lamp: .9, beams: .35 },

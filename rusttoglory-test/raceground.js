@@ -47,6 +47,12 @@
         circuit: { land: ['grass', 'grass', 'gravel'], verge: 'gravel', tint: [0.98, 0.92, 0.8], leaves: 0.02, blades: 0.5, stones: 0.15, damp: 0.12, pools: 0, kerb: 2 },
         mill: { land: ['grass', 'grass', 'mud'], verge: 'gravel', tint: [0.98, 0.88, 0.7], leaves: 0.05, blades: 0.7, stones: 0.2, damp: 0.25, pools: 0.16, kerb: 2.2 },
         boiler: { land: ['gravel', 'mud', 'gravel'], verge: 'gravel', tint: [0.8, 0.79, 0.8], leaves: 0, blades: 0.12, stones: 0.8, damp: 0.25, pools: 0.12, kerb: 2.5 },
+        // the go-kart tracks: dry, sunny, and kerbs to aim at
+        kartfarm: { land: ['grass', 'grass', 'mud'], verge: 'mud', tint: [1.02, 0.98, 0.78], leaves: 0.02, blades: 0.9, stones: 0.15, damp: 0.05, pools: 0, kerb: 2 },
+        kartscrap: { land: ['mud', 'gravel', 'grass'], verge: 'gravel', tint: [1.0, 0.92, 0.8], leaves: 0, blades: 0.35, stones: 0.5, damp: 0.08, pools: 0, kerb: 2 },
+        kartfactory: { land: ['gravel', 'grass', 'gravel'], verge: 'gravel', tint: [0.95, 0.92, 0.86], leaves: 0, blades: 0.45, stones: 0.5, damp: 0.06, pools: 0, kerb: 2 },
+        kartpit: { land: ['gravel', 'sand', 'rock'], verge: 'gravel', tint: [1.0, 0.95, 0.85], leaves: 0, blades: 0.15, stones: 0.8, damp: 0.05, pools: 0, kerb: 2 },
+        kartair: { land: ['grass', 'grass', 'gravel'], verge: 'gravel', tint: [1.04, 0.98, 0.76], leaves: 0, blades: 0.8, stones: 0.15, damp: 0.04, pools: 0, kerb: 2 },
         club: { land: ['grass', 'mud', 'gravel'], verge: 'gravel', tint: [0.9, 0.95, 0.88], leaves: 0.2, blades: 0.7, stones: 0.4, damp: 0.6, pools: 0.48, kerb: 1 },
         quarry: { land: ['rock', 'gravel', 'sand'], verge: 'gravel', tint: [0.9, 0.9, 0.92], leaves: 0, blades: 0.12, stones: 1, damp: 0.4, pools: 0.34 },
         stadium: { land: ['mud', 'grass', 'gravel'], verge: 'gravel', tint: [0.9, 0.9, 0.92], leaves: 0, blades: 0.35, stones: 0.4, damp: 0.6, pools: 0.48, kerb: 1 },
@@ -400,6 +406,7 @@ uniform vec4 uWet;             // damp, pools, rain, kerbs
 uniform vec3 uTint;
 uniform vec4 uStart;           // x, y, direction
 uniform vec4 uHaz[8]; uniform vec4 uHazA[8]; uniform int uHazN;   // x y r type / dir x y, seed
+uniform vec4 uRail;            // x of the railway, y of its crossing, -, which way the road runs there (0 = no railway)
 out uvec2 o;
 ${COMMON}
 #define mode MODE
@@ -524,6 +531,31 @@ void main(){
         float edge=ss(11.6,11.9,a); if(edge>0.){ float rh=0.; vec3 st=rust(p,mix(vec3(.05),vec3(.62,.44,.06),step(.5,fract((b+a)/9.))),-.06,rh,rr); wc=mix(wc,st,edge); hh=7.4+rh; }
         wc*=1.-.6*ss(.45,.3,length(vec2(abs(abs(a)-10.),(fx-.5)*2.3)));
         cur.c=mix(cur.c,wc,inb); cur.h=mix(cur.h,hh,inb); cur.r=mix(cur.r,rr,inb); wet=mix(wet,uWet.x*.7,inb); deep*=1.-inb; focus=max(focus,.6*edge*inb); } }
+  }
+#endif
+#if MODE==0
+  // ---- the railway: ballast, sleepers and two rails, planks where it crosses the road
+  if(uRail.w!=0.&&abs(p.x-uRail.x)<72.){
+    float a=p.y-uRail.y, b=p.x-uRail.x, y=abs(b), in1=ss(R+5.5,R+4.5,abs(a)+(n2-.5)*1.5);
+    float bed=ss(22.,15.,y+(n1-.5)*8.+(n2-.5)*3.)*(1.-in1);
+    if(bed>0.){ vec4 st=noi(p*.95), s2=noi(p*2.3+7.); float g=st.x*.55+s2.y*.45; vec3 gc=mix(vec3(.075,.068,.062),vec3(.27,.25,.225),ss(.25,.8,g))*(.75+.5*n1); gc=mix(gc,vec3(.17,.10,.06)*(.6+.8*g),.45*ss(14.,6.,y)*ss(.3,.7,n1+.2*st.z)); gc=mix(gc,vec3(.02,.018,.018),.55*ss(5.,0.,y)*ss(.35,.65,noi(vec2(b*.3,a*.045)).x));
+      cur.c=mix(cur.c,gc,bed); cur.h=mix(cur.h,1.1+g*1.5-ss(12.,20.,y)*1.2,bed); cur.r=mix(cur.r,.9,bed); wet=mix(wet,uWet.x*.3,bed); deep*=1.-bed; focus=max(focus,.25*bed); }
+    float k=floor(a/7.8), j=h1(vec2(k,3.7)), sa=a-(k+.5)*7.8+(j-.5)*1.2+b*(h1(vec2(k,9.1))-.5)*.05, sl=ss(2.15,1.75,abs(sa)+(n2-.5)*.5)*ss(14.2+j*1.6,13.6+j*1.6,y)*(1.-in1);
+    if(sl>0.){ vec4 gr=noi(vec2(b*.13+j*40.,sa*3.4)), g2=noi(vec2(b*.5+j*9.,sa*7.)); vec3 wc=mix(vec3(.055,.045,.038),vec3(.23,.185,.14),gr.x*.65+j*.35)*(.7+.6*g2.y); wc*=1.-.7*ss(.62,.72,g2.x); wc=mix(wc,vec3(.16,.08,.045),.5*ss(3.4,1.,abs(y-8.)));
+      float bur=ss(.62,.75,n1*.6+n2*.4+.1*j); sl*=1.-bur*.8; cur.c=mix(cur.c,wc,sl); cur.h=mix(cur.h,3.1+gr.x*.4,sl); cur.r=mix(cur.r,.85,sl);
+      float pl=ss(2.7,2.4,abs(y-8.))*ss(1.7,1.4,abs(sa))*sl; if(pl>0.){ float rh=0.,rr=.6; cur.c=mix(cur.c,rust(p,vec3(.12),.1,rh,rr),pl); cur.h=mix(cur.h,3.6,pl); float bo=ss(.62,.4,length(vec2(abs(y-8.)-1.9,abs(sa)-.8))); cur.h+=bo*.7; cur.c*=1.+.6*bo; } }
+    // heavy planks bolted down across the road, chewed up by tyres, with a gap beside each rail
+    if(in1>0.&&y<21.5){ float hh=0.,rr=.8, off=y<8.?b+6.4:y-9.7, wd=y<8.?4.27:3.85, id=floor(off/wd)+(b>0.?20.:0.), fx=abs(fract(off/wd)-.5)*2., seg=floor((a+h1(vec2(id,2.))*40.)/38.), j2=h1(vec2(id,seg)), ends=abs(fract((a+h1(vec2(id,2.))*40.)/38.)-.5)*76.;
+      vec4 gr=noi(vec2(b*3.2,a*.11+j2*50.)), g2=noi(vec2(b*6.,a*.45+j2*9.)); vec3 wc=mix(vec3(.10,.075,.052),vec3(.36,.28,.195),gr.x*.6+j2*.42)*(.72+.5*g2.y);
+      float gap=ss(.84,.97,fx)+ss(37.2,37.8,ends); wc*=1.-.85*min(gap,1.); hh=3.+j2*.35+gr.x*.25-min(gap,1.)*1.1; float mudk=ss(.42,.66,f1.w*.45+n1*.4+f3.x*.25); wc=mix(wc,mat(2).c*.8,mudk*.72); hh+=mudk*.35; float bolt=ss(.75,.5,length(vec2((fx-.0)*wd*.5,abs(ends-35.))));
+      wc=mix(wc,vec3(.2,.13,.09),bolt); hh+=bolt*.4; float slot=ss(1.5,1.9,abs(y-8.))<.5&&y>6.4&&y<9.7?1.:0.; wc=mix(wc,vec3(.012),slot); hh=mix(hh,.6,slot); float rag=ss(21.4,20.6,y+(n2-.5)*1.4);
+      float kk=in1*rag; cur.c=mix(cur.c,wc,kk); cur.h=mix(cur.h,hh,kk); cur.r=mix(cur.r,.8,kk); wet=mix(wet,uWet.x*.7+.25*mudk,kk); deep*=1.-kk; focus=max(focus,.35*kk); }
+    if(in1>.3&&y>=20.5&&y<30.){ float s=ss(29.,21.,y); cur.c*=1.-.45*s; }
+    // the two rails: a head polished by wheels, brown flanks
+    float ra=abs(y-8.); if(ra<1.35){ float hd=ss(.95,.7,ra), n=noi(vec2(b*5.,a*.35)).x, rh=0.,rr=.6; vec3 fl=rust(p*1.7,vec3(.13,.10,.085),.12,rh,rr)*.7, tp=mix(vec3(.17,.16,.155),vec3(.34,.34,.35),n); float jo=ss(.4,.15,abs(mod(a+20.,49.)-24.5));
+      cur.c=mix(fl,tp,hd)*(1.-.8*jo); cur.h=mix(3.6,5.2,hd)-jo*.8; cur.r=mix(.8,.34,hd); wet=0.; deep=0.; focus=max(focus,.7*hd); }
+    // a limed line where one had better stop
+    float sx=-b*uRail.w; if(in1>0.&&abs(sx-33.)<2.&&abs(a)<R-3.){ float w=ss(.36,.56,f2.y*.55+noi(p*1.4).x*.45)*.85; cur.c=mix(cur.c,vec3(.60,.58,.52),w*ss(2.,1.5,abs(sx-33.))); focus=max(focus,.3); }
   }
 #endif
   if(deep>0.){ vec3 wt=mix(mix(cur.c*.5,vec3(.29,.205,.135),.7),vec3(.150,.108,.072)+cur.c*.08,.25+.75*murk*ss(.0,.8,deep)); cur.c=mix(cur.c,wt,deep); cur.h=mix(cur.h,min(cur.h,.55*onAsphalt),deep*.93); cur.r=mix(cur.r,.045,deep); wet=max(wet,deep); }
@@ -1234,6 +1266,7 @@ void main(){ vec4 n=noi(vW*2.8), m=noi(vW); float k;
         gl.uniform4fv(at.uHaz, haz);
         gl.uniform4fv(at.uHazA, dir);
         gl.uniform1i(at.uHazN, mode === 2 ? 0 : n);
+        if (at.uRail) { const line = t.train, x0 = line && line.crossings[0]; gl.uniform4f(at.uRail, line ? line.x : 0, line ? x0.y : 0, 0, line ? x0.dx : 0); }
         gl.drawArrays(gl.TRIANGLES, 0, 3);
 
         // Normals, then colour, then the small map of what stays sharp.

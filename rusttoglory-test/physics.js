@@ -15,6 +15,9 @@
  *    the last joker tile may skip the rejoin tile.
  *  - Progress is measured from the finish line, which crosses the CENTRE of the start tile. Cars start slightly
  *    below 0 and finish at laps * path.length. Joker tiles are scaled so both routes are worth the same distance.
+ *
+ * The freight train (tracks with track.train) lives in race.train, see "the freight train" below. Its times come from the seed of
+ * the race and from a clock of its own, never from race.random, so nothing else in the race changes because of it.
  */
 (function (root) {
     'use strict';
@@ -99,7 +102,7 @@
         settle: 1               // share of help.nudge without a key, for help.recover s after the rough, back on the road
     };
     H.help = {
-        byClass: [1, 0.7, 0.4, 0.4],        // how much of everything below; no entry = none
+        byClass: { 0: 1, 1: 0.7, 2: 0.4, 3: 0.4, 10: 1, 11: 0.8 },        // how much of everything below; no entry = none
         tapTo: 0.6, holdRate: 5,            // a tap winds the steering on quickly to tapTo, the rest comes at holdRate per s
         grip: 0.1,                          // extra sideways grip
         roughDrag: 0.4,                     // share of the extra drag beside the road that goes away
@@ -401,6 +404,8 @@
         if (race.weapons) loadWeapons(car, entry.weapons);
         car.hazard = null;
         car.nitroHeld = false;
+        car.trainWait = car.trainSide = car.trainRest = 0;
+        car.held = false;       // the brake holds the car before a level crossing, until it is let go
         car.bumpWait = 0;
         car.stuckTime = 0;
         car.stuckX = car.x;
@@ -465,6 +470,7 @@
         const stats = car.stats, track = race.track;
         let throttle = cleanInput(input.throttle, 0, 1), brake = cleanInput(input.brake, 0, 1);
         const steerIn = cleanInput(input.steer, -1, 1);
+        if (!brake) car.held = false;
         const airborne = car.z > 0;
 
         car.surface = RTG.surfaceAt(track, car.x, car.y, car.level);
@@ -585,7 +591,7 @@
                 if (throttle < 0.05) resist += H.engineBrake + H.engineBrakeAccel * stats.accel;        // engine braking
                 if (brake > 0) {
                     if (vf > 6) resist += brake * stats.brake * (H.brakeBase + H.brakeGrip * Math.min(1, car.grip));
-                    else if (throttle < 0.05) force = -brake * stats.accel * 0.8;
+                    else if (throttle < 0.05 && !holdsForTrain(race, car)) force = -brake * stats.accel * 0.8;
                 }
             } else {
                 force = -brake * stats.accel * 0.8 * clamp(1 + vf / 75, 0, 1);
@@ -813,9 +819,10 @@
         const ax = Math.cos(A.a), ay = Math.sin(A.a), bx = Math.cos(B.a), by = Math.sin(B.a);
         const dx = B.x - A.x, dy = B.y - A.y;
         const b = ax * bx + ay * by, d = ax * dx + ay * dy, e = bx * dx + by * dy, den = 1 - b * b;
-        let s = den > 1e-4 ? clamp((d - b * e) / den, -A.bodyHalf, A.bodyHalf) : clamp(d / 2, -A.bodyHalf, A.bodyHalf);
-        const t = clamp(b * s - e, -B.bodyHalf, B.bodyHalf);
-        s = clamp(b * t + d, -A.bodyHalf, A.bodyHalf);
+        const rail = B.bodyHalf === undefined, long = rail ? A.half : A.bodyHalf, other = rail ? B.half : B.bodyHalf; // rails go by the size for the road
+        let s = den > 1e-4 ? clamp((d - b * e) / den, -long, long) : clamp(d / 2, -long, long);
+        const t = clamp(b * s - e, -other, other);
+        s = clamp(b * t + d, -long, long);
         near.s = s;
         near.t = t;
     }
@@ -949,6 +956,155 @@
         else if (car.y > h - m) bounce(race, car, 0, -1, car.y - h + m, 0, 0, car.x, h);
     }
 
+    // ---------------------------------------------------------------- the freight train
+
+    // race.train: { x, hw, y (its front), length, speed, dir 1 (south), on (on the map), warn (the lamps blink), comes (s until its front
+    // reaches the road, below 0 when it is there), opens (s until its tail has left the road), pass (how many came before), seed }.
+    // It is one long solid box. The front throws cars aside, the sides push them off: nothing gets through, under or stuck.
+    const TRAIN = {
+        first: 13, firstMore: 8,    // s from GO until the first one is at the road
+        every: 20, everyMore: 8,    // s from one train to the next
+        warn: 4.4,                  // s of warning before it is there
+        aside: 165, ahead: 0.8,     // px/s sideways after a hit by its front; share of its own speed that the car gets along the line
+        hop: 62, whirl: 0.85, damage: 0.28, again: 1.5,     // s until the same car can be hurt by the front again
+        wake: 45,                   // px/s: a car that leans on a wagon is pushed off at least this fast
+        clack: 98                   // px between two pairs of wheels
+    };
+    H.train = TRAIN;
+
+    function createTrain(track, seed) {
+        const line = track.train;
+        if (!line) return null;
+        const random = seededRandom((seed || 1) * 7907 + 131);
+        for (let i = 0; i < 4; i++) random();   // neighbouring seeds start alike
+        const road = line.crossings[0];
+        const train = { x: line.x, hw: line.hw, y: line.top, length: line.length, speed: line.speed, dir: 1, on: false, warn: false, comes: 99, opens: 99, pass: 0,
+            seed: seed || 1, clock: 0, at: TRAIN.first + random() * TRAIN.firstMore, near: road.y - track.roadHalf, far: road.y + track.roadHalf, bottom: line.bottom, random, bell: 0 };
+        return train;
+    }
+
+    function moveTrain(race) {
+        const t = race.train;
+        t.clock += DT;
+        const before = t.y, was = t.warn;
+        // The last lap belongs to the drivers: a train that has not come into sight by then waits, so nobody loses the race to it at the very end.
+        if (!t.on && t.y + 2 * DT * t.speed > 0 && t.y <= 0 && race.phase === 'racing' && race.cars[race.order[0]].lap >= race.laps - 1) t.at += DT;
+        t.comes = t.at - t.clock;
+        t.y = t.near - t.comes * t.speed;
+        t.opens = (t.far + t.length - t.y) / t.speed;
+        if (t.y - t.length > t.bottom + 60) {
+            t.pass++;
+            t.at += TRAIN.every + t.random() * TRAIN.everyMore;
+            t.comes = t.at - t.clock;
+            t.y = t.near - t.comes * t.speed;
+            t.opens = (t.far + t.length - t.y) / t.speed;
+        }
+        t.on = t.y > 0;
+        t.warn = t.comes < TRAIN.warn && t.opens > 0;
+        if (t.warn && !was) { t.bell = 0; trainSays(race, 'horn'); }
+        if (t.warn && t.bell-- <= 0) { trainSays(race, 'bell'); t.bell = 23; }
+        if (t.on && before < t.near - 1.1 * t.speed && t.y >= t.near - 1.1 * t.speed) trainSays(race, 'horn');
+        // Wheels over the joint at the road
+        if (t.y > t.near && t.opens > 0 && Math.floor((t.y - t.near) / TRAIN.clack) !== Math.floor((before - t.near) / TRAIN.clack)) trainSays(race, 'clack');
+    }
+
+    function trainSays(race, what) {
+        const t = race.train;
+        race.events.push({ type: 'train', what, x: t.x, y: what === 'horn' ? Math.min(t.y, t.near) : (t.near + t.far) / 2 });
+    }
+
+    function underTrain(t, x, y, r) {
+        return t.on && Math.abs(x - t.x) < t.hw + r && y < t.y + r && y > t.y - t.length - r;
+    }
+
+    // Distance to the rails for a car that is on its way to them, on the straight before the road crosses; 0 for all others.
+    // reach: only within this many px, on top of the way it needs to stop.
+    function beforeRails(race, car, reach) {
+        for (const c of race.track.train.crossings) {
+            const left = (c.x - car.x) * c.dx;
+            if (left > 0 && left < reach + car.speed * car.speed / (1.3 * car.stats.brake) && car.height < 0.5 && Math.abs(car.y - c.y) < 75 && Math.cos(car.a) * c.dx > 0.5) return left;
+        }
+        return 0;
+    }
+
+    // Standing before the rails while the lamps blink: here the brake holds the car instead of driving it backwards, so one may just
+    // keep it down. With the nose already in the way of the train the car can still back off.
+    function waitsForTrain(race, car) {
+        if (!race.train || !race.train.warn) return false;
+        const left = beforeRails(race, car, 330);
+        return left > race.train.hw + car.half + car.r + 3;
+    }
+
+    function holdsForTrain(race, car) {
+        return car.held = car.held || waitsForTrain(race, car);
+    }
+
+    function hitTrain(race, car) {
+        const t = race.train;
+        if (car.trainWait > 0) car.trainWait -= DT / 2;     // called twice a step
+        if (!t.on || car.height >= 0.5) return;
+        const reach = car.half + car.r, tail = t.y - t.length;
+        if (Math.abs(car.x - t.x) >= t.hw + reach || car.y - reach >= t.y || car.y + reach <= tail) return;
+        const cos = Math.cos(car.a), sin = Math.sin(car.a);
+        let most = 0, nx = 0, ny = 0, at = 0;
+        for (let k = -1; k <= 1; k++) {
+            const px = car.x + cos * car.half * k - t.x, py = car.y + sin * car.half * k;
+            const qx = clamp(px, -t.hw, t.hw), qy = clamp(py, tail, t.y);
+            let dx = px - qx, dy = py - qy, d = Math.hypot(dx, dy), deep;
+            if (d > 0.01) { dx /= d; dy /= d; deep = car.r - d; } else { // the middle of the car is inside
+                dx = (car.x - t.x || 1) >= 0 ? 1 : -1;
+                dy = 0;
+                deep = car.r + t.hw - px * dx;
+            }
+            if (deep > most) { most = deep; nx = dx; ny = dy; at = car.half * k; }
+        }
+        if (most <= 0) return;
+        const front = car.y > t.y - 9;      // it was ahead of the engine, not beside it
+        if (front) {
+            // Off the line it goes, to the side it is nearer to or already moving to
+            if (!(car.trainWait > 0)) {
+                car.trainSide = car.x - t.x + car.vx * 0.12 >= 0 ? 1 : -1;
+                const hit = Math.hypot(car.vx, car.vy - t.speed), keep = 1 - clamp(car.stats.armor || 0, 0, 1);
+                car.vx = car.trainSide * Math.max(TRAIN.aside, Math.abs(car.vx) * 0.5);
+                car.vy = t.speed * TRAIN.ahead;
+                if (!car.finished) car.damage = Math.min(1, car.damage + TRAIN.damage * keep * (1 - H.help.damage * car.help));
+                car.stall = 0;
+                car.held = false;
+                car.whirl = Math.round(TRAIN.whirl / DT) * DT - DT / 2;
+                car.whirlRate = car.trainSide * TAU / TRAIN.whirl;
+                car.nitroTime = car.yaw = car.spin = car.steer = car.slide = 0;
+                car.hitImmune = Math.max(car.hitImmune, 2);
+                car.vz = TRAIN.hop;
+                car.z = Math.max(car.z, 0.01);
+                if (car.help) car.recover = H.help.recover;
+                race.events.push({ type: 'bump', car: car.index, other: -1, x: car.x, y: t.y, force: 1, train: true });
+                race.events.push({ type: 'train', what: 'hit', car: car.index, x: car.x, y: t.y, force: clamp(hit / 260, 0.5, 1) });
+            }
+            car.trainWait = TRAIN.again;
+            car.vx = car.trainSide * Math.max(TRAIN.aside * 0.8, Math.abs(car.vx));
+            // Shoved ahead while it slides off; at the edge of the map there is only the way to the side.
+            const room = race.track.h * TILE - 14 - car.y, side = t.hw + reach - (car.x - t.x) * car.trainSide;
+            const push = Math.min(most, Math.max(0, room));
+            car.y += push;
+            car.x += car.trainSide * Math.min(side, push < most ? 9 : 1.2);
+            return;
+        }
+        const side = car.x >= t.x ? 1 : -1, passing = Math.abs(nx) < 0.5;   // the tail has nothing that pushes back
+        if (passing) {
+            car.y += ny * most;
+            if (car.vy * ny < 0) car.vy = 0;
+            return;
+        }
+        // Along the wagons: a hard wall that moves, which drags the near end of the car a little with it
+        const lx = cos * at, ly = sin * at, closing = -car.vx * side;
+        bounce(race, car, side, 0, Math.min(most, t.hw + reach - (car.x - t.x) * side), lx, ly, t.x + side * t.hw, car.y + ly);
+        if (closing > 25) {
+            car.vy += 0.22 * (t.speed - car.vy);
+            race.events.push({ type: 'train', what: 'scrape', car: car.index, x: t.x + side * t.hw, y: car.y + ly, force: clamp(closing / 200, 0, 1) });
+        }
+        if (car.vx * side < TRAIN.wake) car.vx = side * TRAIN.wake;
+    }
+
     function updateDraft(race) {
         for (const car of race.cars) {
             let tow = 0;
@@ -1068,6 +1224,7 @@
         const track = race.track, L = race.layout;
         if (x < 0 || y < 0 || x >= track.w * TILE || y >= track.h * TILE) return true;
         const cell = Math.floor(y / TILE) * track.w + Math.floor(x / TILE);
+        if (race.train && height < 0.5 && underTrain(race.train, x, y, r)) return true;
         for (const p of L.props[cell]) {
             if (!SOFT_PROPS[p.type] && meets(p.level || 0, height) && (p.x - x) * (p.x - x) + (p.y - y) * (p.y - y) < (p.r + r) * (p.r + r)) return true;
         }
@@ -1142,6 +1299,10 @@
 
     function checkDrop(race, o) {
         const W = H.weapons, spec = W[o.type];
+        if (race.train && o.height < 0.5 && underTrain(race.train, o.x, o.y, o.r * 0.5)) { // the wheels take it along
+            if (o.type === 'mine') race.events.push({ type: 'explode', x: o.x, y: o.y });
+            return false;
+        }
         for (const car of race.cars) {
             if (car.finished || car.ghost > 0 || car.hitImmune > 0 || car.z > W.clearHeight || !meets(car.height, o.height)) continue;
             if (car.index === o.owner && o.age < W.ownerSafe) continue;
@@ -1398,13 +1559,22 @@
             car.stuckY = car.y;
             car.stuckTime = 0;
         } else if (input.throttle > 0.2 || input.brake > 0.2) car.stuckTime += DT;
+        if (race.train) { // held up by the train, or just getting going again: not stuck
+            if (car.held || car.trainWait > 0 || waitsForTrain(race, car)) car.trainRest = 3;
+            if (car.trainRest > 0) {
+                car.trainRest -= DT;
+                car.stuckTime = 0;
+            }
+        }
         const help = H.help;
         if (car.help && !car.finished && (car.stuckTime > help.stuck || car.wrongTime > help.wrong || car.lostTime > help.lost)) resetCar(race, car);
         else if (car.stuckTime > STUCK_RESET || car.missTime > (car.entry.human ? PERSON_MISSED_RESET : MISSED_RESET) || car.lostTime > LOST_RESET) resetCar(race, car);
     }
 
     function resetCar(race, car) {
-        const t = currentTile(race, car);
+        let t = currentTile(race, car);
+        // Never on the rails with a train coming: one tile further back.
+        if (race.train && race.train.warn && race.track.train.crossings.some(function (c) { return t === race.layout.main[c.node]; })) t = race.layout.main[mainIndex(race, car.tile - 1)];
         // The middle of a bend lies closer to its inner corner than the tile centre does.
         car.x = t.x + (t.outX - t.inX) * 14;
         car.y = t.y + (t.outY - t.inY) * 14;
@@ -1429,8 +1599,8 @@
     function cruise(race, car) {
         const t = race.layout.main[mainIndex(race, car.tile + 1)];
         const turn = wrapAngle(Math.atan2(t.y + (t.outY - t.inY) * 14 - car.y, t.x + (t.outX - t.inX) * 14 - car.x) - car.a);
-        const want = car.stats.top * (Math.abs(turn) > 0.5 ? 0.3 : 0.5);
-        return { throttle: car.speed < want ? 0.8 : 0, brake: car.speed > want * 1.4 ? 0.5 : 0, steer: clamp(turn * 2.5, -1, 1), nitro: false };
+        const want = race.train && race.train.warn && beforeRails(race, car, 60) ? 0 : car.stats.top * (Math.abs(turn) > 0.5 ? 0.3 : 0.5);
+        return { throttle: car.speed < want ? 0.8 : 0, brake: car.speed > want * 1.4 ? (want ? 0.5 : 1) : 0, steer: clamp(turn * 2.5, -1, 1), nitro: false };
     }
 
     // ---------------------------------------------------------------- order and results
@@ -1528,6 +1698,7 @@
             race.time = race.tick * DT;
         }
         const cars = race.cars;
+        if (race.train) moveTrain(race);
         updateDraft(race);
         for (const car of cars) {
             const input = car.finished ? cruise(race, car) : inputs[car.index] || NO_INPUT;
@@ -1544,6 +1715,7 @@
                 hitProps(race, car);
                 if (race.layout.rails) hitRails(race, car);
                 keepOnMap(race, car);
+                if (race.train) hitTrain(race, car);
             }
         }
         for (const car of cars) {
@@ -1593,6 +1765,7 @@
             layout: layoutOf(track), random: seededRandom(options.seed || 1), tick: 0, finishing: [],
             humans: options.entries.filter(function (e) { return e.human; }).length,
             weapons: options.weapons !== false, objects: [], lastObject: 0,
+            train: createTrain(track, options.seed),
             timeLeft: null      // s until the race is called, once one of two humans has finished
         };
         options.entries.forEach(function (entry, i) {

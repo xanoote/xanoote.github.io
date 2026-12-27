@@ -45,6 +45,9 @@
     const CLEAR = 10;             // px of extra room when steering around something
     const QUIET_TIME = 5;         // s a car is left alone after somebody shot at it
     const SIDESTEP_REACH = 60;    // px: aim point when jumping out of the way of a rocket
+    // Level crossings. margin: s left over that a driver wants before the train comes, the calmest and the boldest one.
+    // gap: px from the rails to the nose of a waiting car; ease: share of the brakes used to get there.
+    const RAILS = { calm: 1.5, bold: 0.45, gap: 9, ease: 0.6, sight: 430 };
     const VIEW = 400;             // px: how far away other cars are noticed
     const COMMIT = 130;           // px before an obstacle where the side to pass it is settled
     const CROSS = 6;              // cost of changing sides after that
@@ -67,7 +70,7 @@
     const LEVER = { from: -0.1, time: 0.15, late: 0.3 };      // handbrake: tiles from the middle of the bend, s, tiles
     const LEVER_CLASS = 4;        // the first class where rivals use it...
     const LEVER_USERS = 3;        // ...and how many: only the best drivers of the field have the touch
-    const ROWDY = [1, 1, 0.95, 0.8, 0.8, 0.8, 0.6, 0.5, 0.5, 0.6];    // how rough each class races
+    const ROWDY = [1, 1, 0.95, 0.8, 0.8, 0.8, 0.6, 0.5, 0.5, 0.6, 0.15, 0.25];    // how rough each class races
     const DEFAULT_SURFACE = { grip: 0.8, drag: 1, accel: 1 };
 
     function clamp(v, lo, hi) { return v < lo ? lo : v > hi ? hi : v; }
@@ -346,6 +349,17 @@
         return plan;
     }
 
+    // The ideal line of a track as points in driving order, for the help painted on the road: { x, y, a, bend } with bend 1 right,
+    // -1 left, 0 straight on.
+    RTG.racingLine = function (track) {
+        const route = planOf(track).routes[0], n = route.n;
+        const at = function (i) { const k = (i + n) % n, g = route.gates[k], o = route.off[k]; return { x: g.x + g.nx * o, y: g.y + g.ny * o }; };
+        return route.gates.map(function (g, i) {
+            const p = at(i), a = at(i - 1), b = at(i + 1);
+            return { x: p.x, y: p.y, a: Math.atan2(b.y - a.y, b.x - a.x), side: route.off[i], corner: g.corner, bend: Math.abs(route.kappa[i]) < 1 / 420 ? 0 : Math.sign(route.kappa[i]) };
+        });
+    };
+
     // ------------------------------------------------------------------ SPEED TARGETS
 
     // Fastest speed around a bend: held back by tyre grip and by how fast the car can turn its nose, both of which
@@ -531,6 +545,8 @@
         const own = { done: 0, last: 0, times: [], tempo: [] };
         const watched = humans.map(function () { return { done: 0, last: 0, times: [], seen: 0, same: new Array(MATCH.guess).fill(expect) }; });
         let normal = match ? clamp(matched(expect), MATCH.least, pace) : pace;
+        const sleepy = number(car.entry.slow, 0);          // s late at the lights; such a driver also lets everybody past
+        let tell = 0;                                      // s of the three blinks (car.tell) before this driver spins
         let tempo = normal, blunder = 0, blunderTime = 0, blunderSide = 1;
 
         // How this driver handles the car with the skill moved by `shift`.
@@ -575,7 +591,7 @@
         });
         let targets = parts[0], traits = targets[0].habit[0];      // those in force right now
         const phaseA = random() * TAU, phaseB = random() * TAU;
-        const startDelay = 0.04 + slack * (0.12 + 0.35 * random()) + (1 - steady) * 0.12 * random();
+        const startDelay = sleepy + 0.04 + slack * (0.12 + 0.35 * random()) + (1 - steady) * 0.12 * random();
         const input = { throttle: 0, brake: 0, steer: 0, nitro: false, handbrake: false, fire: false, drop: false, cycle: false };
         const H = RTG.HANDLING;
         const seen = [];                                       // cars worth thinking about, refreshed per decision
@@ -583,6 +599,7 @@
 
         const spotted = new Set();
         const dangers = [];                                    // things on the road worth avoiding, likewise
+        let railWait = false, railGo = 0, railDash = false;     // waiting for the train; s until this driver wakes up after it; on the way across
         let clock = 0, dangerCount = 0, wait = carIndex % traits.react, seenCount = 0;
         let seenRoute = 0;                                     // the route that seen, dangers and bend belong to
         let lane = null, laneWanted = 0;                       // px beside the racing line
@@ -599,7 +616,7 @@
         // Willingness to lean on others. Highest in the folk racing classes and in the scramble of the first lap.
         const rowdy = clamp(temper * 1.4 - 0.2, 0, 1) * (ROWDY[car.entry.classId] || 0.6);
         let rough = rowdy;
-        const leverUser = car.entry.classId >= LEVER_CLASS && race.cars.filter(function (c) {
+        const leverUser = car.entry.classId >= LEVER_CLASS && !RTG.isKart(car.entry.classId) && race.cars.filter(function (c) {
             return !c.entry.human && c !== car && trait(c.entry.skill, 0.6) > skill;
         }).length < LEVER_USERS;
         const jokerLap = track.joker ? pickJokerLap() : -1;
@@ -724,7 +741,7 @@
                     } else if (o.ahead > -60 && o.pace > speed - 8) {
                         // A car behind: hotheads cover its lane, polite drivers leave the door open.
                         const cover = clamp(1 - Math.abs(side - o.side) / 26, 0, 1);
-                        cost -= cover * (temper - 0.45) * (temper > 0.45 ? 1 : 0.9);
+                        cost -= cover * (temper - 0.45) * (temper > 0.45 ? 1 : 0.9) * (sleepy ? 8 : 1);
                     }
                 }
                 for (let k = 0; k < dangerCount; k++) {
@@ -757,6 +774,8 @@
             if (slip) {
                 // Seen from outside: ploughs straight on into the grass, or throws the tail out and loses it.
                 blunder = random() < 0.55 ? 1 : 2;
+                car.slips = (car.slips || 0) + 1;
+                if (sleepy) tell = 0.6;
                 blunderTime = blunder === 1 ? 0.7 + 0.5 * random() : 0.6 + 0.4 * random();
                 blunderSide = Math.sign(route.kappa[i]) || 1;
                 return;
@@ -863,7 +882,8 @@
             // A lane inside the line bends tighter than the line itself.
             const kappa = route.kappa[lookGate];
             want *= Math.sqrt(clamp(1 - Math.abs(kappa) * Math.max(0, lane * Math.sign(kappa)) * 0.8, 0.6, 1));
-            want = Math.min(want, swerveSpeed, trafficLimit(spot, route, speed));
+            const rails = railLimit(speed);      // first: whoever queues for the train may stand still
+            want = Math.min(want, swerveSpeed, trafficLimit(spot, route, speed), rails);
             const over = speed - want;
             let throttle = Math.abs(kappa) > 1 / 420 ? traits.nerve : traits.push, brake = 0;
             if (over > 0) {
@@ -871,6 +891,7 @@
                 brake = clamp(over / 9, 0, 1);
                 if (over < 3 && !(car.launch > 0)) { throttle = 0.4 * traits.nerve; brake = 0; }
             }
+            if (railWait && want < 12) { throttle = 0; brake = speed > 4 ? Math.max(brake, 0.5) : 1; }
             if (fumble > 0) {
                 fumble -= DT;
                 if (gate.corner) { throttle = 0; brake = 0.3; }
@@ -892,7 +913,7 @@
                 input.steer = reverseSteer;
                 return input;
             }
-            slow = speed < 14 && !(car.whirl > 0) ? slow + DT : 0;     // knocked out by a missile is not stuck
+            slow = speed < 14 && !(car.whirl > 0) && !railWait ? slow + DT : 0;     // knocked out by a missile is not stuck
             if (slow > 0.7) {
                 slow = 0;
                 reverse = 0.7 + 0.5 * random();
@@ -902,8 +923,10 @@
             if (car.nitroLeft > 0 && car.nitroTime <= 0 && throttle > 0.8 &&
                 (wantsNitro(target, i, speed, nose) || runForIt)) input.nitro = true;
             runForIt = false;
+            if (sleepy) car.tell = tell > 0 && Math.floor(tell / 0.1) % 2 === 1;
+            if (tell > 0) { tell -= DT; if (tell > 0) brake = Math.max(brake, car.tell ? 0.3 : 0); }
             // A mistake never starts right in front of rails: the car would end up behind them. It waits for the next bend.
-            if (blunder && (gate.corner && !gate.held || blunderTime < 0.6)) {
+            if (blunder && !(tell > 0) && (gate.corner && !gate.held || blunderTime < 0.6)) {
                 blunderTime -= DT;
                 if (blunderTime < (blunder === 1 ? 0 : -0.5) || speed < 50) blunder = 0;
                 else if (blunder === 1) {
@@ -1211,6 +1234,31 @@
             }
         }
 
+        // Highest speed before a level crossing. The lamps tell that a train is coming; everybody can see how far away it is.
+        // Whoever gets over with time to spare goes, the others stop in line and leave when its tail is gone.
+        function railLimit(speed) {
+            const t = race.train, was = railWait;
+            railWait = false;
+            if (!t) return Infinity;
+            if (railGo > 0) railGo -= DT;
+            if (!t.warn && !(railGo > 0)) { railDash = false; return Infinity; }
+            for (const c of track.train.crossings) {
+                const left = (c.x - car.x) * c.dx, half = stats.len / 2, body = t.hw + half + 2;
+                if (left > RAILS.sight || left < -body || Math.abs(car.y - c.y) > 75 || heightOf(track, car) >= 0.5) continue;
+                if (left < body - 1) return Infinity;      // already in its way: get off, forwards
+                if (!t.warn) { railWait = was; return was ? 0 : Infinity; }        // the tail is gone, and it takes a moment to notice
+                const v = Math.max(speed, 45), over = (left + body) / v, stop = left - body - RAILS.gap - 5 * slack;
+                const margin = lerp(RAILS.calm, RAILS.bold, temper), late = speed * speed / (2 * stats.brake * 0.8) > stop + RAILS.gap;
+                if (over + (late || railDash ? 0.12 : margin) < t.comes) { railDash = true; return Infinity; }
+                railDash = false;
+                if (t.comes < 0.5 && (left - body) / v > t.opens + 0.15 + 0.3 * slack) return Infinity;       // gone before this car gets there
+                railWait = true;
+                railGo = 0.08 + 0.4 * slack * (0.5 + 0.5 * steady);
+                return stop > 1 ? Math.sqrt(2 * stats.brake * RAILS.ease * stop) : 0;
+            }
+            return Infinity;
+        }
+
         // Highest speed that does not end in the boot of the car in front.
         function trafficLimit(spot, route, speed) {
             let limit = Infinity, blocked = false;
@@ -1224,12 +1272,12 @@
                 if (ahead < 0 || ahead > 150 || apart > (stats.hitWid + o.car.stats.hitWid) / 2 + 1) continue;
                 // Once the chosen lane leads past the car, close right up to it.
                 const passing = Math.abs(laneWanted - o.shift) > (stats.hitWid + o.car.stats.hitWid) / 2 + 1;
-                const gap = ahead - (stats.hitLen + o.car.stats.hitLen) / 2 - (passing ? 1 - 3 * rough : lerp(8, -2, rough) + slack * 5);
+                const gap = ahead - (stats.hitLen + o.car.stats.hitLen) / 2 - (passing ? 1 - 3 * rough : railWait ? 5 + slack * 4 : lerp(8, -2, rough) + slack * 5);
                 const pace = Math.max(0, o.car.vx * cos + o.car.vy * sin);
                 limit = Math.min(limit, gap > 0 ? Math.sqrt(pace * pace + 2 * stats.brake * 0.9 * gap) + (passing ? 12 + 30 * rough : 0) : pace - 6 + (passing ? 36 : 6) * rough);
                 if (ahead < 75) blocked = true;
             }
-            limit = Math.max(limit, 40);        // never wait behind a parked car: squeeze or shove past
+            if (!railWait) limit = Math.max(limit, 40);        // never wait behind a parked car: squeeze or shove past
             heldUp = blocked ? heldUp + DT : Math.max(0, heldUp - DT);
             return limit;
         }
