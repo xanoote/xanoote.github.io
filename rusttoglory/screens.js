@@ -3283,7 +3283,7 @@
                 ['', 'RB: DRIFT, LB: HORN, SELECT: MAP'],
                 ['ALWAYS', 'ESC OR P: PAUSE, M: SOUND ON/OFF'],
                 ['PLAYER 1', '3 KEYS RIGHT OF M, 1 RIGHT OF L'],
-                ['CORNERS', 'BRAKE, TURN IN, THEN FULL GAS'],
+                ['CORNERS', 'OFF THE GAS, TURN IN, FULL GAS'],
                 ['', 'CUTTING CORNERS COSTS TIME']
             ]).forEach(([head, body], i) => {
                 text(ctx, head, c.x + 6, 165 + i * 9, { color: GOLD });

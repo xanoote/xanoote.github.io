@@ -597,6 +597,7 @@
                 } else if (car.launch > 0) force *= lever.launchPower;
                 else if (car.regrip > 0) force *= lever.regripPower;   // the rear wheels spin up again
                 if (throttle < 0.05) resist += H.engineBrake + H.engineBrakeAccel * stats.accel;        // engine braking
+                if (throttle < 0.05 && !brake && !handbrake && car.entry.human && !car.finished && vf > 6) resist += stats.lift * stats.brake * (H.brakeBase + H.brakeGrip * Math.min(1, car.grip)); // better brakes bite on the lift too
                 if (brake > 0) {
                     if (vf > 6) resist += brake * stats.brake * (H.brakeBase + H.brakeGrip * Math.min(1, car.grip));
                     else if (throttle < 0.05 && !holdsForTrain(race, car)) force = -brake * stats.accel * 0.8;

@@ -23,7 +23,7 @@
     const ZOOM_NEAR = 1.6;      // standing still, compared with the old view
     const ZOOM_FAR = 1.28;      // at the top speed of the first cars (170)
     const ZOOM_FAST = 1.1;      // for the fastest cars of the late classes (330)
-    const ZOOM_CLASS = { 3: 0.88, 4: 0.85 }; // Rallycross and Swedish touring: cars look large there, so the camera hangs higher
+    const ZOOM_CLASS = { 3: 0.88, 4: 0.85, 6: 0.9, 7: 0.94, 9: 0.94 }; // the camera hangs higher where cars look large (3, 4) or the road comes fast (6, 7, 9)
     const BUILD_MS = 5;         // time per frame for loading that is left over
     const SLOW_MS = 21;         // frames longer than this for a while lower the quality
     const SHARPNESS = [0.66, 0.8, 1]; // share of the full resolution, by quality

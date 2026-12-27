@@ -79,6 +79,9 @@
         tailSkill: [0.60, 0.60, 0.60, 0.37, 0.39, 0.41, 0.38, 0.45, 0.46, 0.46],
         slotSpread: [0, 0.10, 0.22, 0.45, 0.62, 0.80, 1],
 
+        // Off the gas a person's car brakes by itself: this share of the full brake, for brake level 0 to 3.
+        // Nothing at level 0 in the first two classes and the karts, which have no brake.
+        lift: [0.1, 0.25, 0.4, 0.55],
         // Ace's total engine+gearbox+tyres+brakes levels (0..12) in race 1, 2 and 3 of each class.
         aceLevels: [
             [0, 0, 0], [0, 0, 0],
@@ -110,7 +113,7 @@
         // best human (never above its own pace from the tables above), strong to weak. Accidents do not count, see MATCH in
         // ai.js. floor and limit: laps ahead of the player where a rival begins to give up tempo, and how much at most. The
         // front three hardly do, so whoever throws away ten seconds has lost the podium; the rest can be caught.
-        match: [[1.02, 1, 0.975, 0.955, 0.94, 0.925, 0.895], [1.02, 1, 0.985, 0.97, 0.955, 0.94, 0.91], [1.03, 1.005, 0.985, 0.965, 0.945, 0.92, 0.88], [1.035, 1.01, 0.98, 0.955, 0.925, 0.885, 0.81], [1.04, 1.015, 0.985, 0.96, 0.93, 0.89, 0.82], [1.07, 1.045, 1.025, 1.0, 0.965, 0.915, 0.84], [1.085, 1.045, 1.015, 0.99, 0.95, 0.9, 0.83], [1.04, 1.0, 0.975, 0.955, 0.93, 0.89, 0.825], null, [1.045, 1.0, 0.97, 0.95, 0.925, 0.89, 0.825]],
+        match: [[1.02, 1, 0.975, 0.955, 0.94, 0.925, 0.895], [1.02, 1, 0.985, 0.97, 0.955, 0.94, 0.91], [1.03, 1.005, 0.985, 0.965, 0.945, 0.92, 0.88], [1.035, 1.01, 0.98, 0.955, 0.925, 0.885, 0.81], [1.04, 1.015, 0.985, 0.96, 0.93, 0.89, 0.82], [1.07, 1.045, 1.025, 1, 0.965, 0.915, 0.84], [1.085, 1.045, 1.015, 0.99, 0.95, 0.9, 0.83], [1.025, 0.985, 0.96, 0.94, 0.915, 0.875, 0.81], null, [1.01, 0.965, 0.935, 0.915, 0.89, 0.855, 0.79]],
         // The same for somebody slow or new, class 0 to 2: a wider field. keen: the shown pace where it is all this one, and all match.
         gentle: [[1.02, 0.99, 0.95, 0.93, 0.91, 0.89, 0.86], [1.02, 0.995, 0.96, 0.935, 0.91, 0.87, 0.80], [1.025, 0.994, 0.965, 0.94, 0.913, 0.873, 0.80]],
         keen: [0.7, 0.88],
@@ -133,7 +136,7 @@
         },
         // The player's pace as a share of an expert's lap (par, s, stock car). first: what is expected of somebody new. trust:
         // weight of the newest race. fade: pace a player loses when the car gets faster. tempo: a rival's tempo for a share of 1 (power 1.1).
-        learn: { par: [16.8, 19.6, 21.1, 13.1, 13.4, 15.6, 17.8, 21.5, 22.5, 16.6, 17.8, 19.1, 20.5, 18.8, 23.5, 25, 24.3, 23.6, 20.5, 20.6, 21.5, 21.5, 20.8, 20.6, 21, 21, 21, 21.7, 19.5, 18.9], first: 0.72, trust: 0.6, fade: 0.03, tempo: 1.08 },
+        learn: { par: [16.8, 19.6, 21.1, 13.1, 13.4, 15.6, 17.8, 21.5, 22.5, 16.6, 17.8, 19.1, 20.5, 18.8, 23.5, 25, 24.3, 23.6, 20.6, 20.7, 21.7, 21.9, 21.9, 21.1, 21, 21, 21, 23, 20.3, 19.6], first: 0.72, trust: 0.6, fade: 0.03, tempo: 1.08 },
         // EASY, NORMAL and HARD: added to pace, factor on clumsy and band, how much of the ease counts, added to match.
         // HARD promises no mercy, so nothing there may depend on how the player is doing.
         difficulty: [
@@ -189,12 +192,12 @@
         {
             id: 6, name: 'Rally', short: 'RALLY', carName: 'Hedge Cutter', theme: 'forest', drive: 'awd', len: 25, wid: 14, hit: [32, 16], soft: 0.75,
             blurb: 'Four lamps, four driven wheels and no idea what is behind the hill.',
-            base: { accel: 300, top: 285, grip: 820, brake: 420, turn: 4.1, mass: 1.0 }
+            base: { accel: 285, top: 283, grip: 820, brake: 420, turn: 4.1, mass: 1.0 }
         },
         {
             id: 7, name: 'Formula B', short: 'FORMULA B', carName: 'Paper Plane', theme: 'circuit', drive: 'rwd', len: 27, wid: 14, hit: [36, 16], soft: 0.6,
             blurb: 'Two wings, four wheels and nothing to hide behind.',
-            base: { accel: 400, top: 385, grip: 1080, brake: 640, turn: 3.9, mass: 0.9 }
+            base: { accel: 375, top: 360, grip: 1080, brake: 640, turn: 3.9, mass: 0.9 }
         },
         {
             id: 8, name: 'Alpine Rally Tour', short: 'ALPINE', carName: 'Night Shift', theme: 'alpine', drive: 'awd', len: 24, wid: 14, hit: [29, 14],
@@ -204,7 +207,7 @@
         {
             id: 9, name: 'Formula A', short: 'FORMULA A', carName: 'Black Diamond', theme: 'circuit', drive: 'rwd', len: 30, wid: 14, hit: [38, 16], soft: 0.38,
             blurb: 'The fastest car in the world. Somebody gave you the keys.',
-            base: { accel: 520, top: 470, grip: 1400, brake: 820, turn: 4.0, mass: 0.9 }
+            base: { accel: 485, top: 440, grip: 1400, brake: 820, turn: 4.0, mass: 0.9 }
         },
         {
             id: 10, name: 'Junior Karts', short: 'JUNIOR KART', carName: 'Pipe Dream', theme: 'farm', drive: 'rwd', len: 18, wid: 12, hit: [24, 16],
@@ -245,7 +248,7 @@
         { id: 'engine', name: 'Engine', levels: 3, blurb: 'Higher top speed, and a lot more noise.' },
         { id: 'gearbox', name: 'Gearbox', levels: 3, blurb: 'You speed up faster out of corners.' },
         { id: 'tyres', name: 'Tyres', levels: 3, blurb: 'Better grip in every corner.' },
-        { id: 'brakes', name: 'Brakes', levels: 3, blurb: 'You can brake later before a corner.' },
+        { id: 'brakes', name: 'Brakes', levels: 3, blurb: 'Slows faster when you brake or let go of the gas.' },
         { id: 'armor', name: 'Armor', levels: 3, blurb: 'Crashes do less damage to your car.' },
         { id: 'nitro', name: 'Nitro', levels: 3, blurb: 'One bottle per level, every race.' }
     ];
@@ -314,6 +317,7 @@
             brake: cls.base.brake, turn: cls.base.turn, mass: cls.base.mass,
             armor: TUNING.armor[level(upgrades, 'armor')],
             nitro: level(upgrades, 'nitro'),
+            lift: level(upgrades, 'brakes') || (classId > 1 && !RTG.isKart(classId)) ? TUNING.lift[level(upgrades, 'brakes')] : 0,
             len: cls.len, wid: cls.wid, hitLen: (cls.hit || [cls.len])[0], hitWid: (cls.hit || [0, cls.wid])[1] // hit: the car as it is drawn, for contact between cars; len and wid: for rails and road
         };
         Object.keys(TUNING.gain).forEach(function (id) {

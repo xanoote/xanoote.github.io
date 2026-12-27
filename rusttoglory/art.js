@@ -2392,12 +2392,12 @@
         butcher: { seed: 1, hubs: [[101, 254, 27], [322, 263, 28]], num: [83, 178, 26], logo: [160, 200, 88, 28], hood: [330, 164], rack: [40, 158], sill: [150, 258, 285], roof: [176, 107], pipe: [146, 259, 0.5], extent: [24, 505] },
         rat: { seed: 2, hubs: [[54, 252, 24], [280, 254, 29]], ground: [298, 309], num: [152, 192, 22], mark: [204, 201, 54], logo: [128, 232, 84, 14], hood: [318, 122], rack: [30, 194], sill: [108, 262, 226], roof: [196, 104], pipe: [178, 272, 0.6], extent: [28, 488], lamps: [[362, 197, 44, '#ffc848', 0.46], [449, 171, 38, '#ffc848', 0.4]] },
         joker: { seed: 3, hubs: [[68, 260, 22], [252, 263, 27]], ground: [299, 309], num: [152, 201, 22], mark: [197, 207, 38], logo: [130, 232, 76, 13], hood: [358, 160], rack: [44, 190], sill: [122, 254, 206], roof: [244, 98], pipe: [45, 252, 0.6], extent: [14, 486], lamps: [[348, 200, 34, '#e8f0ff', 0.4], [462, 161, 30, '#e8f0ff', 0.36]] },
-        tour: { seed: 4, scoop: true, hubs: [[67, 265, 21], [252, 261, 26]], ground: [303, 309], num: [147, 224, 21], mark: [190, 224, 50], logo: [128, 252, 78, 14], hood: [352, 176], rack: [44, 206], sill: [106, 268, 216], roof: [214, 128], pipe: [104, 281, 0.6], extent: [26, 488], lamps: [[342, 211, 34, '#ffd9a0', 0.42], [361, 206, 30, '#ffd9a0', 0.42], [451, 174, 28, '#ffd9a0', 0.36], [466, 169, 26, '#ffd9a0', 0.36]] },
-        brit: { seed: 5, scoop: true, hubs: [[62, 262, 20], [259, 261, 26]], ground: [298, 308], num: [147, 226, 21], mark: [191, 218, 50], logo: [134, 252, 78, 14], hood: [352, 170], rack: [88, 206], sill: [96, 270, 214], roof: [211, 128], pipe: [88, 284, 0.6], extent: [18, 490], lamps: [[357, 217, 36, '#e8f0ff', 0.42], [460, 181, 28, '#e8f0ff', 0.36]] },
-        rally: { seed: 6, scoop: true, hubs: [[67, 262, 20], [246, 263, 26]], ground: [299, 310], num: [162, 211, 21], mark: [206, 216, 50], logo: [150, 248, 78, 14], hood: [330, 158], rack: [47, 191], sill: [117, 270, 207], roof: [190, 110], pipe: [44, 252, 0.6], extent: [26, 488], lamps: [[352, 165, 28, '#ffe070', 0.45], [381, 160, 28, '#ffe070', 0.45], [421, 151, 28, '#ffe070', 0.45], [447, 146, 28, '#ffe070', 0.45], [348, 202, 24, '#e8f0ff', 0.3]] },
-        form: { seed: 7, scoop: true, hubs: [[41, 247, 18], [225, 261, 27]], ground: [284, 311], num: [151, 179, 15], mark: [145, 238, 36], logo: [250, 192, 66, 11], hood: [145, 158], rack: [60, 188], sill: [88, 263, 195], roof: [170, 147], pipe: [94, 210, 0.6], extent: [22, 494], lamps: [] },
+        tour: { seed: 4, scoop: true, hubs: [[67, 265, 21], [252, 261, 26]], ground: [303, 309], num: [147, 224, 21], mark: [190, 224, 50], logo: [128, 252, 78, 14], hood: [338, 176, 78], rack: [44, 206], sill: [106, 268, 216], roof: [214, 128], pipe: [104, 281, 0.6], extent: [26, 488], lamps: [[342, 211, 34, '#ffd9a0', 0.42], [361, 206, 30, '#ffd9a0', 0.42], [451, 174, 28, '#ffd9a0', 0.36], [466, 169, 26, '#ffd9a0', 0.36]] },
+        brit: { seed: 5, scoop: true, hubs: [[62, 262, 20], [259, 261, 26]], ground: [298, 308], num: [147, 226, 21], mark: [191, 218, 50], logo: [134, 252, 78, 14], hood: [364, 178, 76], rack: [88, 206], sill: [96, 270, 214], roof: [211, 128], pipe: [88, 284, 0.6], extent: [18, 490], lamps: [[357, 217, 36, '#e8f0ff', 0.42], [460, 181, 28, '#e8f0ff', 0.36]] },
+        rally: { seed: 6, scoop: true, hubs: [[67, 262, 20], [246, 263, 26]], ground: [299, 310], num: [162, 211, 21], mark: [206, 216, 50], logo: [150, 248, 78, 14], hood: [318, 170, 66], rack: [56, 196], sill: [117, 270, 207], roof: [190, 110], pipe: [44, 252, 0.6], extent: [26, 488], lamps: [[352, 165, 28, '#ffe070', 0.45], [381, 160, 28, '#ffe070', 0.45], [421, 151, 28, '#ffe070', 0.45], [447, 146, 28, '#ffe070', 0.45], [348, 202, 24, '#e8f0ff', 0.3]], front: [[352, 165, 15], [381, 160, 15]] },
+        form: { seed: 7, scoop: true, hubs: [[41, 247, 18], [225, 261, 27]], ground: [284, 311], num: [151, 179, 15], mark: [145, 238, 36], logo: [226, 176, 62, 11], hood: [136, 170, 40], rack: [60, 188], sill: [88, 263, 195], roof: [170, 147], pipe: [94, 210, 0.6], extent: [22, 494], lamps: [], open: [1] },
         alpine: { seed: 8, hubs: [[80, 254, 25], [265, 263, 28]], ground: [298, 309], num: [150, 196, 19], mark: [194, 214, 62], logo: [142, 240, 78, 15], hood: [356, 180], rack: [58, 184], sill: [134, 264, 208], roof: [228, 121], pipe: [50, 256, 0.7], extent: [34, 474], fume: [[392, 156, '#4a4a4a']], lamps: [[352, 212, 44, '#ffb020', 0.42], [351, 246, 32, '#ffb020', 0.42], [456, 192, 40, '#ffb020', 0.42]] },
-        grand: { seed: 9, scoop: true, hubs: [[32, 223, 20], [198, 246, 26]], ground: [262, 308], num: [140, 205, 16], mark: [125, 240, 30], logo: [262, 186, 62, 11], hood: [160, 138], rack: [78, 200], sill: [70, 255, 165], roof: [190, 140], pipe: [104, 200, 0.6], extent: [15, 505], lamps: [] }
+        grand: { seed: 9, scoop: true, hubs: [[32, 223, 20], [198, 246, 26]], ground: [262, 308], num: [140, 205, 16], mark: [125, 240, 30], logo: [238, 166, 56, 10], hood: [150, 158, 40], rack: [78, 200], sill: [70, 255, 165], roof: [190, 140], pipe: [104, 200, 0.6], extent: [15, 505], lamps: [], open: [1] }
     };
 
     // The go-karts stand here with their driver. No parts and no skull, so most places are never used.
@@ -2466,85 +2466,48 @@
         ctx.putImageData(under, x, y);
     }
 
-    /** Smooth enlargement with hard edges, for lettering cut out of cardboard. */
-    function stencilCut(src, w, h, color) {
-        const c = makeCanvas(w, h), ctx = c.getContext('2d');
-        ctx.imageSmoothingQuality = 'high';
-        ctx.drawImage(src, 0, 0, w, h);
-        const img = ctx.getImageData(0, 0, w, h), d = img.data, [r, g, b] = color;
-        for (let i = 0; i < d.length; i += 4) { d[i + 3] = d[i + 3] > 118 ? 255 : d[i + 3] > 84 ? 110 : 0; d[i] = r; d[i + 1] = g; d[i + 2] = b; }
-        ctx.putImageData(img, 0, 0);
-        return c;
-    }
-
     /** Race number, brushed on in white. */
     const sprayNumber = (label, high) => brushText(label.toUpperCase(), high, [238, 232, 214], label.length * 7 + label.charCodeAt(0));
 
-    /** Sponsor, lettered by hand straight on the metal: mark and first word, as large as the door allows. */
+    /** Sponsor's sticker for the door: symbol and name on one line. */
     function slapSponsor(sponsor, w, h) {
-        const k = brandOf(sponsor), rows = MARKS[k.mark][1], mw = Math.max(...rows.map((v) => v.length)), word = k.name.toUpperCase().replace(/[^A-Z0-9 ]/g, '').split(' ').filter((v) => v && !['THE', 'AND', 'OF'].includes(v))[0] || '';
-        const small = new Buf(mw + 2, rows.length + 2), c = makeCanvas(w, h), ctx = c.getContext('2d'), pale = light(k.front) > light(k.back) ? k.front : k.back, tone = mix(pale, 0xf0e4c8, 0.6), rgb = [tone >> 16 & 255, tone >> 8 & 255, tone & 255];
-        stamp(small, 1, 1, rows, { x: 0xffffff, o: 0xffffff });
-        const high = h - 8, text = brushText(word, high, rgb, word.length, 3), iw = Math.round(small.w / small.h * (h - 1)), free = w - iw - 3, fit = Math.min(1, free / (text.width - 2)), tw = Math.round(text.width * fit), x0 = Math.round((w - iw - tw - 1) / 2);
+        const n = BRANDS.indexOf(sponsor), c = makeCanvas(w, h), ctx = c.getContext('2d');
         ctx.imageSmoothingQuality = 'high';
-        const spot = ['drop', 'tool', 'star', 'cup', 'wave', 'tyre', 'bolt', 'sun', 'wing'].indexOf(k.mark);
-        if (spot >= 0 && pictures.has('i_marks')) { // the same stencil as on the sponsor's sign
-            const m = makeCanvas(h - 1, h - 1), x = m.getContext('2d');
-            x.imageSmoothingQuality = 'high'; x.drawImage(pictures.get('i_marks'), spot * 96, 0, 96, 96, 0, 0, h - 1, h - 1);
-            x.globalCompositeOperation = 'source-in'; x.fillStyle = `rgb(${rgb.join()})`; x.fillRect(0, 0, h, h);
-            ctx.drawImage(m, x0 + (iw - h + 1) / 2, 0);
-        } else ctx.drawImage(stencilCut(small.canvas(), iw, h - 1, rgb), x0, 0);
-        ctx.drawImage(text, x0 + iw + 1, 0, tw, text.height);
+        if (n >= 0 && pictures.has('i_stickers')) ctx.drawImage(pictures.get('i_stickers'), n % 3 * 312, (n / 3 | 0) * 56, 312, 56, 0, 0, w, h);
         return c;
     }
 
     // ---- upgrades, painted like the cars: ink outline, hard light from above, rust ----
 
-    /** Lying cylinder: dark edges, one hot line of light. */
-    function cylinder(b, x, y, w, h, rmp, seed) {
-        b.rect(x - 2, y - 2, w + 4, h + 4, INK);
-        b.plot(x, y, w, h, (i, j) => { const v = (j - y + 0.5) / h, lit = v < 0.2 ? 0.5 + v * 2 : v < 0.36 ? 0.98 : 0.86 - (v - 0.36) * 1.25; const n = speckle(i, j, seed); return n > 0.57 && v > 0.22 ? pick(R.rust, lit * 0.62, i, j, 0.12) : pick(rmp, lit * (n > 0.5 ? 0.55 : 0.78), i, j, 0.12); });
+    /** Parts bolted on: painted pictures, laid at the angle of the bodywork, with a soft shadow where they touch it. */
+    function fit(ctx, name, x, y, w, turn, h, keep) {
+        const pic = pictures.get('fit_' + name);
+        if (!pic) return;
+        const part = keep || 1, high = h || w * pic.height / pic.width; // keep: only the upper part shows, the rest is sunk into the car
+        ctx.save();
+        ctx.imageSmoothingQuality = 'high';
+        ctx.translate(x, y); ctx.rotate(turn || 0);
+        ctx.shadowColor = '#000000d0'; ctx.shadowBlur = 5; ctx.shadowOffsetX = -1; ctx.shadowOffsetY = 3;
+        ctx.drawImage(pic, 0, 0, pic.width, pic.height * part, -w / 2, -high * part, w, high * part);
+        ctx.restore();
     }
 
-    function armourPlate(b, x, y, w, h, seed) {
-        b.poly([[x - 2, y - 1], [x + w * 0.4, y - 3], [x + w + 2, y - 2], [x + w + 1, y + h + 2], [x - 1, y + h + 2]], INK);
-        b.plot(x, y, w, h, (i, j) => { const e = j === y || i === x, r = speckle(i, j, seed); return pick(r > 0.55 ? R.rust : R.steel, (e ? 0.95 : 0.66) - (j - y) / h * 0.42 + (speckle(i * 0.5, j, seed + 1) - 0.5) * 0.3, i, j, 0.15); });
-        for (let i = x + 5; i < x + w - 3; i += 17) { b.rect(i, y + 3, 3, 3, INK); b.set(i, y + 3, 0xddddee); b.set(i + 1, y + 3, 0x99a0aa); }
+    /** Race cars: a scoop on the bonnet that grows, then open trumpets. L.hood = middle, foot, width; lamps that stand in front of it stay in front. */
+    function bonnet(ctx, c, L, n) {
+        const [x, y, w] = L.hood, bare = L.front ? makeCanvas(CAR_W, CAR_H) : null;
+        if (bare) bare.getContext('2d').drawImage(c, 0, 0);
+        if (n > 2 || L.open) fit(ctx, 'trump', x, y, w * (L.open ? 0.7 + n * 0.1 : 0.72), 0, 0, 0.68);
+        else fit(ctx, 'scoop', x, y, w * (0.76 + n * 0.12), 0);
+        for (const [lx, ly, r] of L.front || []) { ctx.save(); ctx.beginPath(); ctx.arc(lx, ly, r, 0, 7); ctx.clip(); ctx.drawImage(bare, 0, 0); ctx.restore(); }
     }
 
-    const thorn = (b, x, y, h, lean) => { b.poly([[x - 6, y + 1], [x + lean, y - h - 3], [x + 6, y + 1]], INK); b.poly([[x - 4, y], [x + lean, y - h], [x + 4, y]], (i, j) => pick(R.steel, i < x + lean * (y - j) / h ? 0.9 : 0.35, i, j, 0.1)); };
-
-    function hardware(id, up) {
-        const b = new Buf(CAR_W, CAR_H), L = LOOK[id];
-        for (let k = 0; k < up.nitro; k++) { // bottles strapped on behind
-            const x = L.rack[0] + k * 5, y = L.rack[1] - 2 - k * 15;
-            cylinder(b, x, y - 12, 44, 12, ramp(k & 1 ? '#000 #111 #221 #332 #443 #665 #887' : '#001 #011 #122 #233 #344 #466 #688'), 3 + k); b.rect(x + 44, y - 9, 8, 6, INK); b.rect(x + 45, y - 8, 6, 4, BRASS[3]); b.rect(x + 45, y - 8, 6, 1, BRASS[6]);
-            b.disc(x + 22, y - 15, 6, INK); b.disc(x + 22, y - 15, 4.6, BRASS[3]); b.disc(x + 22, y - 15, 3.4, 0xa89c7c); b.line(x + 22, y - 15, x + 24, y - 17, 0xaa1111); // pressure gauge
-            for (const s of [9, 31]) { b.rect(x + s, y - 14, 5, 15, INK); b.rect(x + s + 1, y - 13, 2, 12, 0x8a7a60); }
-        }
-        if (up.armor) armourPlate(b, L.sill[0], L.sill[1], L.sill[2] - L.sill[0], 13, L.seed);
-        if (up.armor > 1) for (let x = L.sill[0] + 10; x < L.sill[2] - 4; x += 20) { b.poly([[x - 6, L.sill[1] + 12], [x + 7, L.sill[1] + 26], [x + 7, L.sill[1] + 12]], INK); b.poly([[x - 3, L.sill[1] + 13], [x + 5, L.sill[1] + 22], [x + 5, L.sill[1] + 13]], 0x8b9099); }
-        if (up.armor > 2) for (let k = 0; k < 4; k++) thorn(b, L.roof[0] - 40 + k * 15, L.roof[1] + 3, 13 + (k & 1) * 4, -4);
-        return b.canvas();
+    function hardware(ctx, L, up) {
+        const [x0, y0, x1] = L.sill, mid = (x0 + x1) / 2, wide = x1 - x0;
+        if (up.armor) fit(ctx, up.armor > 1 ? 'blade' : 'plate', mid, y0 + (up.armor > 1 ? 19 : 15), wide, 0, up.armor > 1 ? 19 : 15);
+        for (let k = up.nitro - 1; k >= 0; k--) fit(ctx, 'nitro', L.rack[0] + 28 + k * 4, L.rack[1] - k * 14, 56, -0.02); // bottles strapped on behind
+        if (up.armor > 2) fit(ctx, 'spikes', L.roof[0] - 18, L.roof[1] + 9, 62, -0.06, 0, 0.86);
+        if (up.weapons) fit(ctx, 'rocket', L.roof[0] - (L.open ? 34 : 0), L.roof[1] + 6, L.open ? 84 : 104, -0.09, 0, 0.93);
     }
-
-    /** Two rocket tubes made from drainpipe and dug-up shells, welded to the roof with a bit of upward tilt. */
-    const launcher = () => memo('launcher', () => {
-        const b = new Buf(130, 62), iron = ramp('#000 #111 #222 #333 #544 #766 #998'), brick = ramp('#100 #300 #511 #722 #933 #b65');
-        for (const x of [38, 74]) { b.poly([[x - 7, 61], [x, 36], [x + 7, 36], [x + 10, 61]], INK); b.poly([[x - 4, 61], [x + 2, 38], [x + 4, 38], [x + 6, 61]], (i, j) => pick(speckle(i, j, 3) > 0.5 ? R.rust : iron, 0.7 - (i - x) / 16, i, j, 0.15)); }
-        for (const k of [1, 0]) {
-            const x = 8 + k * 8, y = 26 - k * 17;
-            cylinder(b, x, y, 80, 14, iron, 8 + k * 3);
-            for (const s of [5, 40, 72]) { b.rect(x + s - 1, y - 3, 7, 20, INK); b.plot(x + s, y - 2, 5, 18, (i, j) => pick(speckle(i, j, 12) > 0.45 ? R.rust : iron, 0.95 - (j - y) / 22, i, j, 0.15)); }
-            for (let n = 0; n < 3; n++) b.set(x + 41 + n, y + 2 + n * 4, 0xbbaa99);
-            b.poly([[x + 80, y - 2], [x + 95, y + 1], [x + 105, y + 7], [x + 95, y + 13], [x + 80, y + 16]], INK);
-            b.poly([[x + 81, y], [x + 94, y + 3], [x + 102, y + 7], [x + 94, y + 11], [x + 81, y + 14]], (i, j) => { const n = speckle(i, j, 15); return pick(n > 0.66 ? iron : brick, 0.95 - (j - y) / 16 - (n > 0.5 ? 0.15 : 0), i, j, 0.12); });
-            b.rect(x + 86, y + 1, 2, 12, 0x2a1512);
-            b.rect(x - 5, y - 1, 5, 16, INK); b.rect(x - 4, y + 3, 2, 8, 0x0a0608);
-        }
-        for (let q = 0; q < 10; q++) b.disc(58 + Math.sin(q) * 3 + q * 2, 23 + Math.sin(q * 0.8) * 3 + q, 1.6, q & 1 ? 0x4a4038 : 0x17120f); // chain round both
-        return b.canvas();
-    });
 
     /** The supercharger, borrowed from an old wreck and washed clean of its green light. */
     const blower = () => memo('blower', () => {
@@ -2577,26 +2540,6 @@
         return list;
     };
 
-    /** Race cars: a black scoop on the bonnet, more trumpets and a pipe along the sill for every step. */
-    function hoodScoop(L, n) {
-        const b = new Buf(CAR_W, CAR_H), [x, y] = L.hood, w = 36 + n * 6, h = 8 + n * 3, x0 = x - w / 2, tin = ramp('#111 #222 #333 #444 #555 #777 #999');
-        if (n > 2) cylinder(b, L.sill[0] - 2, L.sill[1] + 6, L.sill[2] - L.sill[0] + 6, 7, ramp('#111 #333 #554 #776 #998 #bba #ddc'), 21);
-        for (let k = 0; k < (n - 1) * 2; k++) { // brass trumpets
-            const tx = x0 + 9 + k * 9, ty = y - h - 7 - k * 0.6;
-            b.rect(tx - 2, ty, 7, 12, INK); b.rect(tx - 1, ty + 2, 5, 10, BRASS[3]); b.rect(tx - 1, ty + 2, 1, 10, BRASS[6]); b.rect(tx - 4, ty - 2, 11, 4, INK); b.rect(tx - 3, ty - 1, 9, 2, BRASS[5]);
-        }
-        const top = (i) => y - h + 2 - (i - x0) * 0.07 + (i < x0 + 14 ? (x0 + 14 - i) * h / 16 : 0);
-        b.plot(x0 - 2, y - h - 4, w + 5, h + 8, (i, j) => {
-            const t = top(i), foot = y + 3 - (i - x0) * 0.1;
-            if (i < x0 - 2 || j < t - 2 || j > foot + 2) return -1;
-            if (i < x0 || i > x0 + w || j < t || j > foot) return INK;
-            if (i > x0 + w - 7 && j > t + 2 && j < foot - 2) return 0x060607; // its mouth looks forward
-            return pick(speckle(i, j, 33) > 0.8 ? R.rust : tin, 0.78 - (j - t) / (foot - t + 1) * 0.6 + (speckle(i / 2, j, 34) - 0.5) * 0.25, i, j, 0.12);
-        });
-        for (let i = x0 + 12; i < x0 + w - 8; i += 11) { b.rect(i, y - 1 - Math.round((i - x0) * 0.1), 3, 3, INK); b.set(i + 1, y - 1 - Math.round((i - x0) * 0.1), 0xbbbbaa); }
-        return b.canvas();
-    }
-
     const RIM_TINT = [null, [170, 180, 196], [225, 232, 240], [240, 190, 84]];
 
     /** Complete car without light: paint, number, sponsor, upgrades. */
@@ -2621,10 +2564,9 @@
         if (sponsor) paintOn(ctx, slapSponsor(sponsor, L.logo[2], L.logo[3]), L.logo[0], L.logo[1], 0.97, L.seed + 20, 0.62);
         ctx.imageSmoothingQuality = 'high';
         if (!L.scoop) for (const p of stacksOf(id, up.engine)) ctx.drawImage(stack(), p.x - 41 * p.k, p.y - 102 * p.k, 46 * p.k, 106 * p.k);
-        if (up.engine && L.scoop) ctx.drawImage(hoodScoop(L, up.engine), 0, 0);
+        if (up.engine && L.scoop) bonnet(ctx, c, L, up.engine);
         else if (up.engine && L.hood) { const k = 0.5 + up.engine * 0.17; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(blower(), L.hood[0] - 42 * k, L.hood[1] - 52 * k, 84 * k, 62 * k); }
-        ctx.drawImage(hardware(id, up), 0, 0);
-        if (up.weapons) { ctx.save(); ctx.imageSmoothingQuality = 'high'; ctx.translate(L.roof[0], L.roof[1] + 6); ctx.rotate(-0.09); ctx.drawImage(launcher(), -56, -54, 117, 56); ctx.restore(); }
+        hardware(ctx, L, up);
         return c;
     }
 
@@ -5152,30 +5094,14 @@
         return b;
     }
 
-    /** An old enamel sign: the plate in the sponsor's colour inside its own metal rim, a stencilled mark, the name by brush. */
-    function enamel(k) {
-        const names = ['box', 'pill', 'oval', 'slant', 'shield', 'hex', 'flag'], n = k.face === 'box' && k.name.length & 1 ? 7 : names.indexOf(k.face), at = [(n & 1) * 320, (n >> 1) * 128, 320, 128, 40, 16];
-        const out = cutOut('i_signs', ...at), hd = out.hd, w = out.width, h = out.height, ctx = out.getContext('2d'), css = (c) => '#' + (c & 0xffffff).toString(16).padStart(6, '0'), rgb = (c) => [c >> 16 & 255, c >> 8 & 255, c & 255];
-        const face = makeCanvas(w, h), f = face.getContext('2d'), rim = n === 6 ? 0.9 : 0.93;
-        f.drawImage(out, 0, 0); // the coat of colour stops short of the rim
-        f.globalCompositeOperation = 'multiply'; f.fillStyle = css(mix(k.back, 0xffffff, 0.1)); f.fillRect(0, 0, w, h);
-        f.globalCompositeOperation = 'destination-in'; f.drawImage(cutOut('i_signs', ...at), w * (1 - rim) / 2, h * 0.1, w * rim, h * 0.8);
-        ctx.drawImage(face, 0, 0);
-        // The first word of the name, else the mark alone. Never initials: two letters can mean something else.
-        const words = k.name.replace(/[^A-Z0-9 ]/g, '').split(' ').filter((v) => v && !['THE', 'AND', 'OF'].includes(v));
-        const slim = ['slant', 'hex', 'oval', 'shield'].includes(k.face), high = h * (n === 4 ? 0.4 : 0.46), room = w * (slim ? 0.8 : 0.86) - h * 0.6 - hd * (n === 6 ? 3 : 1);
-        const text = words[0] ? brushText(words[0], high, rgb(k.front), words[0].length * 3 + 1, 2) : null, tight = text ? room / text.width : 0, fits = tight >= 0.42, low = tight < 0.6 ? 0.8 : 1, mw = h * (fits ? 0.6 : 0.74); // long words get narrower, then lower
-        const tw = fits ? Math.min(room, text.width) : 0, x0 = Math.max(hd, (w - mw - tw) / 2 + (n === 6 ? -hd : 0)), y0 = h * (n === 4 ? 0.44 : 0.5);
-        const mark = cutOut('i_marks', Math.max(0, ['drop', 'tool', 'star', 'cup', 'wave', 'tyre', 'bolt', 'sun', 'wing'].indexOf(k.mark)) * 96, 0, 96, 96, mw / hd, mw / hd), m = mark.getContext('2d');
-        m.globalCompositeOperation = 'source-in'; m.fillStyle = css(k.accent); m.fillRect(0, 0, mark.width, mark.height);
-        ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
-        ctx.drawImage(mark, x0, y0 - mw / 2, mw, mw);
-        if (fits) ctx.drawImage(text, x0 + mw + hd * 0.4, y0 - (high / 2 + 2) * low, tw, text.height * low);
-        return out;
-    }
+    /** Every sponsor's own logo, in this order in the picture. */
+    const BRANDS = 'rustex bertil saints needle gasket amps pirates arc spark rivet boom dent grim volt static debt eye eau hour airship boiler cola inferno oasis comet'.split(' ');
 
-    /** Sponsor's logo, 40x16, with its own rim so that it reads on any background. */
-    art.sponsorLogo = (sponsorId) => memo('sponsor' + sponsorId + (byId(RTG.SPONSORS, sponsorId) ? '' : '?') + RTG.HD, () => (pictures.has('i_signs') && pictures.has('i_marks') ? enamel : (k) => drawBrand(k, 40, 16).canvas())(brandOf(sponsorId)));
+    /** Sponsor's logo, 40x16, on its own plate so that it reads on any background. */
+    art.sponsorLogo = (sponsorId) => memo('sponsor' + sponsorId + (byId(RTG.SPONSORS, sponsorId) ? '' : '?') + RTG.HD, () => {
+        const n = BRANDS.indexOf(sponsorId);
+        return n >= 0 && pictures.has('i_brands') ? cutOut('i_brands', n % 5 * 240, (n / 5 | 0) * 96, 240, 96, 40, 16) : drawBrand(brandOf(sponsorId), 40, 16).canvas();
+    });
 
     /** Worn paper, 120 x 150, to print on. The canvas carries `hd`. Null without the picture. */
     art.paper = () => pictures.has('i_paper') ? memo('paper' + RTG.HD, () => cutOut('i_paper', 0, 0, 480, 600, 120, 150)) : null;
