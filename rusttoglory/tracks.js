@@ -825,7 +825,10 @@
         for (const s of [-150, -95, -20, 40, 130]) { const p = beside(s, -(R + 118)); put(s % 3 ? 'truck' : 'tent', p[0], p[1], 0, 44); }
         props.push({ type: 'gantry', x: home.x + fx * 16, y: home.y + fy * 16, r: 0, a: at + Math.PI / 2 });
         // Barriers. How far out: close along the straights, far behind the gravel in the bends, with an even change between.
-        const wide = {};
+        const wide = {}, close = function (from, to) {
+            const far = Math.hypot(to.x - from.x, to.y - from.y), c = Math.ceil(far / 13);
+            if (far > 19 && far < 110) for (let k = 1; k < c; k++) put(to.type, from.x + (to.x - from.x) * k / c, from.y + (to.y - from.y) * k / c, to.a, 5, 14);
+        };
         for (const side of [-1, 1]) {
             const want = line.map(function (q) { return q.turn * side < 0 ? q.long ? 72 : 50 : 26; }), gap = want.map(function (_, i) {
                 let sum = 0;
@@ -833,18 +836,31 @@
                 return sum / 29;
             });
             wide[side] = gap;
-            let last = null, left = 0;
+            let last = null, left = 0, piece = null, first = null;
             for (let i = 0; i < m; i++) {
                 const q = line[i], out = side * (R + gap[i]), p = { x: q.x - Math.sin(q.a) * out, y: q.y + Math.cos(q.a) * out }, inner = q.turn * side > 0;
                 if (last) left -= Math.hypot(p.x - last.x, p.y - last.y);
                 if (!last || left <= 0) {
                     const soft = q.turn * side < 0 || gap[i] > 40, a = last ? Math.atan2(p.y - last.y, p.x - last.x) : q.a;
                     const along = (p.x - home.x) * fx + (p.y - home.y) * fy, pits = side < 0 && along > -236 && along < 196 && Math.abs((p.y - home.y) * fx - (p.x - home.x) * fy) < 100;
-                    if (!inner && !pits) put(soft ? 'tyrewall' : 'armco', p.x, p.y, soft ? a + (side < 0 ? Math.PI : 0) : a, 10.5, gap[i] - 3);
+                    if ((!inner || q.long) && !pits && put(soft ? 'tyrewall' : 'armco', p.x, p.y, soft ? a + (side < 0 ? Math.PI : 0) : a, 10.5, gap[i] - 3)) {
+                        // A piece that found no room leaves a hole: one more in the middle, or a car slips out and cannot get back.
+                        const now = props[props.length - 1];
+                        if (piece) close(piece, now); else first = now;
+                        piece = now;
+                    }
                     left = 12.4;
                 }
                 last = p;
             }
+            close(piece, first);
+        }
+        // The ends of the pit wall are closed off towards the nearest rail, which stands further out.
+        for (const s of [-222, 184]) {
+            const p = beside(s, -(R + 12)), rail = props.filter(function (o) { return (o.type === 'armco' || o.type === 'tyrewall') && (o.x - p[0]) * fx * s + (o.y - p[1]) * fy * s > 0; })
+                .sort(function (a, b) { return Math.hypot(a.x - p[0], a.y - p[1]) - Math.hypot(b.x - p[0], b.y - p[1]); })[0];
+            const dx = rail.x - p[0], dy = rail.y - p[1], c = Math.ceil(Math.hypot(dx, dy) / 12);
+            for (let k = 1; k < c; k++) put('armco', p[0] + dx * k / c, p[1] + dy * k / c, Math.atan2(dy, dx), 5, 8);
         }
         // Spectators behind the tyre wall outside the three bends that end the longest straights: that is where cars brake and pass.
         const bends = [];
