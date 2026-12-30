@@ -790,11 +790,19 @@
     const pictures = new Map(), waiting = Object.keys(RTG.PICS || {});
     let loaded = 0, aside = !!(root.createImageBitmap && root.fetch && root.setTimeout);
 
+    // Whole rooms: three megabytes each when unpacked, and one is seen at a time. Kept packed, or a phone runs out of memory.
+    const WHOLE = /^(garage\d|kartbay|creator|finale|lobby|podium|results|title|versus|pp_\w+|vax\d)$/;
+
     /** One picture, unpacked beside the main thread, so that the loading bar never stands still. */
     function loadPicture(name) {
-        const url = RTG.PICS[name], slow = () => new Promise((resolve, reject) => {
+        const url = RTG.PICS[name], slow = () => new Promise((resolve, reject) => { // the browser may drop what it unpacked and do it again
             const img = new Image();
-            img.onload = () => resolve(img);
+            img.onload = () => { // Safari may say so before there is anything to draw
+                const go = () => resolve(img);
+                if (!img.decode) return go();
+                root.setTimeout(go, 1500);
+                img.decode().then(go, go);
+            };
             img.onerror = () => reject(new Error('Picture ' + name + ' could not be read'));
             img.src = url;
         }).then((img) => { makeCanvas(1, 1).getContext('2d').drawImage(img, 0, 0); return img; }); // drawing it once decodes it now, not in the middle of a race
@@ -803,7 +811,7 @@
             const late = root.setTimeout(() => { aside = false; reject(new Error('Slow')); }, 1000);
             root.fetch(url).then((r) => r.blob()).then((b) => root.createImageBitmap(b)).then((img) => { root.clearTimeout(late); resolve(img); }, (e) => { root.clearTimeout(late); reject(e); });
         });
-        const got = aside ? quick().catch(slow) : slow();
+        const got = aside && !WHOLE.test(name) ? quick().catch(slow) : slow();
         return got.then((img) => { pictures.set(name, img); });
     }
 
@@ -815,6 +823,14 @@
         };
         return Promise.all(Array.from({ length: 6 }, next)).then(() => undefined);
     })();
+
+    // A picture that could not be read is asked for again whenever a screen wants it, with a pause in between.
+    const asked = new Set();
+    function askAgain(name) {
+        if (asked.has(name)) return;
+        asked.add(name);
+        loadPicture(name).catch(() => {}).then(() => root.setTimeout(() => asked.delete(name), 1500));
+    }
 
     /** Part of a picture as a canvas of w x h logical pixels. */
     function cutOut(name, sx, sy, sw, sh, w, h, make = makeCanvas) {
@@ -4842,20 +4858,28 @@
     const scenes = new Map(), SCENES_MAX = 4;
     const FALLBACK = [[/^garage/, 'garage3'], [/^(lobby|finale|podium)/, 'podium'], [/^(versus|creator)/, 'results'], [/^map/, 'map'], [/^press/, 'results']];
 
+    const empty = (img) => { const c = img.getContext('2d'); return !c || c.getImageData(img.width >> 1, img.height >> 1, 1, 1).data[3] === 0; };
+
     art.background = (name, width) => {
         const W = Math.max(160, Math.round(width || 320));
+        // Never another room in its place: plain dark until it is there.
+        if (!pictures.has(name) && RTG.PICS && RTG.PICS[name]) { askAgain(name); return memo('dark' + W, () => { const c = makeCanvas(W, 256), g = c.getContext('2d'); g.fillStyle = '#0b0b10'; g.fillRect(0, 0, W, 256); return c; }); }
         const near = FALLBACK.find((f) => f[0].test(name)), known = BACKS[name] || pictures.has(name) ? name : near ? near[1] : 'results';
         const id = known === 'garage' ? 'garage3' : known, key = id + W + '/' + RTG.HD;
         let img = scenes.get(key);
         scenes.delete(key); // put back below as the most recent
-        if (!img) img = painted(id, W);
+        if (!img) {
+            img = painted(id, W);
+            // A phone short of memory hands out canvases that stay empty. Let go of the other rooms and paint once more.
+            if (img && empty(img)) { for (const old of scenes.values()) old.width = 0; scenes.clear(); img = painted(id, W); }
+        }
         if (!img) {
             const b = new Buf(W, 256);
             b.d.fill(0);
             (BACKS[id] || BACKS.results)(b, W);
             img = b.canvas();
         }
-        if (scenes.size >= SCENES_MAX) scenes.delete(scenes.keys().next().value);
+        if (scenes.size >= SCENES_MAX) { const [last, old] = scenes.entries().next().value; scenes.delete(last); old.width = 0; } // Safari counts it until it is empty
         scenes.set(key, img);
         return img;
     };

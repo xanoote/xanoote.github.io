@@ -72,6 +72,7 @@
     const HOLD = 0.3;             // laps from `floor` until a front runner is down at `hold` times the human's clean pace
     const FOOT = 0.42;            // the lightest foot on a straight, however slow the driver
     const LEVER = { from: -0.1, time: 0.15, late: 0.3 };      // handbrake: tiles from the middle of the bend, s, tiles
+    const EXPERT_RUN = 0.62;      // share of top speed that even a slow driver keeps before a jump over a gap
     const LEVER_CLASS = 4;        // the first class where rivals use it...
     const LEVER_USERS = 3;        // ...and how many: only the best drivers of the field have the touch
     const ROWDY = [1, 1, 0.95, 0.8, 0.8, 0.8, 0.6, 0.5, 0.5, 0.6, 0.15, 0.25];    // how rough each class races
@@ -160,10 +161,13 @@
                 g.lo = -Math.max(0, freeWidth(track, x, y, -g.nx, -g.ny, limit, g.level) - edge);
                 g.hi = Math.max(0, freeWidth(track, x, y, g.nx, g.ny, limit, g.level) - edge);
                 g.rail = rail;
+                g.gap = !!tile.gap;
                 g.ramp = !!(tile.ramp || prev.ramp || next.ramp);      // on a ramp, or next to one
                 gates.push(g);
             }
         }
+        // The run-up to a gap: nobody lifts there, or the car falls into it.
+        gates.forEach(function (g, i) { if (g.gap) for (let k = 0; k * 12 < 260; k++) gates[(i - k + 2 * gates.length) % gates.length].run = true; });
         // Rails begin abruptly, often right after a bend: be between them well before, and stay so a little after.
         const m = gates.length;
         for (let i = 0; i < m; i++) {
@@ -896,6 +900,7 @@
             // A lane inside the line bends tighter than the line itself.
             const kappa = route.kappa[lookGate];
             want *= Math.sqrt(clamp(1 - Math.abs(kappa) * Math.max(0, lane * Math.sign(kappa)) * 0.8, 0.6, 1));
+            if (gate.run) want = Math.max(want, Math.min(target.v[lookGate], stats.top * (EXPERT_RUN + 0.3 * tempo)));
             const rails = railLimit(speed);      // first: whoever queues for the train may stand still
             want = Math.min(want, swerveSpeed, trafficLimit(spot, route, speed), rails, ram);
             const over = speed - want;
@@ -954,7 +959,7 @@
                     input.handbrake = blunderTime > 0;
                 }
             }
-            input.throttle = throttle * (speed > stats.top * 0.3 ? foot * foot : 1);     // a light foot: top speed goes with the root
+            input.throttle = throttle * (speed > stats.top * 0.3 && !gate.run ? foot * foot : 1);     // a light foot: top speed goes with the root
             input.brake = brake;
             input.steer = steer;
             handbrake(spot, speed);

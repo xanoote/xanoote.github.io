@@ -967,7 +967,7 @@ void main(){ vec4 n=noi(vW*2.8), m=noi(vW); float k;
         const t = me.track, seen = new Set();
         me.raised = [];
         for (const p of t.path.concat(t.joker ? t.joker.path : [])) {
-            const kind = p.level === 1 ? 'deck' : p.ramp ? 'ramp' : p.tunnel ? 'roof' : null, id = p.c + ',' + p.r + kind;
+            const kind = p.gap ? null : p.level === 1 ? 'deck' : p.ramp ? 'ramp' : p.tunnel ? 'roof' : null, id = p.c + ',' + p.r + kind;
             if (!kind || seen.has(id)) continue;
             seen.add(id);
             const cell = t.grid[p.r * t.w + p.c], real = p.level === 1 && cell.over ? cell.over : cell;

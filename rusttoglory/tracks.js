@@ -60,6 +60,7 @@
  *   <        the joker lane leaves the main route from the tile we are on; it ends where its own string reaches the main route
  *   E5[2J,3O-,5$!]   things on the 2nd, 3rd and 5th tile of this run. J jump, O oil, P puddle, R rut, $ cash.
  *   W8[3U,4B,5D] and N8[2-5T]   road work, also as a range of tiles: U ramp up, B bridge (raised), D ramp down, T tunnel.
+ *            F fly: a crossing without its bridge, one tile between U and D. Cars jump over the road below; gap: 1 on the tile.
  *            Place: nothing = middle, + right half, ++ right edge, - left half, -- left edge, ! outer edge of a corner.
  */
 (function (root) {
@@ -151,7 +152,7 @@
         { name: 'Pit Of Nails', laps: 4, wide: 2, train: { c: 2, speed: 200, length: 560 },       // under and over the freight line
             main: 'g N5 d W5[2J,3$--] S3 g E10[2R+,4U,5-7B,8D] d S5[2J,3$++] m W5[2P+] g N3' },
         { name: 'Rusty Creek', laps: 4, wide: 2,       // twice over its own muddy bed
-            main: 'm E8[2J,4P+,6P-] d N3 g W3 S6[2U,3B,4D] W4[2Z,3$--] N6[2U,3B,4D] d W4[2R+] S3 m E3' },
+            main: 'm E8[2J,4P+,6P-] d N3 g W3 S6[2U,3B,4D] W4[2Z,3$--] N6[1Z,2U,3F,4D] d W4[2R+] S3 m E3' },
 
         // 1 Demolition derby: figures of eight on the level, with an open yard where everybody meets
         { name: 'Bareknuckle Mile', laps: 6, wide: 2, arena: 150,
@@ -166,7 +167,7 @@
             main: 'd E4 S3 E3[2R-] S5[2$--,3J] g W3[2P-] N3 m W3 g S3 d W4[2O+,3$--] N8[4R-,2Z-] E3' },
         { name: 'Crossbone Field', laps: 3, wide: 2,
             train: { c: 8, speed: 200, length: 560 },
-            main: 'd E3 S12[2$++,5J,3Z] g E7[3R-] N3 E3 N3 d W14[4U,5B,6D,7P+,9U,10B,11D,12$++,2Z] N3 W3 N3[1P-] E4' },
+            main: 'd E3 S12[2$++,5J,3Z] g E7[3R-] N3 E3 N3 d W14[4U,5B,6D,7P+,8Z,9U,10F,11D,12$++,2Z] N3 W3 N3[1P-] E4' },
         { name: 'Slalom Of Shame', laps: 4, wide: 2,
             main: 'd S6[3R-] E9[3$++,6O-,2Z] N3[2R-] W4[3$--,2Z+] g N3[2P-] E4 d N5[1$++,3J] m W3 d S3[2R-] W3 N3 W3[1P+] S5' },
 
@@ -202,7 +203,7 @@
 
         // 6 Rally: long and rough. Forest gravel with crests, a wet valley, a mountain pass in the snow
         { name: 'Thousand Pines', laps: 3, wide: 2, place: 'pines',
-            main: 'g E8[2Z,5J] S5[3R+] W4[2P-] S4 d E9[3J,6Z] S5[2R-,4$++] m W9[3P+,6R-] N2 g W8[3J,5$--] N12[3Z,6J,9R+] E4' },
+            main: 'g E8[2Z,5J] S5[3R+] W4[2P-] S10[2R-,7J] d E9[3J,6Z] N6[2R-,4$++] m W17[2P+,4R-,6Z,8U,9F,10D,14J,15$--] g N9[3Z,6R+] E4' },
         { name: 'Soggy Hollow', laps: 3, wide: 2, place: 'valley', weather: 'rain',
             main: 'm W5[2R+] S4[2P-] W6[2J,4$--] g N8[3Z,6R+] E4[2P+] N4 m E10[3J,6P-,8R+] S3 g E4[2$++] S8[3Z,5J] m W3 N3[1P-] W4' },
         { name: 'Cold Coffee Pass', laps: 3, wide: 2, place: 'pass', weather: 'snow',
@@ -281,7 +282,7 @@
                 tiles.push({ c, r, surface, level: 0 });
             }
             for (const item of m[3] ? m[3].split(',') : []) {
-                const work = /^(\d+)(?:-(\d+))?([UBDT])$/.exec(item);
+                const work = /^(\d+)(?:-(\d+))?([UBDTF])$/.exec(item);
                 if (work) {
                     const last = +(work[2] || work[1]);
                     // The last tile of a run is a corner, and a corner cannot be raised or covered.
@@ -291,6 +292,7 @@
                         tile.rail = true;
                         if (work[3] === 'T') tile.tunnel = true;
                         else if (work[3] === 'B') tile.level = 1;
+                        else if (work[3] === 'F') tile.level = tile.gap = 1;
                         else {
                             tile.ramp = work[3] === 'U' ? 1 : -1;
                             tile.rise = work[3] === 'U' ? step[2] : step[3];
@@ -975,7 +977,7 @@
             tiles.forEach(function (t, index) {
                 const at = t.r * w + t.c, other = grid[at];
                 t.cell = { surface: t.surface, dirs: 0, role, level: t.level };
-                for (const key of ['ramp', 'rise', 'rail', 'tunnel']) if (t[key]) t.cell[key] = t[key];
+                for (const key of ['ramp', 'rise', 'rail', 'tunnel', 'gap']) if (t[key]) t.cell[key] = t[key];
                 t.where = { joker: role === 'joker', index };
                 if (!other) {
                     grid[at] = t.cell;
@@ -1081,7 +1083,7 @@
 
         const plain = function (t) {
             const tile = { c: t.c, r: t.r, level: t.level };
-            for (const key of ['ramp', 'rise', 'rail', 'tunnel', 'arc', 'part']) if (t[key]) tile[key] = t[key];
+            for (const key of ['ramp', 'rise', 'rail', 'tunnel', 'gap', 'arc', 'part']) if (t[key]) tile[key] = t[key];
             if (t.arc) tile.part = t.part;
             return tile;
         };

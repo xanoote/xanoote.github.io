@@ -50,6 +50,8 @@
     const LAST_STAND = { from: 0.6, share: 0.5 };  // a person's car is tougher from here on, so that a battered car mostly gets home
     const SAFE_IMPACT = 0.2;      // share of top speed that leaves no mark
 
+    const BRIDGE = 24;            // px, the height of a bridge
+
     // Everything another file may need to predict a car. `pace` is speed / stats.top.
     const H = RTG.HANDLING = {
         gravity: 420,
@@ -65,6 +67,9 @@
         damageWarn: 0.8,                                        // from here the player is told; at 1 the car is out of the race
         damageGripShare: 0.4,                                   // sideways grip loses this much of the same share
         climbCost: 0.06,                                        // share of top speed lost up to a bridge, regained going down
+        // A road that breaks off before a crossing: px from edge to edge with room for the wheels, share of top speed that just
+        // clears it, and the longest flight. Whoever is slower lands on the road below, and is helped on after fallTime s.
+        gapLength: 104, gapPace: 0.48, gapMost: 124, fallTime: 1.1,
         crestPace: 0.6, crestLift: 38,                          // pace that makes a car light over a crest; take-off vz there
         gripFadeFrom: 0.5, gripFadeLoss: 0.55,                  // sideways grip fades towards top speed...
         turnFadeFrom: 0.4, turnFadeLoss: 0.75,                  // ...and so does the turn rate
@@ -191,6 +196,7 @@
         t.h0 = t.ramp ? (t.ramp < 0 ? 1 : 0) : t.level;
         t.h1 = t.ramp ? 1 - t.h0 : t.level;
         t.rail = !!tile.rail;
+        t.gap = !!tile.gap;
         return t;
     }
 
@@ -243,6 +249,7 @@
         bucket(track.props, L.props, 24);
         bucket(track.hazards, L.hazards, 2);
         L.hills = L.main.concat(L.joker).some(function (t) { return t.level || t.ramp; });
+        L.gaps = L.main.some(function (t) { return t.gap; });
         buildRails(track, L);
         layouts.set(track, L);
         return L;
@@ -336,12 +343,38 @@
         }
     }
 
+    // Over a gap there is only air. True while the car is above one or falling into it.
+    function flyOver(race, car) {
+        const L = race.layout, i = car.level ? L.overAt[cellOf(race.track, car)] : -1, t = i >= 0 ? L.main[i] : null;
+        if (!t || !t.gap) { car.over = false; return false; }
+        if (!car.over) {
+            car.over = true;
+            const v = Math.max(20, Math.abs(car.vx * t.dirX + car.vy * t.dirY)), share = v / (car.stats.top * H.gapPace);
+            car.vz = H.gravity * Math.min(H.gapMost, H.gapLength * share * share) / (2 * v);
+            car.z = Math.max(car.z, 0.01);
+            race.events.push({ type: 'jump', car: car.index, big: true });
+        } else if (car.z <= 0) {
+            // Too slow: from the height of the bridge down to the road below, where the others come.
+            car.height = car.level = 0;
+            car.over = false;
+            car.z = BRIDGE;
+            car.vz = 0;
+            car.vx *= 0.3;
+            car.vy *= 0.3;
+            car.fell = H.fallTime;
+            car.ghost = Math.max(car.ghost, H.fallTime);
+            race.events.push({ type: 'fell', car: car.index });
+        }
+        return true;
+    }
+
     // Runs after the contacts, when the rails have put every car back between them. Climbing costs a little speed, the
     // way down gives it back, and a fast car goes light over both crests.
     function followRoad(race, car) {
         const before = car.height, now = climb(race, car);
         car.height = now;
         car.level = now >= 0.5 ? 1 : 0;
+        if (race.layout.gaps && flyOver(race, car)) return;
         const v = Math.hypot(car.vx, car.vy);
         if (now === before || v < 1 || !meets(now, before)) return;
         const keep = Math.max(0.5, 1 - (now - before) * H.climbCost * car.stats.top / v);
@@ -393,6 +426,8 @@
         car.bodyHalf = Math.max(0, (stats.hitLen - stats.hitWid) / 2);
         car.yaw = 0;
         car.vz = 0;
+        car.over = false;       // above a gap in the road
+        car.fell = 0;           // s until a car that fell into one is helped on
         car.grip = 1;
         car.oilTime = 0;
         car.regrip = 0;
@@ -1576,6 +1611,11 @@
     function jokerPenalty() { return RTG.JOKER_PENALTY === undefined ? 8 : RTG.JOKER_PENALTY; }
 
     function updateStuck(race, car, input) {
+        if (car.fell > 0 && !car.out) {
+            car.fell -= DT;
+            if (car.fell <= 0) resetCar(race, car);
+            return;
+        }
         if (Math.hypot(car.x - car.stuckX, car.y - car.stuckY) > STUCK_RADIUS) {
             car.stuckX = car.x;
             car.stuckY = car.y;
@@ -1598,6 +1638,11 @@
         let t = currentTile(race, car);
         // Never on the rails with a train coming: one tile further back.
         if (race.train && race.train.warn && race.track.train.crossings.some(function (c) { return t === race.layout.main[c.node]; })) t = race.layout.main[mainIndex(race, car.tile - 1)];
+        // Not where there is no run-up for the jump, nor in the air: on the far side.
+        if (race.layout.gaps && car.jokerNode < 0) {
+            const main = function (k) { return race.layout.main[mainIndex(race, car.tile + k)]; };
+            t = main(0).gap ? main(1) : main(1).gap ? main(2) : t;
+        }
         // The middle of a bend lies closer to its inner corner than the tile centre does.
         car.x = t.x + (t.outX - t.inX) * 14;
         car.y = t.y + (t.outY - t.inY) * 14;

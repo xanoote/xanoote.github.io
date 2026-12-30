@@ -126,17 +126,18 @@
         // Levels on the rivals' cars there, for the ace in race 1, 2 and 3 (not on HARD).
         aceLift: [[3, 3, 3], [3, 3, 3], [1, 2, 2]],
         // Against somebody quick the rivals' own best is not enough to follow `match`. From a shown pace of `from` to `to` these are added
-        // bit by bit, per class: skill and pace of the ace and the slowest, and levels on the ace's car in race 1, 2 and 3.
+        // bit by bit, per class: skill and pace of the ace and the slowest, levels on the ace's car in race 1, 2 and 3, and what is added to `match`.
         // Not on HARD, which never looks at the player.
         quick: {
             3: { from: 0.9, to: 1, ace: 0.22, tail: 0.14, acePace: 0.03, tailPace: 0.1, levels: [1, 4, 4] },
             4: { from: 1, to: 1.06, ace: 0.25, tail: 0.14, acePace: 0.03, tailPace: 0.1, levels: [1, 4, 4] },
             5: { from: 1, to: 1.06, ace: 0.16, tail: 0.1, acePace: 0.02, tailPace: 0.05, levels: [1, 2, 3] },
-            6: { from: 1, to: 1.06, ace: 0.2, tail: 0.1, acePace: 0.02, tailPace: 0.05, levels: [1, 3, 3] }
+            6: { from: 1, to: 1.06, ace: 0.2, tail: 0.1, acePace: 0.02, tailPace: 0.05, levels: [1, 3, 3] },
+            9: { from: 0.82, to: 0.92, ace: 0.28, tail: 0.12, acePace: 0.03, tailPace: 0.08, levels: [7, 7, 5], match: 0.045 }
         },
         // The player's pace as a share of an expert's lap (par, s, stock car). first: what is expected of somebody new. trust:
         // weight of the newest race. fade: pace a player loses when the car gets faster. tempo: a rival's tempo for a share of 1 (power 1.1).
-        learn: { par: [16.8, 19.6, 21.1, 13.1, 13.4, 15.6, 17.8, 21.5, 22.5, 16.6, 17.8, 19.1, 20.5, 18.8, 23.5, 25, 24.3, 23.6, 20.6, 20.7, 21.7, 21.9, 21.9, 21.1, 21, 21, 21, 23, 20.3, 19.6], first: 0.72, trust: 0.6, fade: 0.03, tempo: 1.08 },
+        learn: { par: [16.8, 19.6, 21.1, 13.1, 13.4, 15.6, 17.8, 21.5, 22.5, 16.6, 17.8, 19.1, 20.5, 18.8, 23.5, 25, 24.3, 23.6, 21.7, 20.7, 21.7, 21.9, 21.9, 21.1, 21, 21, 21, 23, 20.3, 19.6], first: 0.72, trust: 0.6, fade: 0.03, tempo: 1.08 },
         // EASY, NORMAL and HARD: added to pace, factor on clumsy and band, how much of the ease counts, added to match.
         // HARD promises no mercy, so nothing there may depend on how the player is doing.
         difficulty: [
@@ -1439,7 +1440,7 @@
             const share = at(TUNING.slotSpread, slot);
             const levels = stock || kart ? 0 : Math.max(0, Math.round((aceLevels + (!hard && TUNING.aceLift[classId] ? TUNING.aceLift[classId][race] : 0)) * at(TUNING.slotLevels, slot) - ease.levels * mercy));
             const shots = kart ? 0 : Math.max(0, Math.round(driver.aggression * TUNING.rivalShots[classId] - ease.shots * mercy));
-            const match = hard ? 0 : kart ? at(kart.match, slot) + kart.race[race] + level.match - ease.match * mercy : TUNING.match[classId] ? mix(at(TUNING.gentle[classId] || TUNING.match[classId], slot), at(TUNING.match[classId], slot), keen) + (raceIndex === 0 ? TUNING.opener : 0) + level.match - ease.match * mercy : 0;
+            const match = hard ? 0 : kart ? at(kart.match, slot) + kart.race[race] + level.match - ease.match * mercy : TUNING.match[classId] ? mix(at(TUNING.gentle[classId] || TUNING.match[classId], slot), at(TUNING.match[classId], slot), keen) + (more && more.match || 0) * speedy + (raceIndex === 0 ? TUNING.opener : 0) + level.match - ease.match * mercy : 0;
             const pace = kart ? mix(kart.acePace, kart.tailPace, at(TUNING.paceSpread, slot)) + level.pace : hard ? (stock ? TUNING.hardStock[classId] : 1) : mix(TUNING.acePace[classId] + (more ? more.acePace * speedy : 0), TUNING.tailPace[classId] + (more ? more.tailPace * speedy : 0), at(TUNING.paceSpread, slot)) + TUNING.cupPace[race] + level.pace;
             const clumsy = hard ? 0 : (kart ? kart.clumsy : TUNING.clumsy[classId]) * mix(0.25, 1, share) * level.clumsy;
             const band = hard ? 0 : (kart ? kart.band : TUNING.band[classId]) * level.band;

@@ -1374,7 +1374,7 @@ void main() {
         });
         decks = [];
         (track.grid || []).forEach(function (cell, i) {
-            const roof = cell && (cell.over || ((cell.tunnel || cell.level === 1) && cell));
+            const roof = cell && (cell.over && !cell.over.gap && cell.over || ((cell.tunnel || cell.level === 1) && cell));
             if (!roof) return;
             const x = (i % track.w + 0.5) * 96, y = (Math.floor(i / track.w) + 0.5) * 96, half = track.roadHalf || 38, across = roof.dirs & 10;
             decks.push({ x: x, y: y, hw: across ? 48 : half, hh: across ? half : 48 });

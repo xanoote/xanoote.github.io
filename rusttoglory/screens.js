@@ -1941,6 +1941,7 @@
         const paint = share => 'rgb(' + rgb.map(v => Math.round(v * gain * share + 130 * (1 - share))).join() + ')';
         return { color: paint(1), edge: paint(0.45), x: (at / 4 % 24 + 0.5) * W / 24 };
     }
+    let small = null; // the canvas behind room.img
     function backdrop(G, name, amount) {
         const art = RTG.art.background(name, G.W);
         const fine = RTG.screens.density;
@@ -1949,6 +1950,7 @@
         else {
             // Resizing the whole room in every frame is dear, so the last one is kept at the size of this window.
             if (room.fine !== fine) {
+                if (small) small.width = 0; // the last one: phones count it until it is empty
                 const img = document.createElement('canvas');
                 img.width = G.W * fine;
                 img.height = G.H * fine;
@@ -1957,7 +1959,7 @@
                 c.drawImage(art, 0, 0, Math.round(wide(art) * fine), Math.round(high(art) * fine));
                 img.hd = fine;
                 room.fine = fine;
-                room.img = img;
+                room.img = small = img;
             }
             G.ctx.drawImage(room.img, 0, 0, G.W, G.H);
         }

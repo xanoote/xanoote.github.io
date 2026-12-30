@@ -1151,7 +1151,7 @@
             built = track;
             slowUntil = 0;
             roofed = track.path.concat(track.joker ? track.joker.path : []).filter(function (p) {
-                return p.level === 1 || p.tunnel;
+                return p.level === 1 && !p.gap || p.tunnel;
             }).map(function (p) {
                 const cell = track.grid[p.r * track.w + p.c];
                 const road = p.level === 1 && cell.over ? cell.over : cell;

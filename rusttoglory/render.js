@@ -1634,7 +1634,7 @@
                 const r = (i - c) / track.w;
                 const x = c * TILE - EDGE;
                 const y = r * TILE - EDGE;
-                const deck = ground.over || (ground.level ? ground : null);
+                const deck = ground.over && !ground.over.gap && ground.over || (ground.level && !ground.gap ? ground : null);
                 const linked = function (dir) {
                     const n = neighbours[dir];
                     return grid[(r + n[1]) * track.w + c + n[0]];
