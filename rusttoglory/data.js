@@ -150,7 +150,7 @@
             10: { aceSkill: 0.62, tailSkill: 0.24, acePace: 1, tailPace: 0.86, clumsy: 0.05, band: 0.2, pace: 10,
                 match: [1.0, 0.99, 0.985, 0.975, 0.945, 0.9, 0.8], race: [-0.005, 0, 0, 0.01, 0.01], first: 0.86, par: [36.1, 37.2, 39.2, 37.6, 40] },
             11: { aceSkill: 0.66, tailSkill: 0.26, acePace: 1, tailPace: 0.86, clumsy: 0.05, band: 0.18, pace: 11,
-                match: [1.005, 1.0, 0.99, 0.975, 0.94, 0.89, 0.8], race: [0, -0.02], first: 0.815, par: [28.7, 31.9] }
+                match: [1.005, 1.0, 0.99, 0.975, 0.94, 0.89, 0.8], race: [0, -0.02], first: 0.815, par: [27.3, 30.3] } // full gas and drift are a good deal quicker than lifting
         },
         ease: { max: 6, pace: 0.025, band: 0.02, match: 0.015, levels: 0.6, shots: 0.3, step: [-1, -0.6, -0.3, 0.4, 0.9, 1, 1.1, 1.2] }
     };

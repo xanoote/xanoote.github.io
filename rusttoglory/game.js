@@ -1083,7 +1083,8 @@
 
     function newRace(seed) {
         const race = RTG.createRace({ track: G.track(), entries: gridEntries(), weapons: weapons().length > 0, seed });
-        if (G.session.mode === 'career' && G.classId() < RTG.BRAKE_FROM && !isKart(G.classId())) race.driftOnly = true;
+        // The karts teach what the first cars need: the drift button does the braking.
+        if (isKart(G.classId()) || G.session.mode === 'career' && G.classId() < RTG.BRAKE_FROM) race.driftOnly = true;
         // The very first race shows the way: the new view paints arrows on the road before the bends.
         if (G.session.mode === 'career' && G.session.raceIndex === 0) race.guide = true;
         return race;
@@ -1137,7 +1138,6 @@
             nitro: held(set.nitro), handbrake: held(set.handbrake), fire: held(set.fire), drop: held(set.drop), cycle: held(set.cycle)
         };
         let horn = held(set.horn);
-        const kart = isKart(G.classId());
         for (const pad of one ? padStates : [padStates[player]]) {
             if (!pad) continue;
             input.throttle = Math.max(input.throttle, pad.throttle);
@@ -1154,12 +1154,11 @@
             if (touchHeld.has('fire')) input.fire = true;
             if (touchHeld.has('drop')) input.drop = true;
             if (touchHeld.has('cycle')) input.cycle = true;
-            if (kart) input.throttle = Math.max(input.throttle, touchHeld.has('gas') ? 1 : 0);
-            else if (touchHeld.has('brake')) input.brake = 1;
+            if (touchHeld.has('brake')) input.brake = 1;
             // Two thumbs are busy steering and braking, so the throttle looks after itself.
             else if (!input.brake) input.throttle = 1;
         }
-        if (kart) { input.brake = 0; input.handbrake = false; } // gas and steering, nothing else
+        if (isKart(G.classId())) input.brake = 0; // steering, gas and drift, nothing else
         input.steer = clamp(input.steer, -1, 1);
         if (horn && hornWait[player] <= 0) {
             hornWait[player] = 0.4;
@@ -1751,7 +1750,7 @@
         if (!RTG.raceHud) return;
         const at = name => touchPads.querySelector('[data-touch="' + name + '"]').getBoundingClientRect();
         RTG.raceHud.free = touchPads.hidden || at('right').top >= box.top + VIEW_H * box.scale ? null
-            : [(at('right').right - box.left) / box.scale, (at(touchPads.classList.contains('kart') ? 'gas' : 'hand').left - box.left) / box.scale];
+            : [(at('right').right - box.left) / box.scale, (at('hand').left - box.left) / box.scale];
     }
 
     // FIRE and DROP are only there while the car has something to use.
@@ -1764,8 +1763,6 @@
         const bottles = car.stats.nitro > 0;
         const simple = Boolean(G.race.driftOnly);
         if (touchPads.classList.contains('driftonly') !== simple) { touchPads.classList.toggle('driftonly', simple); measurePads(); }
-        const kart = isKart(G.classId());
-        if (touchPads.classList.contains('kart') !== kart) { touchPads.classList.toggle('kart', kart); measurePads(); }
         if (nitroPad.hidden === bottles) nitroPad.hidden = !bottles;
         [car.front, car.rear, kinds > 1].forEach((there, i) => { if (weaponPads[i].hidden === Boolean(there)) weaponPads[i].hidden = !there; });
     }

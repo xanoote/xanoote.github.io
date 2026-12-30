@@ -68,12 +68,12 @@
             good: ['GOOD RACE. YOU DROVE WITH YOUR HEAD.', 'WELL DRIVEN. KEEP THAT RHYTHM.'],
             goodWide: ['GOOD PLACE. GET CLOSER TO THE INSIDE OF THE TURNS, AND YOU WIN.'],
             crashed: ['BUMPS COST YOU TIME. LEAVE THE OTHERS A LITTLE ROOM.', 'TOO MANY BUMPS. WAIT FOR A GAP, THEN PASS.'],
-            off: ['THE GRASS IS SLOW. LET GO OF THE GAS A LITTLE EARLIER.'],
+            off: ['THE GRASS IS SLOW. TAP DRIFT A LITTLE EARLIER.'],
             line: ['YOU WERE TOO WIDE IN THE TURNS. GET CLOSE TO THE INSIDE.'],
             poor: ['A HARD RACE. I HAD MANY OF THEM. HEAD UP.', 'YOU ARE LEARNING. IT TAKES A FEW LAPS.'],
             left: ['YOU STOPPED EARLY. NO PROBLEM. TRY AGAIN.'],
             steer: ['STEER GENTLY AND FOLLOW THE WHITE LINE. IT IS THE FAST WAY AROUND.'],
-            lift: ['LET GO OF THE GAS BEFORE THE TURN. PASS ON THE INSIDE.'],
+            lift: ['TAP DRIFT AS YOU TURN IN. KEEP IT SHORT. A LONG SLIDE IS SLOW.'],
             up: ['YOU ARE READY FOR CARS. THEY ARE ROUGHER, BUT THE LINE IS THE SAME.'],
             upWon: ['CHAMPION! NOW THE CARS. THEY ARE ROUGHER, BUT THE LINE IS THE SAME.']
         },
@@ -3207,10 +3207,12 @@
                 button(G, 'landnext' + i, '>', x + w - 30, 175, 26, 14);
                 G.hots[G.hots.length - 1].repeat = true;
                 if (G.touched && !two) {
-                    (RTG.isKart(chosen.classId) ? ['LEFT THUMB STEERS.', 'RIGHT THUMB: GAS!'] : ['PADS STEER AND BRAKE.', 'GAS IS AUTOMATIC!']).forEach((l, k) => text(ctx, l, mid, 192 + k * 12, { align: 'center', color: k ? GOLD : INK }));
+                    (RTG.isKart(chosen.classId) ? ['LEFT THUMB STEERS, RIGHT', 'DRIFTS. GAS IS AUTOMATIC!'] : ['PADS STEER AND BRAKE.', 'GAS IS AUTOMATIC!']).forEach((l, k) => text(ctx, l, mid, 192 + k * 12, { align: 'center', color: k ? GOLD : INK }));
                 } else if (RTG.isKart(chosen.classId)) {
                     keyCross(ctx, (two ? DUO_KEYS[i] : SOLO_KEYS).cross, x + 4, 190);
-                    text(ctx, 'GAS AND STEER', x + 53, 200);
+                    text(ctx, 'GAS AND STEER', x + 53, 194);
+                    keycap(ctx, keyLabel((two ? DUO_KEYS[i] : SOLO_KEYS).drift), x + 53, 203, ACTION.drift[0]);
+                    text(ctx, 'DRIFT', x + 70, 206);
                 } else keyHelp(ctx, two ? DUO_KEYS[i] : SOLO_KEYS, x + 4, 190, chosen.weapons && armory(chosen.classId).length > 0);
                 button(G, 'ready' + i, p.ready[i] ? 'READY!' : two ? 'READY: ' + DUO_KEYS[i].nitro : 'LET US RACE', x + 4, 219, w - 8, 15, { main: i === 0 });
             }
@@ -3272,8 +3274,8 @@
             });
             panel(ctx, c.x, 162, c.w, 68);
             (G.touched ? [
-                ['TOUCH', 'ARROWS STEER. CARS: GAS IS AUTOMATIC'],
-                ['DRIFT', 'CARS: HOLD IT IN TIGHT CORNERS'],
+                ['TOUCH', 'ARROWS STEER. GAS IS AUTOMATIC'],
+                ['DRIFT', 'HOLD IT IN TIGHT CORNERS'],
                 ['BRAKE', 'FROM CLASS ' + RTG.rankOf(RTG.BRAKE_FROM) + ', BEFORE THE CORNER'],
                 ['NITRO', 'FROM CLASS ' + RTG.rankOf(RTG.PARTS_FROM) + ', IF YOU BUY IT'],
                 ['FIRE, DROP', 'FROM CLASS ' + RTG.rankOf(Math.min(...RTG.WEAPONS.map(w => w.unlockClass))) + ', IF YOU BUY THEM'],
@@ -5728,7 +5730,7 @@
     // ------------------------------------------------------------------ the go-karts: a driving school, so few words and no money
 
     // What each race is there to teach, in one short sentence for the start. track.lesson in tracks.js names it.
-    const LESSONS = { steer: 'STEER GENTLY. FOLLOW THE WHITE LINE.', lift: 'LET GO OF THE GAS BEFORE THE TURN.' };
+    const LESSONS = { steer: 'STEER GENTLY. FOLLOW THE WHITE LINE.', lift: 'TAP DRIFT AS YOU TURN IN. KEEP IT SHORT.' };
     const lessonOf = G => LESSONS[G.track().lesson] || '';
 
     // How the last race looked from the fence. G.lastRace.kart holds what was counted on the way (karts.js, game.js).
@@ -6145,17 +6147,12 @@
         if (two && car.finished && race.phase !== 'finished') { note(ctx, 'WAITING FOR PLAYER ' + (2 - i), mid, v.y + 98); return; }
         if (race.phase === 'countdown' || race.time < 1.5) {
             if (!isCareer(G)) return;
-            const line = lessonOf(G), first = G.session.raceIndex === RTG.firstRace(RTG.LADDER[0]) && !G.touched;
-            const w = Math.max(width(line), first ? 118 : 0) + 20, h = first ? 34 : 19, y = v.y + v.h - h - (v.w < 370 ? 50 : 6);
+            const line = lessonOf(G), first = G.session.raceIndex === RTG.firstRace(RTG.LADDER[0]), auto = 'GAS IS AUTOMATIC. TAP DRIFT IN TURNS.';
+            const w = Math.max(width(line), first ? G.touched ? width(auto) : 174 : 0) + 20, h = first ? 34 : 19, y = v.y + v.h - h - (v.w < 370 ? 50 : 6);
             panel(ctx, mid - (w >> 1), y, w, h);
             text(ctx, line, mid, y + 6, { align: 'center', color: GOLD });
-            if (first) {
-                keyArrow(ctx, 'up', mid - 57, y + 17);
-                text(ctx, 'GAS', mid - 40, y + 20);
-                keyArrow(ctx, 'left', mid - 9, y + 17);
-                keyArrow(ctx, 'right', mid + 5, y + 17);
-                text(ctx, 'STEER', mid + 22, y + 20);
-            }
+            if (first && G.touched) text(ctx, auto, mid, y + 20, { align: 'center' });
+            else if (first) keyStart(ctx, mid - 87, y + 17);
         } else if (isCareer(G) && race.track.lesson === 'lift' && car.lap === 1 && car.position > 1 && !car.finished && race.time - car.lapStart > 3 && race.time - car.lapStart < 7) {
             note(ctx, 'NOW PASS ON THE INSIDE', mid, v.y + v.h - (v.w < 370 ? 65 : 21), GOLD); // the second thing to learn waits for the second lap
         } else if (G.praise > 0 && race.phase !== 'finished' && !car.finished) {
